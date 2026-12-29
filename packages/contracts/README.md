@@ -1,0 +1,67 @@
+# API contracts
+
+The shape of every API request and response. Each route is defined once here, with [Zod](https://zod.dev), and that definition gives:
+- **validation** of requests, and of responses before they are sent
+- the **TypeScript types**, in the API and in the apps
+- the **OpenAPI** document
+
+`src/example.ts` is the pattern to copy. `src/example.test.ts` runs it in a real Fastify server.
+
+## Conventions
+| Thing | Use | On the wire |
+|---|---|---|
+| ID | `id` | Lower-case UUID, from `crypto.randomUUID()` |
+| Moment in time | `timestamp` | UTC, as `toISOString()` writes it: `2026-12-29T10:00:00.000Z` |
+| Day | `calendarDate` | `2026-12-29` |
+| List request | `listQuery(sortFields, defaults)` | `?limit=50&offset=0&sort=title&order=asc`. `limit` is 1 to 100 |
+| List response | `page(item)` | `{ "items": [], "total": 0 }` |
+| Error | `errorResponse(code)` | `{ "code": "email_taken", "message": "…" }` |
+
+- `total` and `items` only ever count and contain what this user may see.
+- Break ties in every sort by ID. Otherwise an item can appear on two pages, or on none.
+- A client should ignore fields it doesn't know, and treat an unknown error code by its HTTP status. That lets fields and codes be added within `/api/v1`.
+
+## Errors
+| Status | Schema | When |
+|---|---|---|
+| 400 | `invalidRequest` | The request can't be read, such as malformed JSON, or doesn't match the schema. `issues` says what is wrong |
+| 401 | `unauthenticated` | Nobody is signed in |
+| 404 | `notFound` | It doesn't exist, **or this user isn't allowed** |
+| 413 | `bodyTooLarge` | The body is bigger than the server accepts. For routes with a body |
+| 415 | `unsupportedMediaType` | The body isn't in a format the route accepts. For routes with a body |
+| 500 | `internalError` | A fault in the server. The cause is logged, never sent |
+
+For a failure the caller can act on, add a code to the route, such as `409: errorResponse('email_taken')`.
+
+### Not found and not allowed
+They must look identical, or the difference tells the caller that something exists.
+- Send `reply.code(404).send(notFoundBody)` for both. Any other wording fails to compile, and fails to send.
+- There is no "forbidden" error. This includes someone who can see a piece but not change it, and a user calling an admin route.
+- Check access before any check that depends on what is stored, such as a 409.
+- Don't put the reason in a header. Log it, with IDs only.
+
+## Adding a route
+1. Add the route to a file here named after its subject, such as `src/pieces.ts`, copying `listExampleNotes`. Give it a unique `operationId`, which names the function in the generated client. List every response it can send.
+2. Export the file from `src/index.ts`.
+3. In `apps/api`, add the handler. The request and reply are typed from the schemas:
+   ```ts
+   server.route({
+     ...listPieces,
+     handler: async (request, reply) => { … },
+   });
+   ```
+4. Test it with `server.inject()`, including that a different user gets exactly the same 404 as for an ID that doesn't exist.
+
+Get types with `z.infer<typeof piece>`. Don't write them by hand.
+
+## Setting up the server
+`apps/api` doesn't do this yet. It needs what `buildExampleServer` in `src/example.test.ts` has:
+- the Zod validator and serializer, and the OpenAPI transform
+- `handleError`, as both the error handler and `frameworkErrors`. Without it, Fastify's own error bodies don't match these schemas, and a 400 is sent as a 500
+
+It also needs a not-found handler that sends `notFoundBody` for unknown `/api` paths.
+
+### Logging errors
+`handleError` logs every unexpected error, and only the error. Never log the request's body or query with it: they can hold titles and email addresses. Two things can still let them in, and the server's logger has to deal with both:
+- Fastify's own request log includes the URL with its query string.
+- An error's message can quote the data it failed on, as some database errors do.
