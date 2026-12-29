@@ -65,6 +65,7 @@ M3, M4 and M5 can overlap once M2's data model and piece screens are in.
 **Acceptance criteria**
 - [ ] `pnpm check` and `pnpm test:e2e` run on every pull request and on `main`
 - [ ] The result is reported under the stable name `check`, so the rule on `main` can require it
+- [ ] A pull request title that doesn't follow the format in CONTRIBUTING.md fails the `check` status, and editing the title runs the check again
 - [ ] The workflow has read-only permissions and uses no secrets
 - [ ] Third-party actions are pinned to a commit
 

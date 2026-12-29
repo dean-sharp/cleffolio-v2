@@ -73,8 +73,24 @@ Packages this will change, so parallel work can avoid them.
 
 ## Branches and pull requests
 - Branch: `<issue-id>-short-description`.
-- Pull request title: `<issue-id>: what changed`.
-- One issue per pull request, squash-merged.
+- Pull request title: `<type>: <what changed> (<issue-id>)`, for example `feat: add tag filter to the library (DEV-42)`.
+- One issue per pull request, squash-merged. The title becomes the commit message on `main`, so it follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+
+### Title types
+| Type | Use for |
+|---|---|
+| `feat` | A new feature or behaviour |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `refactor` | A code change that neither fixes a bug nor adds a feature |
+| `perf` | A performance improvement |
+| `test` | Adding or correcting tests only |
+| `build` | The build system or dependencies |
+| `ci` | CI workflows and settings |
+| `chore` | Maintenance that fits no other type |
+
+- A scope is optional and goes in brackets after the type: `feat(viewer): add page turning by pedal (DEV-42)`.
+- A breaking change has `!` before the colon: `feat!: …` or `feat(api)!: …`.
 
 ### Pull request template
 ```
