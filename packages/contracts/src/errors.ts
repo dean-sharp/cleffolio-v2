@@ -17,12 +17,14 @@ export interface ErrorResponse {
   message: string;
 }
 
-/** 400: the request doesn't match the route's schema. */
+/** 400: the request can't be read, or doesn't match the route's schema. */
 export const invalidRequest = errorResponse('invalid_request').extend({
   issues: z.array(
     z.object({
       in: z.enum(['params', 'querystring', 'headers', 'body']),
-      path: z.string().describe('The value that is wrong, such as `/title` or `/pages/0`'),
+      path: z
+        .string()
+        .describe('The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it.'),
       message: z.string(),
     }),
   ),
@@ -40,6 +42,12 @@ export const notFound = errorResponse('not_found').extend({ message: z.literal('
 
 /** The only body a 404 may have. */
 export const notFoundBody: z.infer<typeof notFound> = { code: 'not_found', message: 'Not found' };
+
+/** 413: the body is bigger than the server accepts. */
+export const bodyTooLarge = errorResponse('body_too_large');
+
+/** 415: the body isn't in a format the route accepts. */
+export const unsupportedMediaType = errorResponse('unsupported_media_type');
 
 /** 500: something went wrong in the server. The details are only in the log. */
 export const internalError = errorResponse('internal_error');

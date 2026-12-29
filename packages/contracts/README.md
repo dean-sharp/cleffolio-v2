@@ -24,10 +24,12 @@ The shape of every API request and response. Each route is defined once here, wi
 ## Errors
 | Status | Schema | When |
 |---|---|---|
-| 400 | `invalidRequest` | The request doesn't match the schema. `issues` says which values are wrong |
+| 400 | `invalidRequest` | The request can't be read, such as malformed JSON, or doesn't match the schema. `issues` says what is wrong |
 | 401 | `unauthenticated` | Nobody is signed in |
 | 404 | `notFound` | It doesn't exist, **or this user isn't allowed** |
-| 500 | `internalError` | A fault in the server |
+| 413 | `bodyTooLarge` | The body is bigger than the server accepts. For routes with a body |
+| 415 | `unsupportedMediaType` | The body isn't in a format the route accepts. For routes with a body |
+| 500 | `internalError` | A fault in the server. The cause is logged, never sent |
 
 For a failure the caller can act on, add a code to the route, such as `409: errorResponse('email_taken')`.
 
@@ -53,4 +55,13 @@ They must look identical, or the difference tells the caller that something exis
 Get types with `z.infer<typeof piece>`. Don't write them by hand.
 
 ## Setting up the server
-`apps/api` doesn't do this yet. It needs what `buildExampleServer` in `src/example.test.ts` has: the Zod validator and serializer, the OpenAPI transform, and an error handler. Without the error handler, Fastify's own error bodies don't match these schemas, and a 400 is sent as a 500. The server also needs a not-found handler that sends `notFoundBody` for unknown `/api` paths.
+`apps/api` doesn't do this yet. It needs what `buildExampleServer` in `src/example.test.ts` has:
+- the Zod validator and serializer, and the OpenAPI transform
+- `handleError`, as both the error handler and `frameworkErrors`. Without it, Fastify's own error bodies don't match these schemas, and a 400 is sent as a 500
+
+It also needs a not-found handler that sends `notFoundBody` for unknown `/api` paths.
+
+### Logging errors
+`handleError` logs every unexpected error, and only the error. Never log the request's body or query with it: they can hold titles and email addresses. Two things can still let them in, and the server's logger has to deal with both:
+- Fastify's own request log includes the URL with its query string.
+- An error's message can quote the data it failed on, as some database errors do.
