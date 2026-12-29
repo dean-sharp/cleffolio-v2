@@ -89,6 +89,7 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-083 | 2026-12-29 | Milestones and their order agreed | See `docs/plan/task-breakdown.md` |
 | D-084 | 2026-12-29 | The PDF and image viewer chooses one or two pages from the screen width, and the user can override it. In two-page layout, a turn moves by two pages | |
 | D-085 | 2026-12-29 | An edition is one of four kinds: score, part, tab or lead sheet | |
+| D-086 | 2026-12-29 | BlueOak-1.0.0 and CC-BY-4.0 licences accepted for development tools that aren't shipped with the app | Needed by the lint tooling. The rule is in `CLAUDE.md` |
 
 ## Pending
 Nothing at the moment.

@@ -1,0 +1,7 @@
+# Prose keeps its own style, and most of it (specs, decisions, agent rules) must not change in passing.
+*.md
+.claude/
+coverage/
+playwright-report/
+pnpm-lock.yaml
+test-results/

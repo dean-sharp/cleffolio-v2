@@ -1,0 +1,14 @@
+{
+  "name": "@cleffolio/score-viewer",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "check:types": "tsc"
+  },
+  "dependencies": {
+    "@cleffolio/contracts": "workspace:*"
+  }
+}
