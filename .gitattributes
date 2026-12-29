@@ -1,0 +1,19 @@
+# Prettier expects LF, so text is checked out with LF even where Git is set to convert to CRLF.
+* text=auto eol=lf
+
+# Git guesses which files are binary, and can take one of these for text (a PDF often starts like one).
+*.gif binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.png binary
+*.webp binary
+*.pdf binary
+*.mxl binary
+*.gp binary
+*.gp3 binary
+*.gp4 binary
+*.gp5 binary
+*.gpx binary
+*.woff binary
+*.woff2 binary
