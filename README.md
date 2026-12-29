@@ -2,7 +2,7 @@
 
 A self-hosted sheet music and guitar tab library for a household. Store, read, play, print and practise your music from a tablet on the piano, a desktop or a phone.
 
-**Status:** in planning. There is nothing to install yet.
+**Status:** in development. There is nothing to install yet.
 
 ![The library on a tablet](docs/design/tablet-landscape/light/library.png)
 
