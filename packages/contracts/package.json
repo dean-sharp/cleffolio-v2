@@ -7,5 +7,14 @@
   "exports": "./src/index.ts",
   "scripts": {
     "check:types": "tsc"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fastify/swagger": "^9.10.0",
+    "fastify": "^5.12.10",
+    "fastify-type-provider-zod": "^7.0.0",
+    "openapi-types": "^12.1.3"
   }
 }
