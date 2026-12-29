@@ -17,6 +17,12 @@ export default defineConfig(
     rules: { 'cleffolio/import-boundaries': 'error' },
   },
   {
+    // Naming the extension is what makes ESLint look at these files. No tsconfig includes them, so
+    // the rules that need type information are off.
+    files: ['**/*.jsx'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+  {
     files: ['apps/web/**'],
     extends: [reactHooks.configs.flat.recommended],
   },

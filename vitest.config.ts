@@ -13,7 +13,7 @@ export default defineConfig({
     allowOnly: false,
     coverage: {
       // Listing sources counts files that no test imports.
-      include: ['{apps/api,packages/*}/src/**/*.{ts,tsx}'],
+      include: ['{apps/api,packages/*}/src/**/*.{ts,tsx,mts,cts}'],
       exclude: ['**/*.test.{ts,tsx}', 'packages/api-client/src/generated/**'],
       reporter: ['text', 'html'],
       // Per workspace, so a well-tested one can't hide a poorly tested one.
