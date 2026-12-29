@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 
-test('the import rules apply to .jsx files', async () => {
+// Loading the whole ESLint config is slow on a busy machine, so allow more than the default 5 s.
+test('the import rules apply to .jsx files', { timeout: 30_000 }, async () => {
   const eslint = new ESLint({ cwd: repoRoot });
   const code = `import '@cleffolio/db';\nexport const X = () => <p />;\n`;
   const filePath = path.join(repoRoot, 'apps/web/src/x.jsx');

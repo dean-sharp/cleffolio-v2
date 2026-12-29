@@ -6,15 +6,21 @@ const packages = readdirSync(new URL('packages', import.meta.url), { withFileTyp
   .filter((entry) => entry.isDirectory())
   .map((entry) => `packages/${entry.name}`);
 
+// Every script extension that lint covers, so a test can't be skipped because of its name.
+const testFiles = '*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+
 export default defineConfig({
+  // The default leaves out .cts. Coverage can't parse the types left in, so it drops the file.
+  oxc: { include: /\.([cm]?ts|[jt]sx)$/ },
   test: {
-    include: ['{apps,packages}/*/src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
+    // Not e2e/, which belongs to Playwright.
+    include: [`{apps,packages}/*/src/**/${testFiles}`, `tools/**/${testFiles}`],
     // A stray `.only` would otherwise hide failing tests.
     allowOnly: false,
     coverage: {
       // Listing sources counts files that no test imports.
       include: ['{apps/api,packages/*}/src/**/*.{ts,tsx,mts,cts}'],
-      exclude: ['**/*.test.{ts,tsx}', 'packages/api-client/src/generated/**'],
+      exclude: [`**/${testFiles}`, 'packages/api-client/src/generated/**'],
       reporter: ['text', 'html'],
       // Per workspace, so a well-tested one can't hide a poorly tested one.
       thresholds: Object.fromEntries(
