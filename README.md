@@ -13,6 +13,21 @@ A self-hosted sheet music and guitar tab library for a household. Store, read, p
 - Sharing within the household
 - Runs in one Docker container, with SQLite or PostgreSQL
 
+## Development
+You need [pnpm](https://pnpm.io/installation) 12. It switches to the exact pnpm version this repository pins and downloads the pinned Node.js, so your own Node.js version doesn't matter.
+
+```
+pnpm install
+pnpm check
+```
+
+| Command | Does |
+|---|---|
+| `pnpm dev` | Runs the web app at http://localhost:5173, and the API behind it at `/api` |
+| `pnpm check` | Formatting, lint, types, and tests with coverage |
+| `pnpm fix` | Fixes formatting and lint problems |
+| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` first. Needs `pnpm exec playwright install chromium` once |
+
 ## Documents
 - [Overview](docs/spec/00-overview.md) and the other specs in `docs/spec/`
 - [Decisions](docs/decisions/decision-log.md)

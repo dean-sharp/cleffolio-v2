@@ -1,0 +1,24 @@
+{
+  "name": "@cleffolio/web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check:types": "tsc"
+  },
+  "dependencies": {
+    "@cleffolio/api-client": "workspace:*",
+    "@cleffolio/contracts": "workspace:*",
+    "@cleffolio/score-viewer": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  }
+}
