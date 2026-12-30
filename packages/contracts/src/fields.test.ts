@@ -4,6 +4,7 @@ import {
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
+  type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
@@ -122,6 +123,8 @@ test('an email is a valid address of up to 254 characters', () => {
     'a..b@example.com',
     'Anna <anna@example.com>',
     'anna@example.com,bob@example.com',
+    'anna\u200b@example.com',
+    'anna@exam\u3164ple.com',
   ]) {
     expect(messages(field.email, text), text).toEqual(['Must be a valid email address']);
   }
@@ -164,6 +167,14 @@ describe('an optional field', () => {
     expect(piece.parse({ title: 'Scales' })).toStrictEqual({ title: 'Scales' });
   });
 
+  test('is not set when nothing in it can be seen', () => {
+    for (const composer of ['\n', '\t', '\u2028', '\u200b']) {
+      expect(piece.parse({ title: 'Scales', composer }).composer).toBeNull();
+    }
+    expect(piece.safeParse({ title: 'Scales', composer: 'a\n' }).success).toBe(false);
+    expect(piece.safeParse({ title: 'Scales', composer: '\0' }).success).toBe(false);
+  });
+
   test('is checked like any other when it has a value', () => {
     expect(piece.parse({ title: 'Scales', composer: ' Czerny ' }).composer).toBe('Czerny');
     expect(messages(piece, { title: 'Scales', composer: 'x'.repeat(201) })).toEqual([
@@ -172,6 +183,11 @@ describe('an optional field', () => {
   });
 
   test('has a type that says so', () => {
+    expectTypeOf<z.input<typeof piece>>().toEqualTypeOf<{
+      title: string;
+      composer?: string | null | undefined;
+      rating?: number | '' | null | undefined;
+    }>();
     expectTypeOf<z.infer<typeof piece>>().toEqualTypeOf<{
       title: string;
       composer?: string | null | undefined;
@@ -180,14 +196,56 @@ describe('an optional field', () => {
   });
 });
 
-test('the limits are in the OpenAPI document', async () => {
-  const server = Fastify();
+test('text of only invisible characters is empty, but they are allowed within text', () => {
+  for (const text of ['\u200b', ' \u200d ', '\u2060\ufeff', '\u3164', '\u2800']) {
+    expect(messages(field.title, text), JSON.stringify(text)).toEqual(['Must not be empty']);
+  }
+  for (const text of ['می\u200cخواهم', '👩\u200d🎤']) expect(field.title.parse(text)).toBe(text);
+});
+
+async function buildServer() {
+  const server = Fastify().withTypeProvider<ZodTypeProvider>();
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
   await server.register(swagger, {
     openapi: { openapi: '3.1.0', info: { title: 'Example', version: '1' } },
     transform: jsonSchemaTransform,
   });
+  return server;
+}
+
+test('a field may be optional in a request, and null in the response', async () => {
+  const server = await buildServer();
+  server.post(
+    '/pieces',
+    {
+      schema: {
+        body: z.object({
+          composer: optionalField(field.credit),
+          rating: optionalField(field.rating),
+        }),
+        response: {
+          200: z.object({ composer: field.credit.nullable(), rating: field.rating.nullable() }),
+        },
+      },
+    },
+    ({ body }) => ({ composer: body.composer ?? null, rating: body.rating ?? null }),
+  );
+  const send = async (payload: object) => {
+    const response = await server.inject({ method: 'POST', url: '/pieces', payload });
+    return { status: response.statusCode, body: response.json<unknown>() };
+  };
+
+  const set = { composer: 'Dvořák', rating: 4 };
+  const notSet = { composer: null, rating: null };
+  expect(await send(set)).toEqual({ status: 200, body: set });
+  expect(await send(notSet)).toEqual({ status: 200, body: notSet });
+  expect(await send({ composer: '  ', rating: '' })).toEqual({ status: 200, body: notSet });
+  expect(await send({})).toEqual({ status: 200, body: notSet });
+});
+
+test('the limits are in the OpenAPI document', async () => {
+  const server = await buildServer();
   const body = z.object({ ...field, composer: optionalField(field.credit) });
   server.post('/fields', { schema: { body } }, () => null);
   await server.ready();
@@ -201,7 +259,7 @@ test('the limits are in the OpenAPI document', async () => {
             required: Object.keys(field),
             properties: {
               username: text(32, 3),
-              email: { ...text(254), format: 'email' },
+              email: { ...text(254), format: 'idn-email' },
               title: text(200),
               credit: text(200),
               editionName: text(100),

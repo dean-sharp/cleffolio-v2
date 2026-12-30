@@ -19,6 +19,12 @@ export const fieldLimits = {
   rating: { min: 1, max: 5 },
 } as const;
 
+/**
+ * Whether anything in the text can be seen. Zero-width characters can't, but they aren't refused
+ * elsewhere in a text, because some scripts and emoji need them.
+ */
+const isVisible = (text: string) => /[^\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+
 /** `min` is 1 unless given, because `optionalField` handles text that may be left empty. */
 function trimmedText(
   allowed: RegExp,
@@ -33,6 +39,8 @@ function trimmedText(
       .trim()
       .min(min, min === 1 ? 'Must not be empty' : `Must be at least ${String(min)} characters`)
       .max(max, `Must be ${max.toLocaleString('en-GB')} characters or fewer`)
+      // `min` has already refused text with nothing in it.
+      .refine((text) => text === '' || isVisible(text), 'Must not be empty')
   );
 }
 
@@ -51,9 +59,10 @@ const multiLine = (limits: { min?: number; max: number }) =>
   );
 
 // Zod's own pattern refuses accented letters and other scripts. This one takes them on both sides of
-// the @, and needs a dot in the domain.
+// the @, and needs a dot in the domain. It refuses invisible characters, which could make two
+// addresses look the same.
 const emailAddress =
-  /^[^\s@"(),:;<>[\]\\.]+(?:\.[^\s@"(),:;<>[\]\\.]+)*@(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?\.)+[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])$/u;
+  /^(?!.*[\p{Cf}\p{Default_Ignorable_Code_Point}])[^\s@"(),:;<>[\]\\.]+(?:\.[^\s@"(),:;<>[\]\\.]+)*@(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?\.)+[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])$/u;
 
 /** One schema for each kind of field. Wrap one in `optionalField` when it may be left empty. */
 export const field = {
@@ -63,7 +72,8 @@ export const field = {
     .toLowerCase(),
   email: singleLine(fieldLimits.email)
     .regex(emailAddress, 'Must be a valid email address')
-    .meta({ format: 'email' }),
+    // `email` would mean ASCII only.
+    .meta({ format: 'idn-email' }),
   /** The title of a piece or book. */
   title: singleLine(fieldLimits.title),
   /** A composer, arranger, source, author, publisher or teacher. */
@@ -93,13 +103,17 @@ export const field = {
 };
 
 /**
- * A field that may be left empty. Empty text, or only spaces, becomes `null`, meaning not set. A
- * field that is missing stays `undefined`, so an update can tell "clear this" from "leave it alone".
+ * A field in a request that may be left empty. Text with nothing visible in it becomes `null`,
+ * meaning not set. A field that is missing stays `undefined`, so an update can tell "clear this" from
+ * "leave it alone".
+ *
+ * Not for responses, which Fastify would fail to send. Use `.nullable()` there.
  */
 export function optionalField<Schema extends z.ZodType>(schema: Schema) {
   return z
     .preprocess(
-      (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+      (value: z.input<Schema> | '' | null) =>
+        typeof value === 'string' && !isVisible(value) ? null : value,
       schema.nullable(),
     )
     .optional();

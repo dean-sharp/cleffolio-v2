@@ -40,13 +40,15 @@ The shape of every API request and response. Each route is defined once here, wi
 | `field.rating` | Star ratings |
 
 ```ts
-const newPiece = z.object({
-  title: field.title,
-  composer: optionalField(field.credit),
-});
+// In a request
+const newPiece = z.object({ title: field.title, composer: optionalField(field.credit) });
+// In a response
+const piece = z.object({ title: field.title, composer: field.credit.nullable() });
 ```
 
-- Every schema refuses empty text. Wrap it in `optionalField` when the field may be left empty: empty text becomes `null`, meaning not set, and a missing field stays `undefined`. An update can then tell "clear this" from "leave it alone".
+- Every schema refuses empty text. In a **request**, wrap it in `optionalField` when the field may be left empty: empty text becomes `null`, meaning not set, and a missing field stays `undefined`. An update can then tell "clear this" from "leave it alone".
+- In a **response**, use `.nullable()` instead, and always send the field. `optionalField` only works in requests: a response that uses it fails with a 500.
+- Text counts as empty when nothing in it can be seen: only spaces, line breaks or zero-width characters.
 - The schemas remove spaces at each end, so use the parsed value, not the one that was sent.
 - In a form, check with the same schema and show its message. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
 - Don't set `maxlength` on an input. The browser would cut off pasted text without saying so.
