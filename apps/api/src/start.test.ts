@@ -1,0 +1,61 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { databaseConfig, startApp } from './start.ts';
+
+let dataFolder: string;
+beforeEach(() => {
+  dataFolder = mkdtempSync(path.join(tmpdir(), 'cleffolio-api-'));
+});
+afterEach(() => {
+  rmSync(dataFolder, { recursive: true });
+});
+
+test('the database is ready once the app has started', async () => {
+  const server = await startApp({ DATA_DIR: dataFolder }, '127.0.0.1', 0);
+  try {
+    expect(existsSync(path.join(dataFolder, 'db/cleffolio.sqlite'))).toBe(true);
+    const { port } = server.server.address() as AddressInfo;
+    expect((await fetch(`http://127.0.0.1:${String(port)}/api/unknown`)).status).toBe(404);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a port that is in use stops the app', async () => {
+  const server = await startApp({ DATA_DIR: dataFolder }, '127.0.0.1', 0);
+  try {
+    const { port } = server.server.address() as AddressInfo;
+    await expect(startApp({ DATA_DIR: dataFolder }, '127.0.0.1', port)).rejects.toThrow(
+      'EADDRINUSE',
+    );
+  } finally {
+    await server.close();
+  }
+});
+
+test('a database that cannot be updated stops the app with one clear line', () => {
+  mkdirSync(path.join(dataFolder, 'db'));
+  writeFileSync(path.join(dataFolder, 'db/cleffolio.sqlite'), 'not a database '.repeat(50));
+
+  const result = spawnSync(process.execPath, [path.join(import.meta.dirname, 'main.ts')], {
+    env: { ...process.env, DATABASE_URL: '', DATA_DIR: dataFolder },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toMatch(/^Can't update the database .*file is not a database.*$/);
+  expect(result.stdout).not.toContain('listening');
+});
+
+test('DATABASE_URL selects PostgreSQL', () => {
+  const connectionString = 'postgres://localhost/cleffolio';
+  expect(databaseConfig({ DATABASE_URL: connectionString, DATA_DIR: dataFolder })).toEqual({
+    type: 'postgres',
+    connectionString,
+  });
+});

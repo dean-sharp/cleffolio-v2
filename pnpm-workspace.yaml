@@ -4,3 +4,7 @@ packages:
 
 # Fail the install, rather than warn, if a dependency doesn't support the pinned Node.
 engineStrict: true
+
+# drizzle-kit and Vite use esbuild, which works without its install script.
+allowBuilds:
+  esbuild: false

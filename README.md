@@ -28,6 +28,8 @@ pnpm check
 | `pnpm fix` | Fixes formatting and lint problems |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Needs `pnpm exec playwright install chromium` once |
 
+The API keeps its SQLite database in `data/`, or in the folder that `DATA_DIR` names. Set `DATABASE_URL` to a PostgreSQL connection string to use that instead. To run the tests on PostgreSQL as well, see [packages/db](packages/db/README.md#testing-on-postgresql).
+
 ## Documents
 - [Overview](docs/spec/00-overview.md) and the other specs in `docs/spec/`
 - [Decisions](docs/decisions/decision-log.md)

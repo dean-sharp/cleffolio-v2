@@ -1,0 +1,34 @@
+# Database
+
+Tables, migrations and repositories, for SQLite and PostgreSQL. This is the only package that uses Drizzle. Everything else calls `openDatabase` and uses the repositories on what it returns.
+
+```ts
+const db = await openDatabase({ type: 'sqlite', file, backupFolder });
+const result = await db.users.create({ username, email, role: 'user', status: 'active' });
+if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
+```
+
+- `openDatabase` applies pending migrations before it returns. It backs SQLite up first, unless the database is new. If that fails, it throws a `DatabaseStartupError` whose message is for whoever runs the app.
+- Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
+
+## Changing the tables
+1. Change `src/schema/sqlite.ts` and `src/schema/postgres.ts` in the same way. A test fails if they differ.
+2. Run `pnpm --filter @cleffolio/db generate --name <what-changed>`, and read the SQL it writes to `migrations/`. A test fails if you forget.
+3. Never edit a migration that has been merged. If `main` gained a migration while you worked, delete yours, update from `main` and generate it again. Migrations are applied by date, so an older one would be left out.
+
+## Keeping the databases the same
+- The repositories are written once, for both. Test them in `src/repositories.test.ts`, which runs on both.
+- Times are text, in the format `contracts` uses, so that sorting and comparing them is the same.
+- Emails are stored in lower case. SQLite's `lower()` only knows A to Z, so the unique index can't do it alone.
+- Sorting other text differs: SQLite goes by character code, PostgreSQL by the server's language.
+- Drizzle's `transaction` isn't available to the repositories yet. The SQLite one can't wait for anything asynchronous, so the first change that needs one has to deal with that.
+
+## Testing on PostgreSQL
+The tests always run on SQLite. They also run on PostgreSQL when `TEST_DATABASE_URL` names a server and a user who may create databases. Each test makes its own database and removes it.
+
+```
+docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:18
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm check
+```
+
+In CI they always run, and fail if the variable is missing.
