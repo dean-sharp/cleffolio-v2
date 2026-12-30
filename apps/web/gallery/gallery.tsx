@@ -99,11 +99,24 @@ function Gallery() {
           {LONG_TITLE}
         </Notice>
         <Checkbox label={LONG_TITLE} detail={LONG_TITLE} />
-        <Field label={LONG_TITLE} error={LONG_TITLE} />
+        <Field label={LONG_TITLE} hint={LONG_TITLE} error={LONG_TITLE} />
+        <Select label="Piece">
+          <option>{LONG_TITLE}</option>
+        </Select>
+        <SegmentedControl
+          label={LONG_TITLE}
+          options={[...themes, { value: 'long', label: LONG_TITLE }]}
+          value="light"
+          onChange={() => undefined}
+        />
+        <Button>{LONG_TITLE}</Button>
         <ul className="list">
           <ListRow title={LONG_TITLE} action={<Button>Rename</Button>} />
+          <ListRow title={LONG_TITLE} action={<Button>{LONG_TITLE}</Button>} />
         </ul>
-        <EmptyState title={LONG_TITLE}>{LONG_TITLE}</EmptyState>
+        <EmptyState title={LONG_TITLE} action={<Button>{LONG_TITLE}</Button>}>
+          {LONG_TITLE}
+        </EmptyState>
       </section>
       <section>
         <h2>States</h2>
@@ -128,7 +141,7 @@ function Gallery() {
             <>
               <Button onClick={close}>Keep it</Button>
               <Button variant="delete" onClick={close}>
-                Delete for good
+                {deleting === LONG_TITLE ? `Delete ${LONG_TITLE}` : 'Delete for good'}
               </Button>
             </>
           }

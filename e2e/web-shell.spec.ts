@@ -188,11 +188,25 @@ for (const width of [320, 448, 1280]) {
       .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
     expect(rename).toHaveLength(2);
     expect(rename[1]).toBe(rename[0]);
+    // Short options keep their words whole beside a long one.
+    const lightHeights = await page
+      .locator('.segment', { hasText: /^Light$/ })
+      .evaluateAll((segments) => segments.map((segment) => segment.getBoundingClientRect().height));
+    expect(lightHeights).toEqual([44, 44]);
 
     await page.getByRole('button', { name: 'Delete long title…' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await overflowOf(page.getByRole('dialog'))).toBeLessThanOrEqual(0);
     expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+    // Text can also stick out of its own box without widening the page.
+    const cutOff = await page
+      .locator('.button, .segment, .segments-options, legend, .field > *:not(select)')
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => element.scrollWidth > element.clientWidth)
+          .map((element) => element.outerHTML),
+      );
+    expect(cutOff).toEqual([]);
   });
 }
 
