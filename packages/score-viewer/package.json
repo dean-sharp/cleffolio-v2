@@ -6,9 +6,19 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
+    "demo": "vite",
+    "demo:built": "vite build && vite preview",
     "check:types": "tsc"
   },
   "dependencies": {
-    "@cleffolio/contracts": "workspace:*"
+    "@cleffolio/contracts": "workspace:*",
+    "@coderline/alphatab": "1.10.0",
+    "verovio": "6.5.0"
+  },
+  "devDependencies": {
+    "@coderline/alphatab-vite": "1.10.0",
+    "@types/jsdom": "^30.0.0",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.6"
   }
 }

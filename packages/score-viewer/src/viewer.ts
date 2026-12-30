@@ -1,0 +1,244 @@
+import { AlphaTabNotation, type Performance, createPerformance, readScore } from './alphatab.ts';
+import { Cursor } from './cursor.ts';
+import type { Notation } from './notation.ts';
+import { Player } from './player.ts';
+import { type ScoreLayout, barAtPoint, cursorAt } from './score-layout.ts';
+
+export type ScoreFormat = 'musicxml' | 'guitar-pro';
+
+export interface ScoreFile {
+  format: ScoreFormat;
+  data: Uint8Array;
+}
+
+/** Files the viewer needs. The app decides where they are served from. */
+export interface ScoreAssets {
+  /** An SF2 or SF3 file with the instrument sounds. */
+  soundFontUrl: string;
+  /** The Bravura music font, as WOFF2. */
+  musicFontUrl: string;
+}
+
+export interface ScoreLoadError {
+  code: 'unreadable' | 'bars_disagree' | 'sounds_unavailable';
+  message: string;
+}
+
+export interface ScoreState {
+  /** Whether a score is loaded and can be played. */
+  ready: boolean;
+  playing: boolean;
+  /** How many bars are written, not counting repeats. */
+  barCount: number;
+  /** The bar at the cursor, counted from 0. A pickup bar is bar 0. */
+  barIndex: number;
+  /** The written tempo at the cursor, in quarter notes a minute. */
+  originalBpm: number;
+  /** 1 is the written tempo. */
+  speed: number;
+}
+
+/** Shows and plays a score. The caller doesn't need to know which engine draws it. */
+export interface ScoreViewer {
+  readonly state: ScoreState;
+  /** Replaces the score. Returns an error if it can't be shown and played. */
+  load(file: ScoreFile): Promise<ScoreLoadError | undefined>;
+  play(): Promise<void>;
+  /** Stops where it is. */
+  pause(): void;
+  /** Stops and goes back to the start. */
+  stop(): void;
+  playFromBar(barIndex: number): Promise<void>;
+  setSpeed(speed: number): void;
+  /** Calls the listener after each change of state. Returns a function that ends it. */
+  subscribe(listener: (state: ScoreState) => void): () => void;
+  destroy(): void;
+}
+
+const EMPTY: ScoreState = {
+  ready: false,
+  playing: false,
+  barCount: 0,
+  barIndex: 0,
+  originalBpm: 0,
+  speed: 1,
+};
+
+/** Creates a viewer inside an element, and fits the score to the element's width. */
+export function createScoreViewer(container: HTMLElement, assets: ScoreAssets): ScoreViewer {
+  return new EngineScoreViewer(container, assets);
+}
+
+class EngineScoreViewer implements ScoreViewer {
+  readonly #assets: ScoreAssets;
+  readonly #surface = document.createElement('div');
+  readonly #cursor: Cursor;
+  readonly #player: Player;
+  readonly #listeners = new Set<(state: ScoreState) => void>();
+  #state = EMPTY;
+  #notation: Notation | undefined;
+  #host: HTMLElement | undefined;
+  #performance: Performance | undefined;
+  #layout: ScoreLayout = [];
+  /** Goes up with each load, so that a slow one can tell it was replaced. */
+  #loadCount = 0;
+  #frame = 0;
+
+  constructor(container: HTMLElement, assets: ScoreAssets) {
+    this.#assets = assets;
+    // Scores are black on white in both themes.
+    Object.assign(this.#surface.style, { position: 'relative', background: '#fff', color: '#000' });
+    this.#surface.addEventListener('click', this.#onClick);
+    container.append(this.#surface);
+    this.#cursor = new Cursor(this.#surface);
+    this.#player = new Player(fetchBytes(assets.soundFontUrl), {
+      playingChanged: (playing) => {
+        this.#update({ playing });
+      },
+      tempoChanged: (originalBpm) => {
+        this.#update({ originalBpm });
+      },
+    });
+    this.#followSound();
+  }
+
+  get state(): ScoreState {
+    return this.#state;
+  }
+
+  async load(file: ScoreFile): Promise<ScoreLoadError | undefined> {
+    const load = ++this.#loadCount;
+    this.#clear();
+
+    const score = readScore(file.data);
+    const notation =
+      score &&
+      (file.format === 'musicxml'
+        ? await drawWithVerovio(file.data)
+        : new AlphaTabNotation(score, this.#assets.musicFontUrl));
+    if (!score || !notation) {
+      return { code: 'unreadable', message: 'This file could not be read as a score.' };
+    }
+    if (load !== this.#loadCount) {
+      notation.destroy();
+      return undefined;
+    }
+
+    const host = document.createElement('div');
+    this.#surface.prepend(host);
+    this.#host = host;
+    this.#notation = notation;
+    await notation.attach(host, (layout) => {
+      if (load === this.#loadCount) this.#layout = layout;
+    });
+    if (load !== this.#loadCount) return undefined;
+
+    // The cursor finds its place by bar number, so both engines must count the same bars.
+    if (this.#layout.length !== score.masterBars.length) {
+      this.#clear();
+      return {
+        code: 'bars_disagree',
+        message: 'The bars that are drawn and the bars that are played do not match.',
+      };
+    }
+
+    const performance = createPerformance(score);
+    try {
+      await this.#player.load(performance);
+    } catch {
+      return { code: 'sounds_unavailable', message: 'The instrument sounds could not be loaded.' };
+    }
+    if (load !== this.#loadCount) return undefined;
+    this.#performance = performance;
+    this.#update({ ready: true, barCount: score.masterBars.length });
+    return undefined;
+  }
+
+  async play(): Promise<void> {
+    if (this.#state.ready) await this.#player.play();
+  }
+
+  pause(): void {
+    this.#player.pause();
+  }
+
+  stop(): void {
+    this.#player.stop();
+  }
+
+  async playFromBar(barIndex: number): Promise<void> {
+    // A repeated bar starts from its first time through.
+    const bar = this.#performance?.playedBars.find((played) => played.barIndex === barIndex);
+    if (!bar) return;
+    this.#player.seek(bar.startTick);
+    await this.play();
+  }
+
+  setSpeed(speed: number): void {
+    this.#player.setSpeed(speed);
+    this.#update({ speed });
+  }
+
+  subscribe(listener: (state: ScoreState) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  destroy(): void {
+    this.#loadCount++;
+    cancelAnimationFrame(this.#frame);
+    this.#listeners.clear();
+    this.#notation?.destroy();
+    this.#player.destroy();
+    this.#cursor.remove();
+    this.#surface.remove();
+  }
+
+  readonly #onClick = (event: MouseEvent): void => {
+    const { left, top } = this.#surface.getBoundingClientRect();
+    const barIndex = barAtPoint(this.#layout, event.clientX - left, event.clientY - top);
+    if (barIndex !== undefined) void this.playFromBar(barIndex);
+  };
+
+  /** Moves the cursor on every frame, to wherever the sound is by then. */
+  #followSound(): void {
+    this.#frame = requestAnimationFrame(() => {
+      const position =
+        this.#performance &&
+        cursorAt(this.#layout, this.#performance.playedBars, this.#player.tick);
+      this.#cursor.moveTo(position, this.#state.playing);
+      if (position) this.#update({ barIndex: position.barIndex });
+      this.#followSound();
+    });
+  }
+
+  #clear(): void {
+    this.#player.stop();
+    this.#notation?.destroy();
+    this.#host?.remove();
+    this.#notation = undefined;
+    this.#performance = undefined;
+    this.#layout = [];
+    this.#update({ ready: false, barCount: 0, barIndex: 0 });
+  }
+
+  #update(change: Partial<ScoreState>): void {
+    const next = { ...this.#state, ...change };
+    const keys = Object.keys(change) as (keyof ScoreState)[];
+    if (keys.every((key) => next[key] === this.#state[key])) return;
+    this.#state = next;
+    for (const listener of this.#listeners) listener(next);
+  }
+}
+
+/** Verovio is several megabytes, so it is only fetched for the scores that need it. */
+async function drawWithVerovio(data: Uint8Array): Promise<Notation | undefined> {
+  const { createVerovioNotation } = await import('./verovio.ts');
+  return createVerovioNotation(data);
+}
+
+async function fetchBytes(url: string): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}: ${String(response.status)}`);
+  return new Uint8Array(await response.arrayBuffer());
+}

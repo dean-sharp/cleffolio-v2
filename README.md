@@ -26,7 +26,7 @@ pnpm check
 | `pnpm dev` | Runs the web app at http://localhost:5173, and the API behind it at `/api` |
 | `pnpm check` | Formatting, lint, types, and tests with coverage |
 | `pnpm fix` | Fixes formatting and lint problems |
-| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` first. Needs `pnpm exec playwright install chromium` once |
+| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Needs `pnpm exec playwright install chromium` once |
 
 ## Documents
 - [Overview](docs/spec/00-overview.md) and the other specs in `docs/spec/`
