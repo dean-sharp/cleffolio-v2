@@ -17,6 +17,7 @@ test.each([
 test.each([
   '',
   'DEV-2: update README status line',
+  'WIP feat: add tag filter (DEV-42)',
   'add tag filter (DEV-42)',
   'feature: add tag filter (DEV-42)',
   'Feat: add tag filter (DEV-42)',
