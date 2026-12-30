@@ -1,3 +1,16 @@
+/* Titles can be file names, with nowhere natural to wrap. */
+h1,
+h2,
+.dialog-body,
+.field label,
+.field-error,
+.checkbox-text,
+.list-row-text,
+.notice-text,
+.state p {
+  overflow-wrap: anywhere;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -208,8 +221,8 @@
   justify-content: flex-end;
 }
 
-/* Phones, either way up. */
-@media (width < 600px), (height < 500px) and (pointer: coarse) {
+/* Phones, either way up. shell.css explains the screen sizes. */
+@media (width < 600px), (max-device-width: 499px), (max-device-height: 499px) {
   .dialog {
     width: 100%;
     max-width: none;
@@ -255,7 +268,11 @@
 .list-row-text {
   display: grid;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+/* A long title wraps rather than squeezing the control beside it. */
+.list-row-text + * {
+  flex: none;
 }
 
 .list-row-title {

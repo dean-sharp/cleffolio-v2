@@ -40,3 +40,9 @@ test('a page that breaks says so and leaves the menu in place', async () => {
   expect(html).toContain('Try again');
   expect(html).toContain('aria-label="Main"');
 });
+
+test('a menu item is selected inside its page, but not at an address that only starts the same', () => {
+  const practice = /<a aria-current="true"[^>]*href="\/practice"/;
+  expect(show('/practice/2026')).toMatch(practice);
+  expect(show('/practice-old')).not.toMatch(practice);
+});

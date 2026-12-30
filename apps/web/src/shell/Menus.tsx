@@ -14,7 +14,9 @@ function MenuLink({
 }) {
   const { pathname } = useLocation();
   const isHere = pathname === to;
-  const isInside = [to, ...holds].some((path) => path !== '/' && pathname.startsWith(path));
+  const isInside =
+    holds.includes(pathname) ||
+    [to, ...holds].some((path) => path !== '/' && pathname.startsWith(`${path}/`));
   return (
     <Link to={to} aria-current={isHere ? 'page' : isInside ? 'true' : undefined}>
       {children}
@@ -24,6 +26,7 @@ function MenuLink({
 
 /** Both menus are always in the page, and shell.css shows the one that suits the screen. */
 export function SideMenu() {
+  const { pathname } = useLocation();
   return (
     <nav className="menu side-menu" aria-label="Main">
       <p className="side-menu-name">Cleffolio</p>
@@ -31,6 +34,8 @@ export function SideMenu() {
       <MenuLink to="/household">Household</MenuLink>
       <MenuLink to="/practice">Practice</MenuLink>
       <MenuLink to="/books">Books</MenuLink>
+      {/* Everything in More is in this menu, so it is only here if the tablet is turned while on it. */}
+      {pathname === '/more' && <MenuLink to="/more">More</MenuLink>}
       <p className="side-menu-heading detail">Saved searches</p>
       <p className="side-menu-empty detail">None yet</p>
       <div className="side-menu-end">

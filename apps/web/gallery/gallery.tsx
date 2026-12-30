@@ -18,14 +18,18 @@ const themes = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
+/** A file name used as a title has nowhere natural to wrap. */
+const LONG_TITLE =
+  'Beethoven_Sonata_No14_in_C_sharp_minor_Op27_No2_Moonlight_complete_urtext_scan_final_v2';
+
 /** Every shared component, for the end-to-end tests and for looking at. Not part of the build. */
 function Gallery() {
   const [theme, setTheme] = useState<(typeof themes)[number]['value']>('device');
-  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState<string>();
   const [noticed, setNoticed] = useState(false);
   const [retries, setRetries] = useState(0);
   const close = () => {
-    setAsking(false);
+    setDeleting(undefined);
   };
 
   return (
@@ -40,7 +44,7 @@ function Gallery() {
           <Button
             variant="delete"
             onClick={() => {
-              setAsking(true);
+              setDeleting('Minuet in G');
             }}
           >
             Delete…
@@ -83,6 +87,25 @@ function Gallery() {
         </Notice>
       </section>
       <section>
+        <h2>Long titles</h2>
+        <Button
+          onClick={() => {
+            setDeleting(LONG_TITLE);
+          }}
+        >
+          Delete long title…
+        </Button>
+        <Notice title={LONG_TITLE} onDismiss={() => undefined}>
+          {LONG_TITLE}
+        </Notice>
+        <Checkbox label={LONG_TITLE} detail={LONG_TITLE} />
+        <Field label={LONG_TITLE} error={LONG_TITLE} />
+        <ul className="list">
+          <ListRow title={LONG_TITLE} action={<Button>Rename</Button>} />
+        </ul>
+        <EmptyState title={LONG_TITLE}>{LONG_TITLE}</EmptyState>
+      </section>
+      <section>
         <h2>States</h2>
         <EmptyState title="No music yet" action={<Button variant="primary">Add music</Button>}>
           Your sheet music and tabs will appear here.
@@ -97,9 +120,9 @@ function Gallery() {
           Tried again: {retries}
         </ErrorState>
       </section>
-      {asking && (
+      {deleting && (
         <Dialog
-          title="Delete Minuet in G?"
+          title={`Delete ${deleting}?`}
           onClose={close}
           actions={
             <>

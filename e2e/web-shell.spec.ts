@@ -1,20 +1,35 @@
-import { type Page, type TestInfo, expect, test } from '@playwright/test';
+import { type Locator, type Page, type TestInfo, expect, test } from '@playwright/test';
 
 const layouts = [
   {
     name: 'tablet-landscape',
     menu: 'side',
-    use: { viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true },
+    use: {
+      viewport: { width: 1280, height: 800 },
+      screen: { width: 1280, height: 800 },
+      hasTouch: true,
+      isMobile: true,
+    },
   },
   {
     name: 'tablet-portrait',
     menu: 'bottom',
-    use: { viewport: { width: 800, height: 1280 }, hasTouch: true, isMobile: true },
+    use: {
+      viewport: { width: 800, height: 1280 },
+      screen: { width: 800, height: 1280 },
+      hasTouch: true,
+      isMobile: true,
+    },
   },
   {
     name: 'phone',
     menu: 'bottom',
-    use: { viewport: { width: 448, height: 998 }, hasTouch: true, isMobile: true },
+    use: {
+      viewport: { width: 448, height: 998 },
+      screen: { width: 448, height: 998 },
+      hasTouch: true,
+      isMobile: true,
+    },
   },
 ] as const;
 
@@ -38,6 +53,10 @@ async function expectBundledFonts(page: Page): Promise<void> {
     });
   await expect.poll(loaded).toEqual(['Inter Variable', 'Newsreader Variable']);
 }
+
+/** How far the contents stick out sideways. */
+const overflowOf = (element: Locator) =>
+  element.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
 
 /** Puts a picture in the test report, to compare with docs/design. */
 async function capture(page: Page, testInfo: TestInfo, name: string, options = {}): Promise<void> {
@@ -73,10 +92,7 @@ for (const { name, menu, use } of layouts) {
         await expectBundledFonts(page);
         await capture(page, testInfo, `components-${name}-${colorScheme}`, { fullPage: true });
 
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
+        expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
         const targets = await page
           .locator('button, a, .field-control, .checkbox, .segment')
           .evaluateAll((elements) =>
@@ -88,7 +104,7 @@ for (const { name, menu, use } of layouts) {
         expect(targets.length).toBeGreaterThan(10);
         expect(targets.filter(({ size }) => size < 44)).toEqual([]);
 
-        await page.getByRole('button', { name: 'Delete…' }).click();
+        await page.getByRole('button', { name: 'Delete…', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Delete Minuet in G?' });
         await expect(dialog).toBeVisible();
         const place = () =>
@@ -119,13 +135,75 @@ test('a desktop window keeps the side menu when it is taller than it is wide', a
   await expect(menuOf(page).getByRole('link')).toHaveText(LINKS.side);
 });
 
-test.describe('a phone on its side', () => {
-  test.use({ viewport: { width: 998, height: 448 }, hasTouch: true, isMobile: true });
+// The browser's own bars take height from the window, but not from the screen.
+for (const { name, viewport, screen, menu } of [
+  {
+    name: 'a phone on its side',
+    viewport: { width: 998, height: 380 },
+    screen: { width: 998, height: 448 },
+    menu: 'bottom',
+  },
+  {
+    name: 'a phone on its side, in a browser that gives the size of the upright screen',
+    viewport: { width: 932, height: 380 },
+    screen: { width: 430, height: 932 },
+    menu: 'bottom',
+  },
+  {
+    name: 'a small landscape tablet',
+    viewport: { width: 853, height: 533 },
+    screen: { width: 853, height: 533 },
+    menu: 'side',
+  },
+  {
+    name: 'a small landscape tablet with tall browser bars',
+    viewport: { width: 1007, height: 440 },
+    screen: { width: 1024, height: 600 },
+    menu: 'side',
+  },
+] as const) {
+  test.describe(name, () => {
+    test.use({ viewport, screen, hasTouch: true, isMobile: true });
 
-  test('keeps the bottom menu', async ({ page }) => {
-    await page.goto('/');
-    await expect(menuOf(page).getByRole('link')).toHaveText(LINKS.bottom);
+    test(`has the ${menu} menu, and a dialog to match`, async ({ page }) => {
+      await page.goto('/');
+      await expect(menuOf(page).getByRole('link')).toHaveText(LINKS[menu]);
+
+      await page.goto('/gallery/');
+      await page.getByRole('button', { name: 'Delete…', exact: true }).click();
+      const left = () =>
+        page.getByRole('dialog').evaluate((dialog) => dialog.getBoundingClientRect().left);
+      if (menu === 'bottom') await expect.poll(left).toBe(0);
+      else expect(await left()).toBeGreaterThan(0);
+    });
   });
+}
+
+for (const width of [320, 448, 1280]) {
+  test(`long titles without spaces wrap at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/gallery/');
+    const rename = await page
+      .getByRole('button', { name: 'Rename' })
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+    expect(rename).toHaveLength(2);
+    expect(rename[1]).toBe(rename[0]);
+
+    await page.getByRole('button', { name: 'Delete long title…' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await overflowOf(page.getByRole('dialog'))).toBeLessThanOrEqual(0);
+    expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+  });
+}
+
+test('More stays selected if a tablet is turned to landscape there', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto('/more');
+  await expect(menuOf(page).locator('[aria-current=page]')).toHaveText('More');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(menuOf(page).locator('[aria-current=page]')).toHaveText('More');
+  await menuOf(page).getByRole('link', { name: 'Books' }).click();
+  await expect(menuOf(page).getByRole('link')).toHaveText(LINKS.side);
 });
 
 test('the theme changes with the device while the app is open', async ({ page }) => {
@@ -189,7 +267,7 @@ test.describe('shared components by keyboard', () => {
   });
 
   test('a dialog keeps focus, closes with Escape and gives focus back', async ({ page }) => {
-    const opener = page.getByRole('button', { name: 'Delete…' });
+    const opener = page.getByRole('button', { name: 'Delete…', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Delete Minuet in G?' });
     for (const closeWith of ['Escape', 'Enter']) {
       await opener.focus();
