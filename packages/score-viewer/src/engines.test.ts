@@ -7,6 +7,7 @@ import { VerovioToolkit } from 'verovio/esm';
 import createVerovioModule from 'verovio/wasm';
 import { createPerformance, readAlphaTabLayout, readNoteTimes, readScore } from './alphatab.ts';
 import { type ScoreLayout, TICKS_PER_QUARTER, cursorAt } from './score-layout.ts';
+import { addTupletMarkers } from './tuplet-markers.ts';
 import { readGraceIds } from './verovio.ts';
 import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 
@@ -24,10 +25,13 @@ function scoreOf(data: Uint8Array) {
   return score;
 }
 
-function drawWithVerovio(data: Uint8Array): { layout: ScoreLayout; timemap: TimemapEntry[] } {
+function drawWithVerovio(
+  data: Uint8Array,
+  prepare = addTupletMarkers,
+): { layout: ScoreLayout; timemap: TimemapEntry[] } {
   const toolkit = new VerovioToolkit(verovio);
   toolkit.setOptions({ adjustPageHeight: true, pageHeight: 60_000, pageWidth: 2000, scale: 40 });
-  expect(toolkit.loadData(new TextDecoder().decode(data))).toBeTruthy();
+  expect(toolkit.loadData(prepare(new TextDecoder().decode(data)))).toBeTruthy();
   const page = new DOMParser().parseFromString(toolkit.renderToSVG(1), 'image/svg+xml');
   const timemap = toolkit.renderToTimemap({
     includeMeasures: true,
@@ -192,6 +196,27 @@ describe.each([
     expect(x(1080)).toBeGreaterThan(x(1020) + 3);
   });
 
+  test('ones that end a bar get a place too', () => {
+    const run = note('A', '16th', '<grace/>') + note('B', '16th', '<grace/>');
+    const { played, x } = places(scoreWith(quarters('CEGD') + run, quarters('CEGD')));
+    const [lastNote = NaN, first = NaN, second = NaN, nextBar = NaN] = played.slice(3, 7);
+    expect(nextBar).toBe(3840);
+    const drawn = draw(scoreWith(quarters('CEGD') + run, quarters('CEGD')))[0]?.onsets ?? [];
+    expect(drawn.map(({ ticks }) => ticks)).toEqual([0, 960, 1920, lastNote, first, second]);
+    expect(x(first)).toBeGreaterThan(x(lastNote) + 3);
+    expect(x(second)).toBeGreaterThan(x(first) + 3);
+  });
+
+  test('ones before a rest don’t get the score refused', () => {
+    const rest = '<note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>';
+    const graced = note('B', 'eighth', '<grace/>') + rest;
+    const layout = draw(scoreWith(quarters('C') + graced + quarters('GD')));
+    expect(layout[0]?.hasUnplayedNotes ?? false).toBe(false);
+    expect(layout[0]?.onsets.map(({ ticks }) => ticks)).toEqual(
+      expect.arrayContaining([0, 1920, 2880]),
+    );
+  });
+
   test('a note in another voice at the same moment comes first', () => {
     const { x } = places(
       scoreWith(
@@ -200,6 +225,28 @@ describe.each([
     );
     // It is played on the beat, and the note after the grace note a little later, at the same place.
     expect(x(1080)).toBeCloseTo(x(960), 0);
+  });
+});
+
+describe('triplets without tuplet markers', () => {
+  const file = path.join(pieces, 'moonlight-opening.musicxml');
+  const marked = read(file);
+  const unmarked = new TextEncoder().encode(
+    new TextDecoder().decode(marked).replaceAll(/<tuplet [^>]*>/g, ''),
+  );
+
+  test('are drawn in the same places as with them', () => {
+    expect(new TextDecoder().decode(unmarked)).not.toContain('<tuplet');
+    const { layout } = drawWithVerovio(unmarked);
+    expect(layout.some((bar) => bar.hasUnplayedNotes)).toBe(false);
+    const ticks = (bars: ScoreLayout) => bars.map((bar) => bar.onsets.map((onset) => onset.ticks));
+    expect(ticks(layout)).toEqual(ticks(drawWithVerovio(marked).layout));
+  });
+
+  test('would be noticed if Verovio still read them differently', () => {
+    const { layout } = drawWithVerovio(unmarked, (xml) => xml);
+    expect(layout).toHaveLength(scoreOf(unmarked).masterBars.length);
+    expect(layout.some((bar) => bar.hasUnplayedNotes)).toBe(true);
   });
 });
 

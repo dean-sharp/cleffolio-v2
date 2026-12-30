@@ -4,6 +4,7 @@ import { fitMarking, scaleAbout } from './fit-marking.ts';
 import type { Notation, NotationEvents } from './notation.ts';
 import type { BarTimes } from './note-times.ts';
 import type { ScoreLayout } from './score-layout.ts';
+import { addTupletMarkers } from './tuplet-markers.ts';
 import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 import { markingsById, wrapMarking } from './wrap-text.ts';
 
@@ -65,7 +66,7 @@ function loadMusicXml(toolkit: VerovioToolkit, data: Uint8Array): boolean {
   if (isZip) return toolkit.loadZipDataBuffer(data.slice().buffer);
   const isUtf16 = (data[0] === 0xff && data[1] === 0xfe) || (data[0] === 0xfe && data[1] === 0xff);
   const encoding = isUtf16 ? (data[0] === 0xff ? 'utf-16le' : 'utf-16be') : 'utf-8';
-  return toolkit.loadData(new TextDecoder(encoding).decode(data));
+  return toolkit.loadData(addTupletMarkers(new TextDecoder(encoding).decode(data)));
 }
 
 export class VerovioNotation implements Notation {

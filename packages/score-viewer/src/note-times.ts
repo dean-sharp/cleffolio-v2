@@ -1,5 +1,8 @@
-/** How far apart the engines can be after rounding the same time, in ticks. */
-const ROUNDING = 2;
+/**
+ * How far apart the engines can put the same note, in ticks. They round differently, and a file can
+ * be slightly off itself. It is less than any two notes in real music, and too short to hear.
+ */
+const TOLERANCE = 24;
 
 /** A run of grace notes, by when each one is played. */
 export type GraceTimes = readonly number[];
@@ -20,6 +23,7 @@ interface Moment {
  */
 export class BarTimes {
   readonly #moments: Moment[] = [];
+  readonly #endings: GraceTimes[] = [];
 
   addNote(written: number, played: number): void {
     this.#momentAt(written).played.add(played);
@@ -29,10 +33,14 @@ export class BarTimes {
     this.#momentAt(written).graces.push(played);
   }
 
-  /** When notes are played. The written time stands in for notes that alphaTab doesn't have. */
+  /** Adds grace notes at the end of the bar, with no note after them. */
+  addEnding(played: GraceTimes): void {
+    this.#endings.push(played);
+  }
+
+  /** When notes are played, or nothing if alphaTab has no notes there. */
   playedAt(written: number): number[] {
-    const played = this.#find(written)?.played;
-    return played && played.size > 0 ? [...played] : [written];
+    return [...(this.#find(written)?.played ?? [])];
   }
 
   /** When a run of grace notes of this length is played, if alphaTab has one here. */
@@ -40,12 +48,25 @@ export class BarTimes {
     return this.#find(written)?.graces.find((times) => times.length === count);
   }
 
+  /** When a run of grace notes of this length at the end of the bar is played. */
+  endingOf(count: number): GraceTimes | undefined {
+    return this.#endings.find((times) => times.length === count);
+  }
+
   #find(written: number): Moment | undefined {
-    return this.#moments.find((moment) => Math.abs(moment.written - written) <= ROUNDING);
+    let nearest: Moment | undefined;
+    let distance = TOLERANCE;
+    for (const moment of this.#moments) {
+      const next = Math.abs(moment.written - written);
+      if (next >= distance) continue;
+      nearest = moment;
+      distance = next;
+    }
+    return nearest;
   }
 
   #momentAt(written: number): Moment {
-    const found = this.#find(written);
+    const found = this.#moments.find((moment) => moment.written === written);
     if (found) return found;
     const moment: Moment = { written, played: new Set(), graces: [] };
     this.#moments.push(moment);

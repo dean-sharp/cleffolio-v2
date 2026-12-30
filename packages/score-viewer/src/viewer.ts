@@ -37,6 +37,7 @@ const ERROR_MESSAGES = {
     'Part of the score viewer could not be loaded. Check your connection and try again.',
   cannot_draw: 'This score could not be drawn.',
   bars_disagree: 'The bars that are drawn and the bars that are played do not match.',
+  notes_disagree: 'The notes that are drawn and the notes that are played do not match.',
   cannot_play: 'This score could not be prepared for playing.',
   sounds_unavailable: 'The instrument sounds could not be loaded.',
 };
@@ -196,6 +197,7 @@ class EngineScoreViewer implements ScoreViewer {
 
     // The cursor finds its place by bar number, so both engines must count the same bars.
     if (this.#layout.length !== score.masterBars.length) return 'bars_disagree';
+    if (this.#layout.some((bar) => bar.hasUnplayedNotes)) return 'notes_disagree';
 
     let performance: Performance;
     try {

@@ -50,7 +50,8 @@ export function readNoteTimes(score: AlphaTabScore): BarTimes[] {
   return score.masterBars.map((_, barIndex) => {
     const times = new BarTimes();
     const voices = staves.flatMap((staff) => staff.bars[barIndex]?.voices ?? []);
-    for (const beat of voices.flatMap((voice) => (voice.isEmpty ? [] : voice.beats))) {
+    const beats = voices.flatMap((voice) => (voice.isEmpty ? [] : voice.beats));
+    for (const beat of beats) {
       if (beat.graceType !== alphaTab.model.GraceType.None) continue;
       times.addNote(beat.displayStart, beat.playbackStart);
       const graces = beat.graceGroup?.beats.filter(isPlayedGrace) ?? [];
@@ -60,6 +61,12 @@ export function readNoteTimes(score: AlphaTabScore): BarTimes[] {
           graces.map((grace) => grace.playbackStart),
         );
       }
+    }
+    // Grace notes that end a bar have a group that no note completes.
+    const endings = new Set(beats.map(({ graceGroup }) => graceGroup));
+    for (const group of endings) {
+      if (!group || group.isComplete) continue;
+      times.addEnding(group.beats.filter(isPlayedGrace).map((grace) => grace.playbackStart));
     }
     return times;
   });

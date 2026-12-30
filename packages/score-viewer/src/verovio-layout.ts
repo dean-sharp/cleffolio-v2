@@ -75,24 +75,28 @@ export function readVerovioLayout(
     };
     const notes: Onset[] = [];
     const graceNotes: Onset[] = [];
-    const starts = startsByMeasure.get(measure.id) ?? new Map<string, number>();
-    for (const { element, graces, starts: possible } of readBeats(
-      measure,
-      starts,
-      details.graceIds,
-    )) {
-      const x = xOf(element);
-      if (x === undefined) continue;
-      const written =
-        possible.find((start) => times?.gracesAt(start, graces.length)) ?? possible[0];
-      if (written === undefined) continue;
-      for (const ticks of times?.playedAt(written) ?? [written]) notes.push({ ticks, x });
-      const graceTimes = times?.gracesAt(written, graces.length) ?? [];
-      graceTimes.forEach((ticks, index) => {
-        const graceX = graces[index] && xOf(graces[index]);
-        if (graceX !== undefined) graceNotes.push({ ticks, x: graceX });
+    const addGraces = (graces: Element[], played: readonly number[] = []) => {
+      played.forEach((ticks, index) => {
+        const x = graces[index] && xOf(graces[index]);
+        if (x !== undefined) graceNotes.push({ ticks, x });
       });
+    };
+    const starts = startsByMeasure.get(measure.id) ?? new Map<string, number>();
+    const { beats, endings } = readBeats(measure, starts, details.graceIds);
+    let hasUnplayedNotes = false;
+    for (const { element, graces, starts: possible } of beats) {
+      const x = xOf(element);
+      const written =
+        possible.find((start) => times?.gracesAt(start, graces.length)) ??
+        possible.find((start) => times?.playedAt(start).length) ??
+        possible[0];
+      if (x === undefined || written === undefined) continue;
+      const played = times ? times.playedAt(written) : [written];
+      if (played.length === 0 && !element.matches('g.rest')) hasUnplayedNotes = true;
+      for (const ticks of played) notes.push({ ticks, x });
+      addGraces(graces, times?.gracesAt(written, graces.length));
     }
+    for (const graces of endings) addGraces(graces, times?.endingOf(graces.length));
 
     const bar: BarLayout = {
       system: systems.findIndex((system) => system.contains(measure)),
@@ -101,6 +105,7 @@ export function readVerovioLayout(
       top: (box.top + marginY) * scale,
       bottom: (box.bottom + marginY) * scale,
       onsets: tidyOnsets(notes, graceNotes),
+      hasUnplayedNotes,
     };
     return splitBar(bar, bars);
   });
@@ -139,32 +144,39 @@ interface Beat {
   starts: number[];
 }
 
-/** The notes, chords and rests in a measure, with their grace notes. */
+/** The notes, chords and rests in a measure, and any grace notes that end a voice. */
 function readBeats(
   measure: Element,
   starts: ReadonlyMap<string, number>,
   graceIds: ReadonlySet<string>,
-): Beat[] {
+): { beats: Beat[]; endings: Element[][] } {
   const startOf = (element: Element): number | undefined =>
     [element, ...element.querySelectorAll('g.note')]
       .map(({ id }) => starts.get(id))
       .find((start) => start !== undefined);
 
-  return [...measure.querySelectorAll('g.layer')].flatMap((layer) => {
-    const beats: Beat[] = [];
+  const beats: Beat[] = [];
+  const endings: Element[][] = [];
+  for (const layer of measure.querySelectorAll('g.layer')) {
     let graces: Element[] = [];
+    /** Grace notes before a rest, which delay the next note instead. */
+    let delaying: Element[] = [];
     for (const element of layer.querySelectorAll('g.chord, g.note, g.rest, g.space')) {
       if (element.parentElement?.closest('g.chord')) continue;
       if (graceIds.has(element.id)) {
         graces.push(element);
         continue;
       }
-      const possible = [element, ...graces.slice(0, 1)].map(startOf);
+      const isRest = element.matches('g.rest');
+      const possible = [...(isRest ? [] : delaying), element, ...graces.slice(0, 1)].map(startOf);
+      if (!isRest) delaying = [];
+      else if (graces.length > 0) delaying = graces.slice(0, 1);
       beats.push({ element, graces, starts: possible.filter((start) => start !== undefined) });
       graces = [];
     }
-    return beats;
-  });
+    if (graces.length > 0) endings.push(graces);
+  }
+  return { beats, endings };
 }
 
 /** When Verovio starts each note and rest of a measure, the first time it is played. */

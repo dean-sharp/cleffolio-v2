@@ -27,7 +27,9 @@ While it plays, the viewer scrolls the page to keep the row in view. If an app h
 
 The engines play grace notes differently. Verovio only says where notes are drawn, and their times come from alphaTab, which makes the sound (`BarTimes`). If a full note is played at the same moment as a grace note, the cursor is on the full note.
 
-The two engines are matched by bar number, so a score they count differently is refused (`bars_disagree`) rather than played with a wrong cursor.
+The two engines are matched by bar number, so a score they count differently is refused (`bars_disagree`) rather than played with a wrong cursor. The same goes for one with a note drawn where none is played (`notes_disagree`).
+
+MusicXML files can leave out the `<tuplet>` markers on triplets. Verovio would then give those notes their full length, so the missing markers are added before it reads the file. This isn't done for compressed `.mxl` files, which are refused if it matters.
 
 ## Why the cursor ran ahead in the spike
 alphaTab's own cursor starts one animation for each beat and doesn't correct it until the next beat. If the first animation starts before the sound does, the cursor is ahead until then. Two things start it early:
@@ -60,7 +62,7 @@ Verovio and alphaTab both let a long marking run off a narrow page. For Verovio,
 | `demo/pieces/moonlight-opening.musicxml` | Beethoven, Op. 27 No. 2, bars 1 to 9. Transcribed for Cleffolio | Apache-2.0 |
 | `demo/pieces/evening-walk.musicxml` | Written for Cleffolio | Apache-2.0 |
 | `demo/pieces/ode-to-joy.gp` | Beethoven, Op. 125, melody. Arranged for Cleffolio | Apache-2.0 |
-| `e2e/music/timing.musicxml`, `e2e/music/timing.gp`, `e2e/music/grace-notes.musicxml` | Written for Cleffolio | Apache-2.0 |
+| `e2e/music/timing.musicxml`, `e2e/music/timing.gp`, `e2e/music/grace-notes.musicxml`, `e2e/music/unmarked-triplets.musicxml` | Written for Cleffolio | Apache-2.0 |
 
 The demo uses the `sonivox.sf3` sounds that come with alphaTab, which are Apache-2.0. alphaTab 2.0 will drop them. Its newer `default.sf3` has its own licence, which isn't on the list in `CLAUDE.md`.
 

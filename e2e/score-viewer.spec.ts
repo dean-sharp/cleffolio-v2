@@ -194,6 +194,42 @@ test('the cursor is on grace notes, and the notes after them, as they sound', as
   for (const early of arrivals) expect(Math.abs(early)).toBeLessThan(LARGEST_LEAD_MS);
 });
 
+test('the cursor stays with triplets that the file doesn’t mark as triplets', async ({ page }) => {
+  await recordSound(page);
+  await page.goto(DEMO);
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 9');
+  await page
+    .getByLabel('Or open a file')
+    .setInputFiles(path.join(import.meta.dirname, 'music', 'unmarked-triplets.musicxml'));
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 2');
+  const xs = await page.locator('#score g.notehead use').evaluateAll((heads) =>
+    heads
+      .map((head) => head.getBoundingClientRect())
+      .map((box) => box.x + box.width / 2 + scrollX)
+      .sort((a, b) => a - b),
+  );
+  expect(xs).toHaveLength(16);
+
+  const since = await startMeasuring(page);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(statusOf(page)).toHaveText(/^Playing, bar 2/, { timeout: 10_000 });
+  await page.waitForTimeout(3500);
+
+  // In each bar, two beats of triplets and then two beats of one note, at a beat a second.
+  const third = 1000 / 3;
+  const bar = [0, 1, 2, 3, 4, 5, 6, 9].map((thirds) => thirds * third);
+  const due = [...bar, ...bar.map((at) => at + 4000)];
+  const { arrivals, beatsLate } = await measureArrivals(
+    page,
+    since,
+    third,
+    // The cursor waits on the first note, so its arrival says nothing.
+    xs.map((x, index) => ({ x, dueAt: due[index] ?? NaN })).slice(1),
+  );
+  expect(beatsLate.filter((late) => Math.abs(late) < 20).length).toBeGreaterThanOrEqual(8);
+  for (const early of arrivals) expect(Math.abs(early)).toBeLessThan(LARGEST_LEAD_MS);
+});
+
 test.describe('the score scrolls to keep the cursor in view', () => {
   for (const [name, viewport] of [
     ['a phone on its side', { width: 844, height: 390 }],

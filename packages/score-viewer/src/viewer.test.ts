@@ -191,6 +191,12 @@ test('refuses a score that the two engines count differently', async () => {
   expect(notation.destroy).toHaveBeenCalledOnce();
 });
 
+test('refuses a score whose notes the two engines time differently', async () => {
+  notation.layout = layout.map((bar, index) => ({ ...bar, hasUnplayedNotes: index === 3 }));
+  expect(await viewer.load(score)).toMatchObject({ code: 'notes_disagree' });
+  expect(notation.destroy).toHaveBeenCalledOnce();
+});
+
 test('says so if the sounds can’t be loaded', async () => {
   player.load.mockResolvedValueOnce('sounds_unavailable');
   expect(await viewer.load(score)).toMatchObject({ code: 'sounds_unavailable' });

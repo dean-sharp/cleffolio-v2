@@ -14,6 +14,8 @@ export interface BarLayout {
    * note before the first beat is played before the bar starts, so its time is negative.
    */
   onsets: readonly Onset[];
+  /** Whether a note is drawn where none is played, so the engines read the bar differently. */
+  hasUnplayedNotes?: boolean;
 }
 
 export interface Onset {
