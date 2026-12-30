@@ -13,7 +13,10 @@
     }
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter \"./apps/*\" run dev",
+    "dev": "node tools/dev/check-port.ts && pnpm --parallel --filter \"./apps/*\" run dev",
+    "build": "pnpm --filter @cleffolio/web run build",
+    "start": "pnpm --filter @cleffolio/api run start",
+    "generate": "pnpm --filter @cleffolio/api run generate:openapi && pnpm --filter @cleffolio/api-client run generate",
     "check": "pnpm run check:format && pnpm run check:lint && pnpm run check:types && pnpm run check:test",
     "check:format": "prettier --check .",
     "check:lint": "eslint --max-warnings 0 .",
