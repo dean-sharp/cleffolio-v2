@@ -1,0 +1,46 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # The defaults, plus `edited` so that fixing a title runs the check again.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per pull request, the newest. Every commit on main gets its own.
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # The rule on main requires this name. Keep everything in this job, and don't skip the tests when
+  # only the title was edited: the newest result replaces the last one, so it would hide a failure.
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm and Node.js versions pinned in package.json, then the dependencies.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          require-lockfile: true
+
+      - name: Pull request title
+        if: github.event_name == 'pull_request'
+        run: node tools/ci/pr-title.ts
+        env:
+          # Through the environment, because a title is untrusted and must not become shell code.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+
+      - run: pnpm check
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
