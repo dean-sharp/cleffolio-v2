@@ -1,0 +1,35 @@
+/* The colour table in docs/spec/06-ui-design.md. tools/design/tokens.test.ts compares the two. */
+:root {
+  /* Follows the device. Each light-dark() below picks its side from this. */
+  color-scheme: light dark;
+
+  --background: light-dark(#f3f2ed, #1c1f23);
+  --panel: light-dark(#eae8e1, #16181b);
+  --text: light-dark(#22262c, #e9e7e0);
+  --text-secondary: light-dark(#5b6068, #a4a69f);
+  --line: light-dark(#d0cdc2, #3b3f45);
+  --accent: light-dark(#2f4d73, #a9c1de);
+  --on-accent: light-dark(#ffffff, #16202c);
+  --selected: light-dark(#dcdfe2, #2e343b);
+  --banner: light-dark(#dfe4ea, #272d35);
+  --field: light-dark(#fbfaf7, #23272c);
+  --player-bar: light-dark(#f1efe8, #23272c);
+  --chart-second: light-dark(#8ea3bb, #6d87a5);
+  --delete: light-dark(#9c2f24, #f0a297);
+  --attention: light-dark(#8a3b12, #f0b184);
+  --calendar-under-30: light-dark(#c3cedb, #33404f);
+  --calendar-30-to-39: light-dark(#56728f, #7894b3);
+  --calendar-40-or-more: light-dark(#2f4d73, #b9d0ea);
+
+  /* The same in both themes. */
+  --score-cursor: #2f4d73;
+  --score-current-bar: rgb(47 77 115 / 14%);
+  --backdrop: rgb(18 20 24 / 55%);
+  --cover-blue: #2f4d73;
+  --cover-brown: #7a4a3a;
+  --cover-green: #4c6650;
+  --on-cover: #ffffff;
+
+  --font-title: 'Newsreader Variable', Georgia, serif;
+  --font-text: 'Inter Variable', system-ui, sans-serif;
+}

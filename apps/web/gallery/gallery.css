@@ -1,0 +1,18 @@
+.gallery {
+  display: grid;
+  gap: 32px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.gallery section {
+  display: grid;
+  gap: 16px;
+}
+
+.gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

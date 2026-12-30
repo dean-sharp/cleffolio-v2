@@ -1,0 +1,30 @@
+import { useEffect, useRef } from 'react';
+import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { BottomMenu, SideMenu } from './Menus.tsx';
+
+export function Shell() {
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const shownPath = useRef(pathname);
+
+  // A new page doesn't move focus by itself, so a keyboard or screen reader would stay in the menu.
+  useEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    main.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  return (
+    <div className="shell">
+      <a className="button skip-link" href="#main">
+        Skip to content
+      </a>
+      <SideMenu />
+      <main ref={main} id="main" className="shell-main" tabIndex={-1}>
+        <Outlet />
+      </main>
+      <BottomMenu />
+      <ScrollRestoration />
+    </div>
+  );
+}
