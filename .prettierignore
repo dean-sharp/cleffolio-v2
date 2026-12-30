@@ -5,3 +5,6 @@ coverage/
 playwright-report/
 pnpm-lock.yaml
 test-results/
+
+# Written by drizzle-kit.
+packages/db/migrations/

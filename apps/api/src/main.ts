@@ -1,3 +1,3 @@
-import { startServer } from './server.ts';
+import { runApp } from './start.ts';
 
-await startServer('127.0.0.1', 3000);
+process.exitCode = await runApp(process.env, '127.0.0.1', 3000);

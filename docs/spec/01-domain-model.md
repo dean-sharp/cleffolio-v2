@@ -1,13 +1,13 @@
 # Domain Model
 
 Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29)
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Entities
 
 ### User
 - Local credentials and/or linked OIDC identities
-- username (unique), email (optional, unique ignoring case)
+- username (unique ignoring case), email (optional, unique ignoring case)
 - Role: `admin` | `user`
 - Status: `active` | `pending` | `disabled`
 

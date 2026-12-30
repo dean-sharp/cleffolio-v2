@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     // Not e2e/, which belongs to Playwright.
     include: [`{apps,packages}/*/src/**/${testFiles}`, `tools/**/${testFiles}`],
+    globalSetup: 'packages/db/src/testing/setup.ts',
     // A stray `.only` would otherwise hide failing tests.
     allowOnly: false,
     coverage: {
