@@ -66,7 +66,7 @@ Don't get a check to pass by weakening it: no skipped tests, lowered thresholds,
 
 ## Dependencies and content
 - Use what's already here if it does the job. If you add a dependency, say why in the pull request.
-- Allowed licences: MIT, Apache-2.0, BSD, ISC, MPL-2.0, LGPL (used as a library), and OFL for fonts. BlueOak-1.0.0 and CC-BY-4.0 are also allowed for development tools that aren't shipped with the app. Ask about any other. No GPL, AGPL or paid libraries.
+- Allowed licences: MIT, Apache-2.0, BSD, ISC, MPL-2.0, LGPL (used as a library), BlueOak-1.0.0, and OFL for fonts. CC-BY-4.0 is also allowed for development tools that aren't shipped with the app. Ask about any other. No GPL, AGPL or paid libraries.
 - Music used in tests or sample data needs a recorded source and a licence that allows redistribution. "Public domain composer" isn't enough: the transcription has its own licence.
 
 ## Stop and ask

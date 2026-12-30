@@ -91,6 +91,7 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-085 | 2026-12-29 | An edition is one of four kinds: score, part, tab or lead sheet | |
 | D-086 | 2026-12-29 | BlueOak-1.0.0 and CC-BY-4.0 licences accepted for development tools that aren't shipped with the app | Needed by the lint tooling. The rule is in `CLAUDE.md` |
 | D-087 | 2026-12-30 | Every text field has one agreed limit, used by the API and the forms. Text that is too long is refused, never cut off silently, except details read from an uploaded file, which are shortened to fit | See "Field limits" in `docs/spec/01-domain-model.md` |
+| D-088 | 2026-12-30 | BlueOak-1.0.0 licence accepted in the shipped app as well as in development tools. CC-BY-4.0 stays allowed for development tools only | Widens D-086. Needed by the plugins that serve the web app and Swagger UI. The rule is in `CLAUDE.md` |
 
 ## Pending
 Nothing at the moment.
