@@ -30,7 +30,7 @@ export const used = [log];
     const [result] = await eslint.lintText(code, { filePath });
     return result?.messages
       .map((message) => message.ruleId)
-      .filter((rule) => rule === 'no-restricted-syntax');
+      .filter((rule) => rule === 'no-restricted-syntax' || rule === 'no-console');
   };
 
   expect(await lint("request.log.info({ title }, 'Added')")).toEqual([]);
@@ -41,7 +41,11 @@ export const used = [log];
     "request.log.info('Added ' + title)",
     "request.log.info('Added %s', title)",
     'request.log.error({ err: error }, error.message)',
+    'const { log } = request; log.info(title)',
+    'const logger = request.log; logger.info(title)',
+    'request.log.child({}).info(title)',
   ]) {
     expect(await lint(call), call).toEqual(['no-restricted-syntax']);
   }
+  expect(await lint('console.log(title)')).toEqual(['no-console']);
 });

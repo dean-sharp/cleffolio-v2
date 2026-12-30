@@ -10,7 +10,7 @@ export const defaultWebFolder = path.join(import.meta.dirname, '../public');
 function isApiPath(url: string): boolean {
   const [pathname = ''] = url.split('?');
   // The router has already refused a path that can't be decoded.
-  return /^\/api(\/|$)/.test(decodeURIComponent(pathname));
+  return /^\/+api(\/|$)/.test(decodeURIComponent(pathname));
 }
 
 /**
@@ -19,8 +19,12 @@ function isApiPath(url: string): boolean {
  */
 export async function addWebApp(server: FastifyInstance, folder: string): Promise<void> {
   const isBuilt = existsSync(path.join(folder, 'index.html'));
-  if (isBuilt) await server.register(fastifyStatic, { root: folder });
-  else server.log.warn('The web app is not built, so only the API is served');
+  if (isBuilt) {
+    // A route for each file that exists, instead of one for every path. The plugin would treat some
+    // unknown paths, such as very long ones, as faults in the server.
+    await server.register(fastifyStatic, { root: folder, wildcard: false });
+  }
+  if (!isBuilt) server.log.warn('The web app is not built, so only the API is served');
 
   server.setNotFoundHandler((request, reply) => {
     const isPage = request.method === 'GET' || request.method === 'HEAD';

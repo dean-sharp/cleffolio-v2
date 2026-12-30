@@ -37,9 +37,16 @@ test('titles, file names, email addresses, passwords and tokens are not written'
   logger.info({ msg: secrets.title });
   logger.child(secrets).info('Child');
   logger.child({ reqId: 'req-1' }).child({ piece: secrets }).info('Grandchild');
+  logger.child({ reqId: secrets.title }).info('Not a request number');
+  logger.child({}, { msgPrefix: secrets.title }).info('Prefix');
+  const changed = logger.child({});
+  changed.setBindings(secrets);
+  changed.info('Changed');
+  logger.info({ reqId: secrets.title, piece: { reqId: { title: secrets.title } } }, 'reqId');
+  logger.info({ req: secrets, res: { statusCode: secrets.title } }, 'Not a request');
   for (const secret of Object.values(secrets)) logger.info('Filled in: %s', secret);
 
-  expect(lines).toHaveLength(13);
+  expect(lines).toHaveLength(18);
   expectNoSecrets(lines);
 });
 
@@ -56,6 +63,15 @@ test('IDs, numbers and times are written', () => {
     msg: 'Added',
   });
 });
+
+test.each([null, undefined, 'text', 1])(
+  '%s as a request, reply or error can be logged',
+  (value) => {
+    const { logger, last } = createTestLogger();
+    logger.info({ req: value, res: value, err: value }, 'Still logged');
+    expect(last()).toMatchObject({ msg: 'Still logged' });
+  },
+);
 
 test('fields inside each other without end are cut off', () => {
   const { logger, lines } = createTestLogger();

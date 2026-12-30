@@ -16,9 +16,6 @@ import { pino, type DestinationStream, type Logger } from 'pino';
 const redacted = '[redacted]';
 const maxDepth = 5;
 
-/** Fields whose text the app makes itself. */
-const safeTextFields = new Set(['reqId']);
-
 const isId = (value: unknown): value is string => id.safeParse(value).success;
 
 function safeValue(value: unknown, depth: number): unknown {
@@ -36,11 +33,15 @@ function safeValue(value: unknown, depth: number): unknown {
 
 function safeFields(fields: object, depth = 0): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(fields).map(([key, value]) => [
-      key,
-      safeTextFields.has(key) ? value : safeValue(value, depth),
-    ]),
+    Object.entries(fields).map(([key, value]) => [key, safeValue(value, depth)]),
   );
+}
+
+/** The fields of a child logger. Fastify makes one for each request, with a number it gives it. */
+function safeBindings(bindings: { reqId?: unknown }): Record<string, unknown> {
+  const { reqId } = bindings;
+  const isRequestNumber = typeof reqId === 'string' && /^req-[0-9a-z]+$/.test(reqId);
+  return { ...safeFields(bindings), ...(isRequestNumber && { reqId }) };
 }
 
 /** Where the error was thrown, without the message that a stack starts with. */
@@ -77,13 +78,17 @@ function safeUrl({ routeOptions, params }: FastifyRequest): string {
   });
 }
 
+// Anything can be logged under these names, and logging must never be what breaks a request.
 const serializers = {
-  // Fastify's own request, but pino also puts a raw one here if it is passed on its own.
-  req: (request: FastifyRequest | { routeOptions?: undefined; method?: string }) =>
-    request.routeOptions
-      ? { method: request.method, url: safeUrl(request), remoteAddress: request.ip }
-      : { method: request.method },
-  res: ({ statusCode }: FastifyReply) => ({ statusCode }),
+  req: (request: Partial<FastifyRequest> | null) =>
+    request?.routeOptions
+      ? {
+          method: request.method,
+          url: safeUrl(request as FastifyRequest),
+          remoteAddress: request.ip,
+        }
+      : redacted,
+  res: (reply: Partial<FastifyReply> | null) => ({ statusCode: safeValue(reply?.statusCode, 0) }),
   err: (error: unknown) => describeError(error),
 };
 
@@ -118,12 +123,16 @@ export function createLogger(stream?: DestinationStream): Logger {
     stream ?? pino.destination(1),
   );
 
-  // Pino doesn't apply `formatters.log` to the fields of a child logger. Children inherit this.
+  // Pino doesn't apply `formatters.log` to the fields of a child logger. Children inherit these two.
   // eslint-disable-next-line @typescript-eslint/unbound-method -- called with the right `this` below
-  const makeChild = logger.child;
+  const { child, setBindings } = logger;
   logger.child = function (this: Logger, bindings: object, options?: object) {
-    return makeChild.call(this, safeFields(bindings), options);
+    // A prefix would become part of the message.
+    return child.call(this, safeBindings(bindings), options && { ...options, msgPrefix: '' });
   } as typeof logger.child;
+  logger.setBindings = function (this: Logger, bindings: object) {
+    setBindings.call(this, safeBindings(bindings));
+  };
   return logger;
 }
 
