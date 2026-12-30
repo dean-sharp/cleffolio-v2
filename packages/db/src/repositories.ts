@@ -64,6 +64,11 @@ function withStoredEmail<T extends { email?: string | null | undefined }>(values
 const now = () => new Date().toISOString();
 
 export function createRepositories(db: Queries, { users, identities, sessions, settings }: Tables) {
+  async function findUser(id: string): Promise<User | undefined> {
+    const [user] = await run(db.select().from(users).where(eq(users.id, id)));
+    return user;
+  }
+
   /** Upper and lower case matter in a username. */
   async function findByUsername(username: string): Promise<User | undefined> {
     const [user] = await run(db.select().from(users).where(eq(users.username, username)));
@@ -98,10 +103,7 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
         return orTaken(insert(), values.username);
       },
 
-      async find(id: string): Promise<User | undefined> {
-        const [user] = await run(db.select().from(users).where(eq(users.id, id)));
-        return user;
-      },
+      find: findUser,
 
       findByUsername,
 
@@ -110,9 +112,13 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
         changes: Partial<NewUser>,
       ): Promise<{ ok: true; user: User } | UserTaken | Failure<'not_found'>> {
         const update = async () => {
-          const [user] = await run(
-            db.update(users).set(withStoredEmail(changes)).where(eq(users.id, id)).returning(),
-          );
+          // Drizzle refuses an update that sets nothing, such as a form saved without changes.
+          const isEmpty = Object.values(changes).every((value) => value === undefined);
+          const [user] = isEmpty
+            ? [await findUser(id)]
+            : await run(
+                db.update(users).set(withStoredEmail(changes)).where(eq(users.id, id)).returning(),
+              );
           return user
             ? { ok: true as const, user }
             : { ok: false as const, error: 'not_found' as const };

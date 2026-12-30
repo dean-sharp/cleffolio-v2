@@ -128,6 +128,14 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       });
     });
 
+    test('an update that changes nothing returns the user as it is', async () => {
+      const user = await createUser({ email: 'anna@example.com' });
+
+      expect(await db.users.update(user.id, {})).toEqual({ ok: true, user });
+      expect(await db.users.update(user.id, { email: undefined })).toEqual({ ok: true, user });
+      expect(await db.users.update(missingId, {})).toEqual({ ok: false, error: 'not_found' });
+    });
+
     test('an identity is unique for its issuer', async () => {
       const anna = await createUser();
       const ben = await createUser({ username: 'ben' });

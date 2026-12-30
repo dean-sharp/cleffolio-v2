@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -14,13 +14,22 @@ export interface SqliteConfig {
   backupFolder: string;
 }
 
+/**
+ * Makes the file, if it isn't there, so that only the app's own account can read it: it holds
+ * password hashes. SQLite gives the files it keeps beside a database the same permissions.
+ */
+function createPrivateFile(file: string): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  closeSync(openSync(file, 'a', 0o600));
+}
+
 export async function openSqlite(
   { file, backupFolder }: SqliteConfig,
   migrationsFolder = path.join(import.meta.dirname, '../migrations/sqlite'),
 ): Promise<Database> {
   let client: BetterSqlite3.Database;
   try {
-    mkdirSync(path.dirname(file), { recursive: true });
+    createPrivateFile(file);
     client = new BetterSqlite3(file);
   } catch (error) {
     throw new DatabaseStartupError(`Can't open ${file}: ${toSafeError(error).message}`);
@@ -73,11 +82,11 @@ async function migrate(
     if (pending.length === 0) return;
 
     if (!isNew) {
-      mkdirSync(backupFolder, { recursive: true });
       // Named after the migration, not the time. A container that keeps restarting after a failure
       // then replaces one backup instead of filling the disk.
       const number = String(migrations.length - pending.length).padStart(4, '0');
       const target = path.join(backupFolder, `before-migration-${number}.sqlite`);
+      createPrivateFile(target);
       await client.backup(target);
       backup = target;
     }

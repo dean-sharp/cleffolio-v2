@@ -3,12 +3,12 @@ import { DatabaseStartupError, openDatabase, type DatabaseConfig } from '@cleffo
 import type { FastifyInstance } from 'fastify';
 import { startServer } from './server.ts';
 
-/** `data` in the repository, unless `DATA_DIR` says otherwise. */
+/** `data` in the repository, unless `DATA_DIR` says otherwise. An empty variable counts as unset. */
 const defaultDataFolder = path.join(import.meta.dirname, '../../../data');
 
 export function databaseConfig(env: NodeJS.ProcessEnv): DatabaseConfig {
   if (env.DATABASE_URL) return { type: 'postgres', connectionString: env.DATABASE_URL };
-  const dataFolder = path.resolve(env.DATA_DIR ?? defaultDataFolder);
+  const dataFolder = path.resolve(env.DATA_DIR || defaultDataFolder);
   return {
     type: 'sqlite',
     file: path.join(dataFolder, 'db/cleffolio.sqlite'),

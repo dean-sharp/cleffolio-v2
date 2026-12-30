@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import {
@@ -133,6 +133,23 @@ describe('sqlite', () => {
       { username: 'changed' },
     ]);
   });
+
+  // Windows has no such permissions.
+  test.skipIf(process.platform === 'win32')(
+    'only the account that runs the app can read the database and its backup',
+    async () => {
+      const db = await testDatabase.open();
+      await db.settings.set('a', '1');
+      const permissions = (file: string) => statSync(file).mode & 0o777;
+      expect(permissions(testDatabase.file)).toBe(0o600);
+      expect(permissions(`${testDatabase.file}-wal`)).toBe(0o600);
+      await db.close();
+
+      await (await testDatabase.open(withNextMigration('sqlite', 'SELECT 1'))).close();
+      const [backup = ''] = backups();
+      expect(permissions(path.join(testDatabase.backupFolder, backup))).toBe(0o600);
+    },
+  );
 
   test('is not migrated if the backup fails', async () => {
     await createWithSession();
