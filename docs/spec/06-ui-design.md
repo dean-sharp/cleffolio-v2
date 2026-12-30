@@ -1,7 +1,7 @@
 # UI Design
 
 Status: Agreed 2026-12-29
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 The mockups are the images in `docs/design/`.
 
@@ -20,6 +20,8 @@ Calm and paper-like, so the music stands out, with two parts taken from the medi
 
 The bottom menu has Library, Household, Practice and More. More holds saved searches, books, settings, admin and sign out.
 
+The side menu has no More item, with one exception: if the More page is open in landscape, usually because a tablet was turned, More shows in the side menu, selected, until the user leaves that page.
+
 The phone is mainly for browsing the library, recording practice and viewing history. Its main button is "Start timer", with "Open score" second.
 
 ## Rules
@@ -28,6 +30,7 @@ The phone is mainly for browsing the library, recording practice and viewing his
 - Tapping a piece in the library opens the score. Its menu opens details.
 - Mute/solo and the tab/notation switch sit behind one "Instruments" button in the player, shown only when the piece needs it.
 - Dialogs are centred on tablets and slide up from the bottom on the phone.
+- Dialog buttons on the phone sit side by side when they fit. When they don't, they are listed one below the other at full width, so words aren't squeezed or split. In a window under 600 px wide, three or more are always listed. The button that changes nothing comes first (left or top), and the main or delete button last.
 - Password forms show each requirement and whether it is met. The save button works only when all are.
 - Deleting an instrument or difficulty level that is in use explains, before anything changes, how many items use it and what people will see now, for new music and when editing. Its button says "Retire", not "Delete", because nothing is erased.
 - Touch targets are at least 44 px. The arrange-pages arrows are drawn 36 px wide and need widening where there is room.

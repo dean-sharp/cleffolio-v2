@@ -1,0 +1,164 @@
+/* The bottom menu is the starting point. The media query below swaps it for the side menu. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.shell-main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 16px;
+}
+
+/* Gets focus after moving to another page, but isn't a control. */
+.shell-main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  background: var(--background);
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.menu a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.menu a[aria-current] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.side-menu {
+  display: none;
+}
+
+.bottom-menu {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--panel);
+}
+
+.bottom-menu a {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  justify-items: center;
+  min-height: 60px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+
+:root:has(.bottom-menu) {
+  scroll-padding-bottom: 88px;
+}
+
+.page-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 24px;
+}
+
+.page-back {
+  margin-left: -11px;
+}
+
+.page-section {
+  margin-bottom: 32px;
+}
+
+.page-section h2 {
+  margin-bottom: 12px;
+}
+
+.page-section .list + .list {
+  margin-top: 20px;
+}
+
+@media (width >= 600px) {
+  .shell-main {
+    padding: 24px 32px;
+  }
+}
+
+/*
+ * Landscape tablets, and any desktop window with room. A phone on its side can be as wide as a
+ * tablet, so what tells them apart is the shorter side of the screen. The window won't do: a
+ * browser's own bars can leave a small tablet as short as a phone. Both sides are checked because
+ * some browsers give the size of the upright screen whichever way it is held.
+ */
+@media (width >= 840px) and (orientation: landscape) and (min-device-width: 500px) and (min-device-height: 500px),
+  (width >= 840px) and (hover: hover) and (pointer: fine) {
+  .shell {
+    flex-direction: row;
+  }
+
+  .bottom-menu,
+  .page-back {
+    display: none;
+  }
+
+  .side-menu {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    width: 232px;
+    height: 100dvh;
+    padding: 20px 16px;
+    overflow-y: auto;
+    background: var(--panel);
+  }
+
+  .side-menu a {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: 6px;
+  }
+
+  .side-menu-name {
+    margin-bottom: 20px;
+    padding-inline: 12px;
+    font: 500 1.75rem/1.2 var(--font-title);
+  }
+
+  .side-menu-heading {
+    margin-top: 24px;
+    padding: 6px 12px;
+  }
+
+  .side-menu-empty {
+    padding-inline: 12px;
+  }
+
+  .side-menu-end {
+    display: grid;
+    gap: 4px;
+    margin-top: auto;
+  }
+
+  :root:has(.bottom-menu) {
+    scroll-padding-bottom: 0;
+  }
+}

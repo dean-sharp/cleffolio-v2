@@ -23,7 +23,7 @@ pnpm check
 
 | Command | Does |
 |---|---|
-| `pnpm dev` | Runs the web app at http://localhost:5173, and the API behind it at `/api` |
+| `pnpm dev` | Runs the web app at http://localhost:5173, and the API behind it at `/api`. Every shared component is at http://localhost:5173/gallery/ |
 | `pnpm check` | Formatting, lint, types, and tests with coverage |
 | `pnpm fix` | Fixes formatting and lint problems |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Needs `pnpm exec playwright install chromium` once |

@@ -1,0 +1,7 @@
+@import '@fontsource-variable/inter/wght.css';
+/* With optical sizes, so large titles get the finer shapes in the mockups. */
+@import '@fontsource-variable/newsreader/opsz.css';
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './shell.css';
