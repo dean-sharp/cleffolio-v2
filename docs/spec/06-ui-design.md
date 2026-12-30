@@ -30,6 +30,7 @@ The phone is mainly for browsing the library, recording practice and viewing his
 - Tapping a piece in the library opens the score. Its menu opens details.
 - Mute/solo and the tab/notation switch sit behind one "Instruments" button in the player, shown only when the piece needs it.
 - Dialogs are centred on tablets and slide up from the bottom on the phone.
+- Dialog buttons on the phone sit side by side when they fit. When they don't, they are listed one below the other at full width, so words aren't squeezed or split. In a window under 600 px wide, three or more are always listed. The button that changes nothing comes first (left or top), and the main or delete button last.
 - Password forms show each requirement and whether it is met. The save button works only when all are.
 - Deleting an instrument or difficulty level that is in use explains, before anything changes, how many items use it and what people will see now, for new music and when editing. Its button says "Retire", not "Delete", because nothing is erased.
 - Touch targets are at least 44 px. The arrange-pages arrows are drawn 36 px wide and need widening where there is room.
