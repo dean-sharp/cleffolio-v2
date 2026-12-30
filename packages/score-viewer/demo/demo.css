@@ -44,7 +44,34 @@ input {
 }
 
 main {
-  /* Rows of music scroll to below the controls. */
-  scroll-margin-top: 200px;
   background: #fff;
+}
+
+/* On a phone on its side, leave room for a row of music. */
+@media (max-height: 500px) {
+  h1 {
+    display: none;
+  }
+
+  header {
+    padding: 4px 8px;
+  }
+
+  .controls {
+    gap: 2px 8px;
+    font-size: 0.8rem;
+  }
+
+  #file {
+    width: 7em;
+  }
+
+  #speed {
+    width: 6em;
+  }
+
+  #status {
+    margin: 0;
+    font-size: 0.8rem;
+  }
 }

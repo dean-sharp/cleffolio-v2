@@ -5,6 +5,7 @@ import {
   type Lead,
   type NotePlace,
   loudestSince,
+  measureArrivals,
   measureLead,
   recordSound,
   startMeasuring,
@@ -157,6 +158,86 @@ for (const file of ['timing.musicxml', 'timing.gp']) {
     });
   });
 }
+
+test('the cursor is on grace notes, and the notes after them, as they sound', async ({ page }) => {
+  await recordSound(page);
+  await page.goto(DEMO);
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 9');
+  await page
+    .getByLabel('Or open a file')
+    .setInputFiles(path.join(import.meta.dirname, 'music', 'grace-notes.musicxml'));
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 3');
+  const notes = await page.locator('#score g.notehead use').evaluateAll((heads) =>
+    heads
+      .map((head) => head.getBoundingClientRect())
+      .map((box) => ({ x: box.x + box.width / 2 + scrollX, y: box.y }))
+      .sort((a, b) => a.x - b.x),
+  );
+  // Four notes, then a grace note and four notes, twice, all on one row.
+  expect(notes).toHaveLength(14);
+  const [slashed, afterSlashed, plain, afterPlain] = [4, 5, 9, 10].map((i) => notes[i]?.x ?? NaN);
+
+  const since = await startMeasuring(page);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(statusOf(page)).toHaveText(/^Playing, bar 3/, { timeout: 15_000 });
+  await page.waitForTimeout(2000);
+
+  // A beat is a second. alphaTab plays a grace note for an eighth of one: a slashed one just before
+  // the beat, and a plain one on it.
+  const { arrivals, beatsLate } = await measureArrivals(page, since, 1000, [
+    { x: slashed ?? NaN, dueAt: 3875 },
+    { x: afterSlashed ?? NaN, dueAt: 4000 },
+    { x: plain ?? NaN, dueAt: 8000 },
+    { x: afterPlain ?? NaN, dueAt: 8125 },
+  ]);
+  expect(beatsLate.filter((late) => Math.abs(late) < 20).length).toBeGreaterThanOrEqual(8);
+  for (const early of arrivals) expect(Math.abs(early)).toBeLessThan(LARGEST_LEAD_MS);
+});
+
+test.describe('the score scrolls to keep the cursor in view', () => {
+  for (const [name, viewport] of [
+    ['a phone on its side', { width: 844, height: 390 }],
+    ['a phone', { width: 390, height: 844 }],
+  ] as const) {
+    test(`on ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(DEMO);
+      await page.getByLabel('Piece').selectOption('Ode to Joy (guitar and bass tab)');
+      await expect(statusOf(page)).toHaveText('Ready, bar 1 of 13');
+
+      // The last bar starts out of view. Going back to bar 3 must not leave it under the controls.
+      for (const bar of ['13', '3']) {
+        await page.getByLabel('Bar').fill(bar);
+        await page.getByRole('button', { name: 'Play from bar' }).click();
+        await expect(statusOf(page)).toHaveText(`Playing, bar ${bar} of 13`);
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const row = document.querySelector('.score-current-bar')?.getBoundingClientRect();
+              const controls = document.querySelector('header')?.getBoundingClientRect();
+              if (!row || !controls) return false;
+              const space = innerHeight - controls.bottom;
+              // On its side, a phone is too short for a whole row of this tab, so its top must show.
+              if (row.height > space) return Math.abs(row.top - controls.bottom) <= 1;
+              return row.top >= controls.bottom - 1 && row.bottom <= innerHeight + 1;
+            }),
+          )
+          .toBe(true);
+      }
+
+      const isCovered = await page.locator('header').evaluate((header) => {
+        scrollTo(0, 150);
+        const { width, height } = header.getBoundingClientRect();
+        const points = Array.from({ length: 400 }, (_, i) => [
+          ((i % 20) + 0.5) * (width / 20),
+          (Math.floor(i / 20) + 0.5) * (height / 20),
+        ]);
+        return points.some(([x = 0, y = 0]) => !header.contains(document.elementFromPoint(x, y)));
+      });
+      expect(isCovered, 'the score is drawn over the controls').toBe(false);
+    });
+  }
+});
 
 test('the demo plays a piano piece, a multi-instrument piece and a tab', async ({ page }) => {
   await recordSound(page);

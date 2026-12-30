@@ -151,6 +151,44 @@ export function loudestSince(page: Page, since: number): Promise<number> {
   }, since);
 }
 
+function readRecording(page: Page): Promise<{ sounds: Sound[]; frames: CursorFrame[] }> {
+  return page.evaluate(() => {
+    const { peaks, offsets, frames } = window.recording;
+    const offset = [...offsets].sort((a, b) => a - b)[Math.floor(offsets.length / 2)] ?? NaN;
+    return {
+      sounds: peaks.map(([time, peak]): [number, number] => [time * 1000 + offset, peak]),
+      frames,
+    };
+  });
+}
+
+/**
+ * How early the cursor reaches each place, in milliseconds, or late if negative.
+ *
+ * Grace notes are too close to the next note to be found in the sound, so `dueAt` counts from the
+ * first note that is heard. `beatMs` is used to check that the later beats were heard on time.
+ */
+export async function measureArrivals(
+  page: Page,
+  since: number,
+  beatMs: number,
+  places: readonly { x: number; dueAt: number }[],
+): Promise<{ arrivals: number[]; beatsLate: number[] }> {
+  const { sounds, frames } = await readRecording(page);
+  const [first = NaN, ...later] = noteStarts(sounds).filter((at) => at >= since);
+  const seen = frames.filter(([at]) => at >= since);
+  return {
+    arrivals: places.map(({ x, dueAt }) => {
+      const reached = seen.find((frame) => frame[1] >= x - 0.5)?.[0] ?? NaN;
+      return first + dueAt - reached;
+    }),
+    beatsLate: later.map((at) => {
+      const beats = (at - first) / beatMs;
+      return (beats - Math.round(beats)) * beatMs;
+    }),
+  };
+}
+
 export interface Lead {
   /** How many of the expected notes were heard. */
   notesHeard: number;
@@ -171,14 +209,7 @@ export async function measureLead(
   since: number,
   expected: readonly NotePlace[],
 ): Promise<Lead> {
-  const { sounds, frames } = await page.evaluate(() => {
-    const { peaks, offsets, frames } = window.recording;
-    const offset = [...offsets].sort((a, b) => a - b)[Math.floor(offsets.length / 2)] ?? NaN;
-    return {
-      sounds: peaks.map(([time, peak]): [number, number] => [time * 1000 + offset, peak]),
-      frames,
-    };
-  });
+  const { sounds, frames } = await readRecording(page);
   const heard = noteStarts(sounds)
     .filter((at) => at >= since)
     .slice(0, expected.length);

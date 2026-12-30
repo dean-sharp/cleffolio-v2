@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { NotationEvents } from './notation.ts';
-import type { PlayerEvents } from './player.ts';
+import type { PlayerEvents, PlayerLoadError } from './player.ts';
 import type { ScoreLayout } from './score-layout.ts';
 import { type ScoreViewer, createScoreViewer } from './viewer.ts';
 
@@ -11,7 +11,7 @@ const { player, notation } = vi.hoisted(() => ({
   player: {
     tick: 0,
     events: undefined as PlayerEvents | undefined,
-    load: vi.fn(() => Promise.resolve()),
+    load: vi.fn((): Promise<PlayerLoadError | undefined> => Promise.resolve(undefined)),
     play: vi.fn(() => Promise.resolve()),
     pause: vi.fn(),
     stop: vi.fn(),
@@ -129,6 +129,23 @@ test('scrolls to a new row, but only while playing', async () => {
   expect(scrollIntoView).toHaveBeenCalledOnce();
 });
 
+test('lines up the top of a row that is too tall to fit', async () => {
+  const pageHeight = vi.spyOn(document.documentElement, 'clientHeight', 'get');
+  await viewer.load(score);
+  player.events?.playingChanged(true);
+  // The rows are 40 px tall.
+  for (const [height, block] of [
+    [100, 'nearest'],
+    [30, 'start'],
+  ] as const) {
+    pageHeight.mockReturnValue(height);
+    player.tick = player.tick === 0 ? 960 * 9 : 0;
+    drawFrame();
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block, behavior: 'smooth' });
+  }
+  pageHeight.mockRestore();
+});
+
 test('a click plays from that bar, the first time it comes', async () => {
   await viewer.load(score);
   const surface = container.firstElementChild;
@@ -175,9 +192,27 @@ test('refuses a score that the two engines count differently', async () => {
 });
 
 test('says so if the sounds can’t be loaded', async () => {
-  player.load.mockRejectedValueOnce(new Error('offline'));
+  player.load.mockResolvedValueOnce('sounds_unavailable');
   expect(await viewer.load(score)).toMatchObject({ code: 'sounds_unavailable' });
   expect(viewer.state.ready).toBe(false);
+});
+
+test('a score that can’t be played isn’t blamed on the sounds, and stays on the page', async () => {
+  player.load.mockResolvedValueOnce('cannot_play');
+  expect(await viewer.load(score)).toMatchObject({ code: 'cannot_play' });
+  expect(viewer.state.ready).toBe(false);
+  expect(notation.destroy).not.toHaveBeenCalled();
+});
+
+test('scrolls to the row it starts from, if that was chosen while stopped', async () => {
+  await viewer.load(score);
+  player.tick = 960 * 9;
+  drawFrame();
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  player.events?.playingChanged(true);
+  drawFrame();
+  drawFrame();
+  expect(scrollIntoView).toHaveBeenCalledOnce();
 });
 
 test('only the last of two loads counts', async () => {
@@ -215,19 +250,32 @@ test('takes the score away if it can’t be drawn again, until the next load', a
 test('a score that can’t be drawn again while the sounds load is an error', async () => {
   player.load.mockImplementationOnce(() => {
     notation.events?.onError(new Error('broken'));
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   });
   expect(await viewer.load(score)).toMatchObject({ code: 'cannot_draw' });
   expect(viewer.state.ready).toBe(false);
 });
 
+test('a replaced load doesn’t report that its sounds failed', async () => {
+  const { promise, resolve } = Promise.withResolvers<PlayerLoadError>();
+  player.load.mockReturnValueOnce(promise);
+  const first = viewer.load(score);
+  await vi.waitFor(() => {
+    expect(player.load).toHaveBeenCalledOnce();
+  });
+  expect(await viewer.load(score)).toBeUndefined();
+
+  resolve('sounds_unavailable');
+  expect(await first).toBeUndefined();
+  expect(viewer.state.ready).toBe(true);
+});
+
 test.each([
   ['drawing engine', notation.create],
   ['drawing', notation.draw],
-  ['sounds', player.load],
 ])('a replaced load doesn’t report that its %s failed', async (_name, step) => {
   const { promise, reject } = Promise.withResolvers<undefined>();
-  step.mockReturnValueOnce(promise as Promise<unknown> as Promise<void>);
+  step.mockReturnValueOnce(promise);
   const first = viewer.load(score);
   await vi.waitFor(() => {
     expect(step).toHaveBeenCalledOnce();

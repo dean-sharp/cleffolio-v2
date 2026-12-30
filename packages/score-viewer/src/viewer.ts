@@ -1,4 +1,11 @@
-import { AlphaTabNotation, type Performance, createPerformance, readScore } from './alphatab.ts';
+import {
+  AlphaTabNotation,
+  type AlphaTabScore,
+  type Performance,
+  createPerformance,
+  readNoteTimes,
+  readScore,
+} from './alphatab.ts';
 import { Cursor } from './cursor.ts';
 import type { Notation } from './notation.ts';
 import { Player } from './player.ts';
@@ -30,6 +37,7 @@ const ERROR_MESSAGES = {
     'Part of the score viewer could not be loaded. Check your connection and try again.',
   cannot_draw: 'This score could not be drawn.',
   bars_disagree: 'The bars that are drawn and the bars that are played do not match.',
+  cannot_play: 'This score could not be prepared for playing.',
   sounds_unavailable: 'The instrument sounds could not be loaded.',
 };
 
@@ -106,7 +114,13 @@ class EngineScoreViewer implements ScoreViewer {
   constructor(container: HTMLElement, assets: ScoreAssets) {
     this.#assets = assets;
     // Scores are black on white in both themes.
-    Object.assign(this.#surface.style, { position: 'relative', background: '#fff', color: '#000' });
+    Object.assign(this.#surface.style, {
+      position: 'relative',
+      // Keeps alphaTab's layers from covering the app's own controls.
+      isolation: 'isolate',
+      background: '#fff',
+      color: '#000',
+    });
     this.#surface.addEventListener('click', this.#onClick);
     container.append(this.#surface);
     this.#cursor = new Cursor(this.#surface);
@@ -132,8 +146,8 @@ class EngineScoreViewer implements ScoreViewer {
     const code = await this.#open(file, isCurrent);
     // The score on the page is another one by now, so this one's errors no longer matter.
     if (!code || !isCurrent()) return undefined;
-    // Without sounds, the score can still be read.
-    if (code !== 'sounds_unavailable') this.#clear();
+    // A score that can't be played can still be read.
+    if (code !== 'sounds_unavailable' && code !== 'cannot_play') this.#clear();
     return loadError(code);
   }
 
@@ -149,7 +163,7 @@ class EngineScoreViewer implements ScoreViewer {
     try {
       notation =
         file.format === 'musicxml'
-          ? await drawWithVerovio(file.data)
+          ? await drawWithVerovio(file.data, score)
           : new AlphaTabNotation(score, this.#assets.musicFontUrl);
     } catch {
       return 'engine_unavailable';
@@ -187,13 +201,10 @@ class EngineScoreViewer implements ScoreViewer {
     try {
       performance = createPerformance(score);
     } catch {
-      return 'unreadable';
+      return 'cannot_play';
     }
-    try {
-      await this.#player.load(performance);
-    } catch {
-      return 'sounds_unavailable';
-    }
+    const error = await this.#player.load(performance);
+    if (error) return error;
     if (!isCurrent()) return undefined;
     // It can be drawn again, and fail, while the sounds are loading.
     if (this.#state.error) return this.#state.error.code;
@@ -281,9 +292,12 @@ class EngineScoreViewer implements ScoreViewer {
 }
 
 /** Verovio is several megabytes, so it is only fetched for the scores that need it. */
-async function drawWithVerovio(data: Uint8Array): Promise<Notation | undefined> {
+async function drawWithVerovio(
+  data: Uint8Array,
+  score: AlphaTabScore,
+): Promise<Notation | undefined> {
   const { createVerovioNotation } = await import('./verovio.ts');
-  return createVerovioNotation(data);
+  return createVerovioNotation(data, readNoteTimes(score));
 }
 
 async function fetchBytes(url: string): Promise<Uint8Array> {

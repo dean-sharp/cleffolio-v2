@@ -80,6 +80,35 @@ describe('cursorAt', () => {
   });
 });
 
+describe('cursorAt with grace notes', () => {
+  // Bar 1 starts with a grace note that is played before the bar line, bar 0 with one before the start.
+  const graced = [
+    bar(0, 0, [
+      [-120, 10],
+      [0, 20],
+    ]),
+    bar(0, 100, [
+      [-120, 110],
+      [0, 120],
+    ]),
+  ];
+  const straightOn: PlayedBar[] = [
+    { barIndex: 0, startTick: 0, endTick: 960 },
+    { barIndex: 1, startTick: 960, endTick: 1920 },
+  ];
+  const at = (tick: number) => cursorAt(graced, straightOn, tick)?.x;
+
+  test('is on one that is drawn after the bar line but played before it', () => {
+    expect(at(840)).toBe(110);
+    expect(at(900)).toBe(115);
+    expect(at(960)).toBe(120);
+  });
+
+  test('is on one that is played before the start', () => {
+    expect([-500, -120, -60, 0].map(at)).toEqual([10, 10, 15, 20]);
+  });
+});
+
 test('playedBarAt finds the time through as well as the bar', () => {
   expect([0, 959, 960, 4799, 4800, 99_999].map((tick) => playedBarAt(played, tick))).toEqual([
     0, 0, 1, 1, 2, 3,
@@ -116,4 +145,18 @@ test('tidyOnsets sorts, keeps the leftmost of each moment, and never goes back',
     { ticks: 0, x: 10 },
     { ticks: 480, x: 60 },
   ]);
+});
+
+test('tidyOnsets uses grace notes only where they fit between the others', () => {
+  const notes = [
+    { ticks: 0, x: 20 },
+    { ticks: 960, x: 60 },
+  ];
+  const fits = { ticks: 840, x: 50 };
+  expect(tidyOnsets(notes, [fits])).toEqual([notes[0], fits, notes[1]]);
+  expect(tidyOnsets(notes, [{ ticks: -120, x: 10 }])).toHaveLength(3);
+  // Played with a full note, or drawn on the wrong side of one.
+  expect(tidyOnsets(notes, [{ ticks: 960, x: 50 }])).toEqual(notes);
+  expect(tidyOnsets(notes, [{ ticks: 840, x: 70 }])).toEqual(notes);
+  expect(tidyOnsets(notes, [{ ticks: 1000, x: 50 }])).toEqual(notes);
 });

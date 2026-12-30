@@ -5,8 +5,9 @@ import * as alphaTab from '@coderline/alphatab';
 import { describe, expect, test } from 'vitest';
 import { VerovioToolkit } from 'verovio/esm';
 import createVerovioModule from 'verovio/wasm';
-import { createPerformance, readAlphaTabLayout, readScore } from './alphatab.ts';
-import { type ScoreLayout, TICKS_PER_QUARTER } from './score-layout.ts';
+import { createPerformance, readAlphaTabLayout, readNoteTimes, readScore } from './alphatab.ts';
+import { type ScoreLayout, TICKS_PER_QUARTER, cursorAt } from './score-layout.ts';
+import { readGraceIds } from './verovio.ts';
 import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 
 const verovio = await createVerovioModule();
@@ -32,9 +33,13 @@ function drawWithVerovio(data: Uint8Array): { layout: ScoreLayout; timemap: Time
     includeMeasures: true,
     includeRests: true,
   }) as TimemapEntry[];
-  const layout = readVerovioLayout(page.documentElement, timemap, (measure) => {
-    const rest = measure.querySelector('g.multiRest');
-    return rest ? Number((toolkit.getElementAttr(rest.id) as { num: string }).num) : 1;
+  const layout = readVerovioLayout(page.documentElement, timemap, {
+    barsIn: (measure) => {
+      const rest = measure.querySelector('g.multiRest');
+      return rest ? Number((toolkit.getElementAttr(rest.id) as { num: string }).num) : 1;
+    },
+    graceIds: readGraceIds(toolkit.getMEI()),
+    noteTimes: readNoteTimes(scoreOf(data)),
   });
   return { layout, timemap };
 }
@@ -123,6 +128,79 @@ test('several bars of rest drawn as one still count as several', () => {
   expect(layout).toHaveLength(scoreOf(data).masterBars.length);
   expect(layout[1]?.right).toBeCloseTo(layout[2]?.left ?? NaN);
   expect(layout[3]?.right).toBeCloseTo(layout[4]?.left ?? NaN);
+});
+
+describe.each([
+  ['Verovio', (data: Uint8Array) => drawWithVerovio(data).layout],
+  ['alphaTab', drawWithAlphaTab],
+])('with %s, around grace notes', (_engine, draw) => {
+  const note = (step: string, type: string, extra: string, voice = 1) =>
+    `<note>${extra.replace(/<duration.*/, '')}<pitch><step>${step}</step><octave>5</octave></pitch>${/<duration.*/.exec(extra)?.[0] ?? ''}<voice>${String(voice)}</voice><type>${type}</type></note>`;
+  const quarters = (steps: string, voice?: number) =>
+    Array.from(steps, (step) => note(step, 'quarter', '<duration>1</duration>', voice)).join('');
+  const scoreWith = (...bars: string[]) =>
+    new TextEncoder()
+      .encode(`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list><part id="P1">
+      ${bars
+        .map(
+          (content, index) =>
+            `<measure number="${String(index + 1)}">${index === 0 ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}${content}</measure>`,
+        )
+        .join('')}
+    </part></score-partwise>`);
+
+  /** The places the cursor is at when each note is played, in the order they are played. */
+  const places = (data: Uint8Array) => {
+    const layout = draw(data);
+    const performance = createPerformance(scoreOf(data));
+    const played = performance.midi.events
+      .filter((event) => event instanceof alphaTab.midi.NoteOnEvent)
+      .map((event) => event.tick - performance.tickShift);
+    const x = (tick: number) => cursorAt(layout, performance.playedBars, tick)?.x ?? NaN;
+    return { layout, played, x };
+  };
+
+  test.each([
+    ['slashed', '<grace slash="yes"/>', [840, 960], [3720, 3840]],
+    ['plain', '<grace/>', [960, 1080], [3840, 3960]],
+  ])('a %s one and its note each get their own place', (_name, grace, inBar, nextBar) => {
+    const graced = note('B', 'eighth', grace);
+    const data = scoreWith(
+      quarters('C') + graced + quarters('EGD'),
+      graced + quarters('CEGD'),
+      quarters('CEGD'),
+    );
+    const { layout, played, x } = places(data);
+    for (const [bar, times] of [inBar, nextBar].entries()) {
+      const [graceTick = NaN, noteTick = NaN] = times;
+      expect(played).toContain(graceTick);
+      expect(played).toContain(noteTick);
+      const start = bar * 3840;
+      const onsets = layout[bar]?.onsets ?? [];
+      const drawn = (tick: number) => onsets.find(({ ticks }) => ticks === tick - start)?.x;
+      expect(x(graceTick)).toBe(drawn(graceTick));
+      expect(x(noteTick)).toBe(drawn(noteTick));
+      expect(x(noteTick)).toBeGreaterThan(x(graceTick) + 3);
+    }
+  });
+
+  test('a run of them moves the cursor along', () => {
+    const run = note('A', '16th', '<grace/>') + note('B', '16th', '<grace/>');
+    const { played, x } = places(scoreWith(quarters('C') + run + quarters('EGD')));
+    expect(played.slice(1, 4)).toEqual([960, 1020, 1080]);
+    expect(x(1020)).toBeGreaterThan(x(960) + 3);
+    expect(x(1080)).toBeGreaterThan(x(1020) + 3);
+  });
+
+  test('a note in another voice at the same moment comes first', () => {
+    const { x } = places(
+      scoreWith(
+        `${quarters('C')}${note('B', 'eighth', '<grace/>')}${quarters('EGD')}<backup><duration>4</duration></backup>${quarters('CCCC', 2)}`,
+      ),
+    );
+    // It is played on the beat, and the note after the grace note a little later, at the same place.
+    expect(x(1080)).toBeCloseTo(x(960), 0);
+  });
 });
 
 test('a file that isn’t a score can’t be read', () => {

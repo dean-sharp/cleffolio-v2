@@ -9,7 +9,10 @@ export interface BarLayout {
   right: number;
   top: number;
   bottom: number;
-  /** Where the notes and rests are, by their time from the start of the bar. */
+  /**
+   * Where the notes and rests are, by the time they are played, from the start of the bar. A grace
+   * note before the first beat is played before the bar starts, so its time is negative.
+   */
   onsets: readonly Onset[];
 }
 
@@ -58,36 +61,47 @@ export function cursorAt(
   if (!bar) return undefined;
 
   const length = played.endTick - played.startTick;
-  const offset = Math.min(Math.max(tick - played.startTick, 0), length);
-
-  let from: Onset = { ticks: 0, x: bar.onsets[0]?.x ?? bar.left };
-  let to: Onset = { ticks: length, x: endOfBar(layout, playedBars, playedIndex, bar) };
-  for (const onset of bar.onsets) {
-    if (onset.ticks >= length) break;
-    if (onset.ticks <= offset) {
-      from = onset;
-    } else {
-      to = onset;
-      break;
-    }
-  }
-
-  const share = to.ticks > from.ticks ? (offset - from.ticks) / (to.ticks - from.ticks) : 0;
-  return { barIndex: played.barIndex, x: from.x + (to.x - from.x) * share, bar };
+  const offset = Math.min(tick - played.startTick, length);
+  const next = nextBarOnRow(layout, playedBars, playedIndex, bar);
+  const x = placeAt(stopsIn(bar, length, next), offset);
+  return { barIndex: played.barIndex, x, bar };
 }
 
-/** The next note if the music carries straight on to it, otherwise the bar line. */
-function endOfBar(
+/** The places the cursor passes in a bar, up to the first note of the next bar or the bar line. */
+function stopsIn(bar: BarLayout, length: number, next: BarLayout | undefined): Onset[] {
+  const stops = bar.onsets.filter(({ ticks }) => ticks < length);
+  if (stops.length === 0) stops.push({ ticks: 0, x: bar.left });
+  if (!next) return [...stops, { ticks: length, x: bar.right }];
+
+  // A grace note can be drawn after the bar line but played before it.
+  const last = stops.at(-1)?.ticks ?? 0;
+  const ahead = next.onsets
+    .map(({ ticks, x }) => ({ ticks: ticks + length, x }))
+    .filter(({ ticks }) => ticks > last);
+  return [...stops, ...(ahead.length > 0 ? ahead : [{ ticks: length, x: next.left }])];
+}
+
+/** The place at a time, moving evenly from each stop to the next. */
+function placeAt(stops: readonly Onset[], ticks: number): number {
+  const index = stops.findIndex((stop) => stop.ticks > ticks);
+  const to = stops.at(index);
+  const from = index > 0 ? stops[index - 1] : to;
+  if (!from || !to) return NaN;
+  const share = to.ticks > from.ticks ? (ticks - from.ticks) / (to.ticks - from.ticks) : 0;
+  return from.x + (to.x - from.x) * share;
+}
+
+/** The next bar, if the music carries straight on to it on the same row. */
+function nextBarOnRow(
   layout: ScoreLayout,
   playedBars: readonly PlayedBar[],
   playedIndex: number,
   bar: BarLayout,
-): number {
+): BarLayout | undefined {
   const nextIndex = playedBars[playedIndex + 1]?.barIndex;
-  const next = nextIndex === undefined ? undefined : layout[nextIndex];
   const followsOn = nextIndex === (playedBars[playedIndex]?.barIndex ?? 0) + 1;
-  if (!next || !followsOn || next.system !== bar.system) return bar.right;
-  return next.onsets[0]?.x ?? next.left;
+  const next = followsOn ? layout[nextIndex] : undefined;
+  return next?.system === bar.system ? next : undefined;
 }
 
 /**
@@ -105,15 +119,33 @@ export function barAtPoint(layout: ScoreLayout, x: number, y: number): number | 
   return nearest?.index;
 }
 
-/** Sorts onsets by time, with one for each moment, and drops any that would send the cursor back. */
-export function tidyOnsets(onsets: readonly Onset[]): Onset[] {
+/**
+ * Sorts onsets by time, with one for each moment, and drops any that would send the cursor back.
+ *
+ * Grace notes are only used where they fit between the others. One can sound together with a full
+ * note that is drawn further on, and the cursor belongs on the full note.
+ */
+export function tidyOnsets(onsets: readonly Onset[], graceNotes: readonly Onset[] = []): Onset[] {
+  const tidy = inOrder(onsets);
+  for (const grace of inOrder(graceNotes)) {
+    const after = tidy.findIndex(({ ticks }) => ticks >= grace.ticks);
+    const index = after < 0 ? tidy.length : after;
+    const next = tidy[index];
+    if (next && (next.ticks === grace.ticks || next.x < grace.x)) continue;
+    if ((tidy[index - 1]?.x ?? -Infinity) > grace.x) continue;
+    tidy.splice(index, 0, grace);
+  }
+  return tidy;
+}
+
+function inOrder(onsets: readonly Onset[]): Onset[] {
   const byTime = new Map<number, number>();
   for (const { ticks, x } of onsets) {
     byTime.set(ticks, Math.min(byTime.get(ticks) ?? Infinity, x));
   }
-  const tidy: Onset[] = [];
+  const ordered: Onset[] = [];
   for (const [ticks, x] of [...byTime].sort(([a], [b]) => a - b)) {
-    if (x >= (tidy.at(-1)?.x ?? -Infinity)) tidy.push({ ticks, x });
+    if (x >= (ordered.at(-1)?.x ?? -Infinity)) ordered.push({ ticks, x });
   }
-  return tidy;
+  return ordered;
 }

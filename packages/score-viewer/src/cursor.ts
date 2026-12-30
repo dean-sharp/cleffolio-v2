@@ -9,6 +9,8 @@ export class Cursor {
   readonly #line = document.createElement('div');
   readonly #bar = document.createElement('div');
   #drawnBar: CursorPosition['bar'] | undefined;
+  /** The row last scrolled to. Not set while nothing is followed, so the next start scrolls. */
+  #followedRow: number | undefined;
 
   constructor(host: HTMLElement) {
     this.#line.className = 'score-cursor';
@@ -41,15 +43,19 @@ export class Cursor {
     }
     const { bar, x } = position;
     if (bar !== this.#drawnBar) {
-      const changedRow = bar.system !== this.#drawnBar?.system;
       this.#drawnBar = bar;
       const height = `${String(bar.bottom - bar.top)}px`;
       this.#line.style.height = this.#bar.style.height = height;
       this.#bar.style.width = `${String(bar.right - bar.left)}px`;
       this.#bar.style.transform = translate(bar.left, bar.top);
       this.#line.style.visibility = this.#bar.style.visibility = 'visible';
-      if (follow && changedRow) this.#bar.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
+    if (follow && bar.system !== this.#followedRow) {
+      // A row that is too tall to fit shows its top, whichever way the page scrolls.
+      const block = bar.bottom - bar.top > visibleHeight(this.#bar) ? 'start' : 'nearest';
+      this.#bar.scrollIntoView({ block, behavior: 'smooth' });
+    }
+    this.#followedRow = follow ? bar.system : undefined;
     this.#line.style.transform = translate(x - LINE_WIDTH / 2, bar.top);
   }
 
@@ -57,6 +63,18 @@ export class Cursor {
     this.#line.remove();
     this.#bar.remove();
   }
+}
+
+/** The height of whatever scrolls the element, without the parts the app keeps covered. */
+function visibleHeight(element: Element): number {
+  let scroller = element.parentElement;
+  while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+    scroller = scroller.parentElement;
+  }
+  scroller ??= document.documentElement;
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller);
+  const covered = [scrollPaddingTop, scrollPaddingBottom].map((size) => Number.parseFloat(size));
+  return covered.reduce((height, size) => height - (size || 0), scroller.clientHeight);
 }
 
 function translate(x: number, y: number): string {

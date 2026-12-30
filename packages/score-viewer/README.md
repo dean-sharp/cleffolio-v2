@@ -14,14 +14,18 @@ if (!error) await viewer.play();
 
 An app that uses this package needs the `alphaTab` plugin from `@coderline/alphatab-vite` in its Vite config, as in `vite.config.ts` here. Without it, alphaTab's audio code is missing from the production build.
 
+While it plays, the viewer scrolls the page to keep the row in view. If an app has a bar fixed to the top of the page, it must set `scroll-padding-top` on whatever scrolls, so that rows stop below it. The demo does this.
+
 ## Try it
 `pnpm --filter @cleffolio/score-viewer demo`, then open http://localhost:5174. The first load takes several seconds. It can also open a file of your own.
 
 ## How the cursor works
 1. alphaTab works out the order the bars are played in, with repeats written out.
-2. Each engine's adapter says where it drew every bar and note (`ScoreLayout`).
+2. Each engine's adapter says where it drew every bar and note, and when alphaTab plays it (`ScoreLayout`).
 3. `Player` knows which moment of the music is being heard.
 4. On every frame, the viewer puts the cursor at the place for that moment.
+
+The engines play grace notes differently. Verovio only says where notes are drawn, and their times come from alphaTab, which makes the sound (`BarTimes`). If a full note is played at the same moment as a grace note, the cursor is on the full note.
 
 The two engines are matched by bar number, so a score they count differently is refused (`bars_disagree`) rather than played with a wrong cursor.
 
@@ -56,7 +60,7 @@ Verovio and alphaTab both let a long marking run off a narrow page. For Verovio,
 | `demo/pieces/moonlight-opening.musicxml` | Beethoven, Op. 27 No. 2, bars 1 to 9. Transcribed for Cleffolio | Apache-2.0 |
 | `demo/pieces/evening-walk.musicxml` | Written for Cleffolio | Apache-2.0 |
 | `demo/pieces/ode-to-joy.gp` | Beethoven, Op. 125, melody. Arranged for Cleffolio | Apache-2.0 |
-| `e2e/music/timing.musicxml`, `e2e/music/timing.gp` | Written for Cleffolio | Apache-2.0 |
+| `e2e/music/timing.musicxml`, `e2e/music/timing.gp`, `e2e/music/grace-notes.musicxml` | Written for Cleffolio | Apache-2.0 |
 
 The demo uses the `sonivox.sf3` sounds that come with alphaTab, which are Apache-2.0. alphaTab 2.0 will drop them. Its newer `default.sf3` has its own licence, which isn't on the list in `CLAUDE.md`.
 

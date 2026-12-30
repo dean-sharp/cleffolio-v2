@@ -149,6 +149,11 @@ test('a speed change while playing also seeks, to drop sound prepared at the old
   expect(synth.commands).toEqual(['speed 0.5', 'play', 'speed 0.75', 'seek 5120']);
 });
 
+test('waits on the grace notes before bar 1', async () => {
+  const player = await loadedPlayer();
+  expect(player.tick).toBe(-120);
+});
+
 test('ticks are the score’s, without the time alphaTab adds for grace notes', async () => {
   const player = await loadedPlayer();
   player.seek(960);
@@ -165,18 +170,23 @@ test('ticks are the score’s, without the time alphaTab adds for grace notes', 
 
 test('load fails if the sounds or the score can’t be loaded', async () => {
   const silent = new Player(() => Promise.reject(new Error('offline')), events);
-  await expect(silent.load(score)).rejects.toThrow('offline');
+  expect(await silent.load(score)).toBe('sounds_unavailable');
 
   synth.isReadyForPlayback = false;
   const player = new Player(fetchSounds, events);
-  await expect(player.load(score)).rejects.toThrow('could not prepare');
+  expect(await player.load(score)).toBe('cannot_play');
+
+  vi.spyOn(synth, 'loadMidiFile').mockImplementationOnce(() => {
+    throw new Error('broken');
+  });
+  expect(await player.load(score)).toBe('cannot_play');
 });
 
 test('fetches the sounds again after a failure, and only then', async () => {
   const fetching = vi.fn(fetchSounds).mockRejectedValueOnce(new Error('offline'));
   const player = new Player(fetching, events);
-  await expect(player.load(score)).rejects.toThrow('offline');
-  await player.load(score);
+  expect(await player.load(score)).toBe('sounds_unavailable');
+  expect(await player.load(score)).toBeUndefined();
   await player.load(score);
   expect(fetching).toHaveBeenCalledTimes(2);
 });
@@ -187,8 +197,8 @@ test('sounds that alphaTab can’t read are also fetched again', async () => {
   vi.spyOn(synth, 'loadSoundFont').mockImplementationOnce(() => {
     synth.send('soundFontLoadFailed', new Error('not a sound font'));
   });
-  await expect(player.load(score)).rejects.toThrow('not a sound font');
-  await player.load(score);
+  expect(await player.load(score)).toBe('sounds_unavailable');
+  expect(await player.load(score)).toBeUndefined();
   expect(fetching).toHaveBeenCalledTimes(2);
 });
 
@@ -196,7 +206,7 @@ test('destroy ends a load that is waiting for the sounds', async () => {
   const player = new Player(() => new Promise(() => undefined), events);
   const loading = player.load(score);
   player.destroy();
-  await expect(loading).rejects.toThrow('destroyed');
+  expect(await loading).toBe('sounds_unavailable');
 });
 
 test('destroy stops the synthesiser', async () => {

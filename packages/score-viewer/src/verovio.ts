@@ -2,6 +2,7 @@ import createVerovioModule from 'verovio/wasm';
 import { VerovioToolkit } from 'verovio/esm';
 import { fitMarking, scaleAbout } from './fit-marking.ts';
 import type { Notation, NotationEvents } from './notation.ts';
+import type { BarTimes } from './note-times.ts';
 import type { ScoreLayout } from './score-layout.ts';
 import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 import { markingsById, wrapMarking } from './wrap-text.ts';
@@ -17,9 +18,14 @@ const RESIZE_DELAY_MS = 150;
 
 let verovioModule: ReturnType<typeof createVerovioModule> | undefined;
 
-/** Draws MusicXML with Verovio. Returns undefined if Verovio can't read the file. */
+/**
+ * Draws MusicXML with Verovio. Returns undefined if Verovio can't read the file.
+ *
+ * @param noteTimes When the notes of each written bar are played.
+ */
 export async function createVerovioNotation(
   data: Uint8Array,
+  noteTimes: readonly BarTimes[],
 ): Promise<VerovioNotation | undefined> {
   const toolkit = new VerovioToolkit(await startVerovio());
   toolkit.setOptions({
@@ -36,7 +42,7 @@ export async function createVerovioNotation(
     xmlIdSeed: 1,
   });
   try {
-    if (loadMusicXml(toolkit, data)) return new VerovioNotation(toolkit);
+    if (loadMusicXml(toolkit, data)) return new VerovioNotation(toolkit, noteTimes);
   } catch {
     // A broken file can also make Verovio throw. Either way, it can't be read.
   }
@@ -66,14 +72,18 @@ export class VerovioNotation implements Notation {
   readonly #toolkit: VerovioToolkit;
   /** The score as Verovio's own format, without added line breaks. */
   readonly #mei: string;
+  readonly #graceIds: ReadonlySet<string>;
+  readonly #noteTimes: readonly BarTimes[];
   #observer: ResizeObserver | undefined;
   #resizeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Ends a wait for the first drawing. */
   #stopWaiting: (() => void) | undefined;
 
-  constructor(toolkit: VerovioToolkit) {
+  constructor(toolkit: VerovioToolkit, noteTimes: readonly BarTimes[]) {
     this.#toolkit = toolkit;
     this.#mei = toolkit.getMEI();
+    this.#graceIds = readGraceIds(this.#mei);
+    this.#noteTimes = noteTimes;
   }
 
   attach(host: HTMLElement, events: NotationEvents): Promise<void> {
@@ -116,7 +126,11 @@ export class VerovioNotation implements Notation {
     for (const text of overflowingMarkings(svg)) shrinkToFit(text, svg);
 
     const timemap = this.#toolkit.renderToTimemap({ includeMeasures: true, includeRests: true });
-    return readVerovioLayout(svg, timemap as TimemapEntry[], (measure) => this.#barsIn(measure));
+    return readVerovioLayout(svg, timemap as TimemapEntry[], {
+      barsIn: (measure) => this.#barsIn(measure),
+      graceIds: this.#graceIds,
+      noteTimes: this.#noteTimes,
+    });
   }
 
   destroy(): void {
@@ -165,6 +179,13 @@ export class VerovioNotation implements Notation {
     const { num } = this.#toolkit.getElementAttr(rest.id) as { num?: string };
     return Number(num ?? 1);
   }
+}
+
+/** Verovio's drawing doesn't say which notes are grace notes, but its MEI does. */
+export function readGraceIds(mei: string): Set<string> {
+  const score = new DOMParser().parseFromString(mei, 'application/xml');
+  const graces = score.querySelectorAll('[grace], [grace] *');
+  return new Set([...graces].map((element) => element.getAttribute('xml:id') ?? ''));
 }
 
 function overflowingMarkings(svg: SVGSVGElement): SVGTextElement[] {

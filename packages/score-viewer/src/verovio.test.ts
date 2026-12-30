@@ -42,7 +42,7 @@ function elementOfWidth(width: number): HTMLElement {
 }
 
 test('draws the score, and again when the width changes', async () => {
-  const notation = await createVerovioNotation(musicXml);
+  const notation = await createVerovioNotation(musicXml, []);
   const host = elementOfWidth(900);
   const layouts: ScoreLayout[] = [];
   await notation?.attach(host, { onLayout: (layout) => layouts.push(layout), onError });
@@ -61,7 +61,7 @@ test('draws the score, and again when the width changes', async () => {
 });
 
 test('waits until the element can be seen', async () => {
-  const notation = await createVerovioNotation(musicXml);
+  const notation = await createVerovioNotation(musicXml, []);
   const host = elementOfWidth(0);
   const onLayout = vi.fn();
   const attached = notation?.attach(host, { onLayout, onError });
@@ -76,7 +76,7 @@ test('waits until the element can be seen', async () => {
 });
 
 test('destroy ends a wait for the first drawing', async () => {
-  const notation = await createVerovioNotation(musicXml);
+  const notation = await createVerovioNotation(musicXml, []);
   const onLayout = vi.fn();
   const attached = notation?.attach(elementOfWidth(900), { onLayout, onError });
   notation?.destroy();
@@ -85,7 +85,7 @@ test('destroy ends a wait for the first drawing', async () => {
 });
 
 test('attach fails if the score can’t be drawn', async () => {
-  const notation = await createVerovioNotation(musicXml);
+  const notation = await createVerovioNotation(musicXml, []);
   vi.spyOn(VerovioToolkit.prototype, 'renderToSVG').mockImplementation(() => {
     throw new Error('broken');
   });
@@ -96,7 +96,7 @@ test('attach fails if the score can’t be drawn', async () => {
 });
 
 test('reports a failure to draw again at a new width', async () => {
-  const notation = await createVerovioNotation(musicXml);
+  const notation = await createVerovioNotation(musicXml, []);
   const host = elementOfWidth(900);
   await notation?.attach(host, { onLayout: vi.fn(), onError });
   expect(onError).not.toHaveBeenCalled();
@@ -116,11 +116,11 @@ test('reports a failure to draw again at a new width', async () => {
 test('reads UTF-16 files', async () => {
   const text = new TextDecoder().decode(musicXml).replace('encoding="UTF-8"', 'encoding="UTF-16"');
   const utf16 = new Uint8Array(Buffer.from(`\uFEFF${text}`, 'utf16le'));
-  const notation = await createVerovioNotation(utf16);
+  const notation = await createVerovioNotation(utf16, []);
   expect(notation).toBeDefined();
   notation?.destroy();
 });
 
 test('refuses a file that isn’t MusicXML', async () => {
-  expect(await createVerovioNotation(new TextEncoder().encode('not music'))).toBeUndefined();
+  expect(await createVerovioNotation(new TextEncoder().encode('not music'), [])).toBeUndefined();
 });

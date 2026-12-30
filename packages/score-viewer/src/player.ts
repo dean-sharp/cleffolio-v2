@@ -6,6 +6,8 @@ import { PlaybackClock } from './playback-clock.ts';
 const LATENCY_TIMEOUT_MS = 500;
 const LATENCY_POLL_MS = 10;
 
+export type PlayerLoadError = 'sounds_unavailable' | 'cannot_play';
+
 export interface PlayerEvents {
   playingChanged(playing: boolean): void;
   /** The written tempo at the current position, before any speed change. */
@@ -60,16 +62,25 @@ export class Player {
     this.#prepareOnce().catch(() => undefined);
   }
 
-  /** Resolves when the score can be played. Rejects if the instrument sounds can't be loaded. */
-  async load(score: Performance): Promise<void> {
+  /** Resolves when the score can be played, or with the reason why it can't be. */
+  async load(score: Performance): Promise<PlayerLoadError | undefined> {
     this.stop();
-    await Promise.race([this.#prepareOnce(), this.#destroyed.promise]);
+    try {
+      await Promise.race([this.#prepareOnce(), this.#destroyed.promise]);
+    } catch {
+      return 'sounds_unavailable';
+    }
     this.#performance = score;
-    this.#clock.holdAt(0);
+    // Grace notes before bar 1 are played before tick 0.
+    this.#clock.holdAt(-score.tickShift);
     // This player reads the score before the call returns, and keeps commands for its worker in order.
-    this.#synth.loadMidiFile(score.midi);
-    this.#synth.applyTranspositionPitches(score.transpositions);
-    if (!this.#synth.isReadyForPlayback) throw new Error('alphaTab could not prepare the score');
+    try {
+      this.#synth.loadMidiFile(score.midi);
+      this.#synth.applyTranspositionPitches(score.transpositions);
+    } catch {
+      return 'cannot_play';
+    }
+    return this.#synth.isReadyForPlayback ? undefined : 'cannot_play';
   }
 
   async play(): Promise<void> {

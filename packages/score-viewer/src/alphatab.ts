@@ -1,6 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { fitMarking, scaleAbout } from './fit-marking.ts';
 import type { Notation, NotationEvents } from './notation.ts';
+import { BarTimes } from './note-times.ts';
 import { type BarLayout, type PlayedBar, type ScoreLayout, tidyOnsets } from './score-layout.ts';
 
 export type AlphaTabScore = alphaTab.model.Score;
@@ -43,6 +44,33 @@ export function createPerformance(score: AlphaTabScore): Performance {
   };
 }
 
+/** Reads when alphaTab plays the notes of each written bar. */
+export function readNoteTimes(score: AlphaTabScore): BarTimes[] {
+  const staves = score.tracks.flatMap((track) => track.staves);
+  return score.masterBars.map((_, barIndex) => {
+    const times = new BarTimes();
+    const voices = staves.flatMap((staff) => staff.bars[barIndex]?.voices ?? []);
+    for (const beat of voices.flatMap((voice) => (voice.isEmpty ? [] : voice.beats))) {
+      if (beat.graceType !== alphaTab.model.GraceType.None) continue;
+      times.addNote(beat.displayStart, beat.playbackStart);
+      const graces = beat.graceGroup?.beats.filter(isPlayedGrace) ?? [];
+      if (graces.length > 0) {
+        times.addGraces(
+          beat.displayStart,
+          graces.map((grace) => grace.playbackStart),
+        );
+      }
+    }
+    return times;
+  });
+}
+
+/** alphaTab also uses grace beats for bends, which are part of the note they belong to. */
+function isPlayedGrace({ graceType }: alphaTab.model.Beat): boolean {
+  const { BeforeBeat, OnBeat } = alphaTab.model.GraceType;
+  return graceType === BeforeBeat || graceType === OnBeat;
+}
+
 /** Reads where alphaTab drew each bar and beat. */
 export function readAlphaTabLayout(bounds: alphaTab.rendering.BoundsLookup): ScoreLayout {
   const layout: BarLayout[] = [];
@@ -50,6 +78,8 @@ export function readAlphaTabLayout(bounds: alphaTab.rendering.BoundsLookup): Sco
     for (const bar of system.bars) {
       const { x, y, w, h } = bar.visualBounds;
       const beats = bar.bars.flatMap((staff) => staff.beats);
+      const onsetsOf = (chosen: typeof beats) =>
+        chosen.map(({ beat, onNotesX }) => ({ ticks: beat.playbackStart, x: onNotesX }));
       layout[bar.index] = {
         system: systemIndex,
         left: x,
@@ -57,10 +87,8 @@ export function readAlphaTabLayout(bounds: alphaTab.rendering.BoundsLookup): Sco
         top: y,
         bottom: y + h,
         onsets: tidyOnsets(
-          beats
-            // Grace notes borrow their time from a neighbour, so they have no place of their own.
-            .filter(({ beat }) => beat.graceType === alphaTab.model.GraceType.None)
-            .map(({ beat, onNotesX }) => ({ ticks: beat.playbackStart, x: onNotesX })),
+          onsetsOf(beats.filter(({ beat }) => beat.graceType === alphaTab.model.GraceType.None)),
+          onsetsOf(beats.filter(({ beat }) => isPlayedGrace(beat))),
         ),
       };
     }

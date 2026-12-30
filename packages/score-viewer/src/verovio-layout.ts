@@ -1,3 +1,4 @@
+import type { BarTimes } from './note-times.ts';
 import {
   type BarLayout,
   type Onset,
@@ -26,22 +27,34 @@ interface Staff {
   bottom: number;
 }
 
+/** What the drawing alone doesn't say. */
+export interface ScoreDetails {
+  /** How many bars a measure stands for. Verovio draws several bars of rest as one. */
+  barsIn(measure: Element): number;
+  /** The IDs of the grace notes, and of the chords of them. */
+  graceIds: ReadonlySet<string>;
+  /** When the notes of each written bar are played. */
+  noteTimes: readonly BarTimes[];
+}
+
 /**
  * Reads where Verovio drew each bar and note. It uses the coordinates in the SVG, so it works
  * before the score is on the page.
- *
- * @param barsIn How many bars a measure stands for. Verovio draws several bars of rest as one.
  */
 export function readVerovioLayout(
   svg: Element,
   timemap: readonly TimemapEntry[],
-  barsIn: (measure: Element) => number,
+  details: ScoreDetails,
 ): ScoreLayout {
   const { scale, marginX, marginY } = pageOf(svg);
-  const onsetsByMeasure = readOnsets(timemap);
+  const startsByMeasure = readStarts(timemap);
+  let barIndex = 0;
   const systems = [...svg.querySelectorAll('g.system')];
 
   return [...svg.querySelectorAll('g.measure')].flatMap((measure) => {
+    const bars = details.barsIn(measure);
+    const times = details.noteTimes[barIndex];
+    barIndex += bars;
     const staves = [...measure.querySelectorAll('g.staff')].flatMap(readStaff);
     if (staves.length === 0) return [];
     const box = {
@@ -52,15 +65,34 @@ export function readVerovioLayout(
     };
     const staffSpace = ((staves[0]?.bottom ?? 0) - (staves[0]?.top ?? 0)) / 4;
 
-    const xById = new Map<string, number>();
-    for (const element of measure.querySelectorAll('g.note, g.rest')) {
-      const x = firstGlyphX(element);
-      if (x !== undefined) xById.set(element.id, x + HALF_NOTE_HEAD * staffSpace);
+    const xOf = (element: Element): number | undefined => {
+      const chordNotes = [...element.querySelectorAll('g.note')];
+      const xs = (chordNotes.length > 0 ? chordNotes : [element])
+        .map(firstGlyphX)
+        .filter((x) => x !== undefined);
+      if (xs.length === 0) return undefined;
+      return (Math.min(...xs) + HALF_NOTE_HEAD * staffSpace + marginX) * scale;
+    };
+    const notes: Onset[] = [];
+    const graceNotes: Onset[] = [];
+    const starts = startsByMeasure.get(measure.id) ?? new Map<string, number>();
+    for (const { element, graces, starts: possible } of readBeats(
+      measure,
+      starts,
+      details.graceIds,
+    )) {
+      const x = xOf(element);
+      if (x === undefined) continue;
+      const written =
+        possible.find((start) => times?.gracesAt(start, graces.length)) ?? possible[0];
+      if (written === undefined) continue;
+      for (const ticks of times?.playedAt(written) ?? [written]) notes.push({ ticks, x });
+      const graceTimes = times?.gracesAt(written, graces.length) ?? [];
+      graceTimes.forEach((ticks, index) => {
+        const graceX = graces[index] && xOf(graces[index]);
+        if (graceX !== undefined) graceNotes.push({ ticks, x: graceX });
+      });
     }
-    const onsets = (onsetsByMeasure.get(measure.id) ?? []).flatMap(({ id, ticks }): Onset[] => {
-      const x = xById.get(id);
-      return x === undefined ? [] : [{ ticks, x: (x + marginX) * scale }];
-    });
 
     const bar: BarLayout = {
       system: systems.findIndex((system) => system.contains(measure)),
@@ -68,9 +100,9 @@ export function readVerovioLayout(
       right: (box.right + marginX) * scale,
       top: (box.top + marginY) * scale,
       bottom: (box.bottom + marginY) * scale,
-      onsets: tidyOnsets(onsets),
+      onsets: tidyOnsets(notes, graceNotes),
     };
-    return splitBar(bar, barsIn(measure));
+    return splitBar(bar, bars);
   });
 }
 
@@ -95,21 +127,59 @@ function pageOf(svg: Element): { scale: number; marginX: number; marginY: number
   return { scale, marginX: margin.x, marginY: margin.y };
 }
 
-/** The notes and rests that start in each measure, the first time it is played. */
-function readOnsets(
-  timemap: readonly TimemapEntry[],
-): Map<string, { id: string; ticks: number }[]> {
-  const byMeasure = new Map<string, { id: string; ticks: number }[]>();
-  let current: { id: string; ticks: number }[] = [];
+interface Beat {
+  /** A note, chord or rest. */
+  element: Element;
+  /** The grace notes before it. */
+  graces: Element[];
+  /**
+   * Where it is written, in ticks from the start of the measure. Verovio gives grace notes their
+   * time either before the beat or from it, so with grace notes there are two possible answers.
+   */
+  starts: number[];
+}
+
+/** The notes, chords and rests in a measure, with their grace notes. */
+function readBeats(
+  measure: Element,
+  starts: ReadonlyMap<string, number>,
+  graceIds: ReadonlySet<string>,
+): Beat[] {
+  const startOf = (element: Element): number | undefined =>
+    [element, ...element.querySelectorAll('g.note')]
+      .map(({ id }) => starts.get(id))
+      .find((start) => start !== undefined);
+
+  return [...measure.querySelectorAll('g.layer')].flatMap((layer) => {
+    const beats: Beat[] = [];
+    let graces: Element[] = [];
+    for (const element of layer.querySelectorAll('g.chord, g.note, g.rest, g.space')) {
+      if (element.parentElement?.closest('g.chord')) continue;
+      if (graceIds.has(element.id)) {
+        graces.push(element);
+        continue;
+      }
+      const possible = [element, ...graces.slice(0, 1)].map(startOf);
+      beats.push({ element, graces, starts: possible.filter((start) => start !== undefined) });
+      graces = [];
+    }
+    return beats;
+  });
+}
+
+/** When Verovio starts each note and rest of a measure, the first time it is played. */
+function readStarts(timemap: readonly TimemapEntry[]): Map<string, Map<string, number>> {
+  const byMeasure = new Map<string, Map<string, number>>();
+  let current = new Map<string, number>();
   let measureStart = 0;
   for (const entry of timemap) {
     if (entry.measureOn) {
-      current = [];
+      current = new Map();
       measureStart = entry.qstamp;
       if (!REPEATED.test(entry.measureOn)) byMeasure.set(entry.measureOn, current);
     }
     const ticks = Math.round((entry.qstamp - measureStart) * TICKS_PER_QUARTER);
-    for (const id of [...(entry.on ?? []), ...(entry.restsOn ?? [])]) current.push({ id, ticks });
+    for (const id of [...(entry.on ?? []), ...(entry.restsOn ?? [])]) current.set(id, ticks);
   }
   return byMeasure;
 }

@@ -54,6 +54,14 @@ async function loadPiece(): Promise<void> {
   await load(piece.value, response.arrayBuffer());
 }
 
+// The controls stay on top of the page, so rows of music must scroll to below them.
+const controls = document.querySelector('header');
+if (controls) {
+  new ResizeObserver(() => {
+    document.documentElement.style.scrollPaddingTop = `${String(controls.offsetHeight)}px`;
+  }).observe(controls);
+}
+
 viewer.subscribe(show);
 piece.addEventListener('change', () => void loadPiece());
 file.addEventListener('change', () => {
