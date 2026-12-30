@@ -1,0 +1,77 @@
+/* The colours are the light theme tokens in docs/spec/06-ui-design.md. */
+body {
+  margin: 0;
+  background: #f3f2ed;
+  color: #22262c;
+  font-family: system-ui, sans-serif;
+}
+
+header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid #d0cdc2;
+  background: #f1efe8;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+button,
+select,
+input {
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+}
+
+#bar {
+  width: 5em;
+}
+
+#status {
+  margin: 8px 0 0;
+}
+
+main {
+  background: #fff;
+}
+
+/* On a phone on its side, leave room for a row of music. */
+@media (max-height: 500px) {
+  h1 {
+    display: none;
+  }
+
+  header {
+    padding: 4px 8px;
+  }
+
+  .controls {
+    gap: 2px 8px;
+    font-size: 0.8rem;
+  }
+
+  #file {
+    width: 7em;
+  }
+
+  #speed {
+    width: 6em;
+  }
+
+  #status {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+}

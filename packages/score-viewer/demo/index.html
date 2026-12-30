@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Score engine demo</title>
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Score engine demo</h1>
+      <div class="controls">
+        <label>
+          Piece
+          <select id="piece">
+            <option value="moonlight-opening.musicxml">Moonlight Sonata, opening (piano)</option>
+            <option value="evening-walk.musicxml">Evening Walk (flute, violin, cello)</option>
+            <option value="ode-to-joy.gp">Ode to Joy (guitar and bass tab)</option>
+          </select>
+        </label>
+        <label>Or open a file <input id="file" type="file" /></label>
+        <button id="play" type="button" disabled>Play</button>
+        <button id="pause" type="button" disabled>Pause</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <label>
+          Tempo
+          <input id="speed" type="range" min="25" max="200" step="5" value="100" />
+          <output id="tempo" for="speed"></output>
+        </label>
+        <label>
+          Bar
+          <input id="bar" type="number" min="1" value="1" />
+        </label>
+        <button id="from-bar" type="button" disabled>Play from bar</button>
+      </div>
+      <p id="status" role="status">Loading…</p>
+    </header>
+    <main id="score"></main>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

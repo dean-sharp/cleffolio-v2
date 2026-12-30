@@ -1,2 +1,9 @@
-/** Placeholder until this package has real content. */
-export const packageName = '@cleffolio/score-viewer';
+export {
+  type ScoreAssets,
+  type ScoreFile,
+  type ScoreFormat,
+  type ScoreLoadError,
+  type ScoreState,
+  type ScoreViewer,
+  createScoreViewer,
+} from './viewer.ts';
