@@ -14,7 +14,9 @@ A self-hosted sheet music and guitar tab library for a household. Store, read, p
 - Runs in one Docker container, with SQLite or PostgreSQL
 
 ## Development
-You need [pnpm](https://pnpm.io/installation) 12. It switches to the exact pnpm version this repository pins and downloads the pinned Node.js, so your own Node.js version doesn't matter.
+The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.
+
+Without it, you need [pnpm](https://pnpm.io/installation) 12. It switches to the exact pnpm version this repository pins and downloads the pinned Node.js, so your own Node.js version doesn't matter.
 
 ```
 pnpm install
