@@ -210,6 +210,55 @@ for (const width of [320, 448, 1280]) {
   });
 }
 
+for (const width of [320, 448]) {
+  test(`dialog buttons are listed when they don't fit side by side at ${String(width)} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/gallery/');
+    const buttonsIn = async (opener: string) => {
+      await page.getByRole('button', { name: opener, exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      const boxes = await page
+        .getByRole('dialog')
+        .getByRole('button')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const { left, top, width, height } = button.getBoundingClientRect();
+            return {
+              left: Math.round(left),
+              top: Math.round(top),
+              width: Math.round(width),
+              height: Math.round(height),
+            };
+          }),
+        );
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      return boxes;
+    };
+    const distinct = (values: number[]) => new Set(values).size;
+
+    const short = await buttonsIn('Delete…');
+    expect(distinct(short.map(({ top }) => top))).toBe(1);
+    expect(short.map(({ height }) => height)).toEqual([44, 44]);
+
+    const three = await buttonsIn('Finish…');
+    expect(distinct(three.map(({ top }) => top))).toBe(3);
+    expect(three.map(({ height }) => height)).toEqual([44, 44, 44]);
+
+    const long = await buttonsIn('Delete long title…');
+    expect(distinct(long.map(({ top }) => top))).toBe(2);
+
+    // The dialog's padding and border.
+    const fullWidth = width - 2 * (16 + 1);
+    for (const listed of [three, long]) {
+      expect(distinct(listed.map(({ left }) => left))).toBe(1);
+      expect(listed.map((button) => button.width)).toEqual(listed.map(() => fullWidth));
+    }
+  });
+}
+
 test('More stays selected if a tablet is turned to landscape there', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.goto('/more');

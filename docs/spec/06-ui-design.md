@@ -1,7 +1,7 @@
 # UI Design
 
 Status: Agreed 2026-12-29
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 The mockups are the images in `docs/design/`.
 
@@ -19,6 +19,8 @@ Calm and paper-like, so the music stands out, with two parts taken from the medi
 | Phone (Pixel 8 Pro) | 448 × 998 | Bottom menu |
 
 The bottom menu has Library, Household, Practice and More. More holds saved searches, books, settings, admin and sign out.
+
+The side menu has no More item, with one exception: if the More page is open in landscape, usually because a tablet was turned, More shows in the side menu, selected, until the user leaves that page.
 
 The phone is mainly for browsing the library, recording practice and viewing history. Its main button is "Start timer", with "Open score" second.
 

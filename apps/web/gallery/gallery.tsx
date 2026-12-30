@@ -26,10 +26,15 @@ const LONG_TITLE =
 function Gallery() {
   const [theme, setTheme] = useState<(typeof themes)[number]['value']>('device');
   const [deleting, setDeleting] = useState<string>();
+  const [finishing, setFinishing] = useState(false);
   const [noticed, setNoticed] = useState(false);
   const [retries, setRetries] = useState(0);
   const close = () => {
     setDeleting(undefined);
+  };
+
+  const finish = () => {
+    setFinishing(false);
   };
 
   return (
@@ -48,6 +53,13 @@ function Gallery() {
             }}
           >
             Delete…
+          </Button>
+          <Button
+            onClick={() => {
+              setFinishing(true);
+            }}
+          >
+            Finish…
           </Button>
           <IconButton icon="close" label="Remove tag" />
         </div>
@@ -133,6 +145,23 @@ function Gallery() {
           Tried again: {retries}
         </ErrorState>
       </section>
+      {finishing && (
+        <Dialog
+          title="Finish practising?"
+          onClose={finish}
+          actions={
+            <>
+              <Button onClick={finish}>Carry on</Button>
+              <Button onClick={finish}>Discard practice</Button>
+              <Button variant="primary" onClick={finish}>
+                Save practice
+              </Button>
+            </>
+          }
+        >
+          <p>You have practised for 27 minutes.</p>
+        </Dialog>
+      )}
       {deleting && (
         <Dialog
           title={`Delete ${deleting}?`}

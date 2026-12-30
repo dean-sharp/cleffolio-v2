@@ -234,8 +234,17 @@ h2,
     animation: slide-up 200ms ease-out;
   }
 
+  /* Equal widths side by side. A button too wide for that puts each on a line of its own. */
   .dialog-actions > * {
     flex: 1;
+    min-width: fit-content;
+  }
+}
+
+/* Three or more are always listed here, because two on one line and one below looks like a mistake. */
+@media (width < 600px) {
+  .dialog-actions:has(> :nth-child(3)) {
+    flex-direction: column;
   }
 }
 
