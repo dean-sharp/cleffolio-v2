@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { databaseConfig, startApp } from './start.ts';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { databaseConfig, runApp, startApp } from './start.ts';
 
 let dataFolder: string;
 beforeEach(() => {
@@ -37,9 +37,24 @@ test('a port that is in use stops the app', async () => {
   }
 });
 
-test('a database that cannot be updated stops the app with one clear line', () => {
+function breakDatabase(): void {
   mkdirSync(path.join(dataFolder, 'db'));
   writeFileSync(path.join(dataFolder, 'db/cleffolio.sqlite'), 'not a database '.repeat(50));
+}
+
+test('a database that cannot be updated is explained, and gives a failing exit code', async () => {
+  breakDatabase();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    expect(await runApp({ DATA_DIR: dataFolder }, '127.0.0.1', 0)).toBe(1);
+    expect(log.mock.calls).toEqual([[expect.stringContaining('file is not a database')]]);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test('a database that cannot be updated stops the process with one clear line', () => {
+  breakDatabase();
 
   const result = spawnSync(process.execPath, [path.join(import.meta.dirname, 'main.ts')], {
     env: { ...process.env, DATABASE_URL: '', DATA_DIR: dataFolder },

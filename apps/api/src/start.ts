@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { openDatabase, type DatabaseConfig } from '@cleffolio/db';
+import { DatabaseStartupError, openDatabase, type DatabaseConfig } from '@cleffolio/db';
 import type { FastifyInstance } from 'fastify';
 import { startServer } from './server.ts';
 
@@ -30,5 +30,21 @@ export async function startApp(
   } catch (error) {
     await database.close();
     throw error;
+  }
+}
+
+/**
+ * Starts the app and returns the exit code to stop with once nothing is left running. A database
+ * that can't be used is explained in one line, because it is usually for the person running the app
+ * to fix.
+ */
+export async function runApp(env: NodeJS.ProcessEnv, host: string, port: number): Promise<number> {
+  try {
+    await startApp(env, host, port);
+    return 0;
+  } catch (error) {
+    if (!(error instanceof DatabaseStartupError)) throw error;
+    console.error(error.message);
+    return 1;
   }
 }
