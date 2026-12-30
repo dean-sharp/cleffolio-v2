@@ -27,10 +27,10 @@ CREATE TABLE "users" (
 	"role" text NOT NULL,
 	"status" text NOT NULL,
 	"must_change_password" boolean DEFAULT false NOT NULL,
-	"created_at" text NOT NULL,
-	CONSTRAINT "users_username_unique" UNIQUE("username")
+	"created_at" text NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "identities" ADD CONSTRAINT "identities_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "users_username_unique" ON "users" USING btree (lower("username"));--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_unique" ON "users" USING btree (lower("email"));

@@ -1,4 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import {
@@ -9,6 +10,7 @@ import {
 } from 'drizzle-kit/api';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { DatabaseStartupError, openDatabase } from './index.ts';
+import { openPostgres } from './postgres.ts';
 import * as postgresSchema from './schema/postgres.ts';
 import * as sqliteSchema from './schema/sqlite.ts';
 import { createSqlite, testDatabases, type TestDatabase } from './testing/databases.ts';
@@ -201,4 +203,21 @@ test('a PostgreSQL server that is not there is reported without the password', a
   await expect(opening).rejects.toThrow(DatabaseStartupError);
   await expect(opening).rejects.toThrow('ECONNREFUSED');
   await expect(opening).rejects.not.toThrow('hunter2');
+});
+
+test('a PostgreSQL server that never answers is reported', async () => {
+  const sockets: Socket[] = [];
+  const silent = createServer((socket) => sockets.push(socket));
+  await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+  const { port } = silent.address() as AddressInfo;
+  try {
+    const connectionString = `postgres://cleffolio@127.0.0.1:${String(port)}/cleffolio`;
+    const opening = openPostgres({ type: 'postgres', connectionString }, undefined, 100);
+    await expect(opening).rejects.toThrow(DatabaseStartupError);
+    await expect(opening).rejects.toThrow('timeout');
+    expect(sockets).toHaveLength(1);
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    silent.close();
+  }
 });

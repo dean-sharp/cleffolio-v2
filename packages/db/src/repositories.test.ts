@@ -47,8 +47,23 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       });
       expect(await db.users.find(user.id)).toEqual(user);
       expect(await db.users.findByUsername('anna')).toEqual(user);
-      expect(await db.users.findByUsername('Anna')).toBeUndefined();
+      expect(await db.users.findByUsername('ben')).toBeUndefined();
       expect(await db.users.find(missingId)).toBeUndefined();
+    });
+
+    test.each([
+      ['anna', 'ANNA'],
+      ['Zoë', 'zOË'],
+    ])('the username %s is the same as %s', async (first, second) => {
+      const user = await createUser({ username: first });
+      const ben = await createUser({ username: 'ben' });
+      const taken = { ok: false, error: 'username_taken' };
+
+      expect(user.username).toBe(first.toLowerCase());
+      expect(await db.users.findByUsername(second)).toEqual(user);
+      expect(await db.users.create(newUser({ username: second }))).toEqual(taken);
+      expect(await db.users.update(ben.id, { username: second })).toEqual(taken);
+      expect(await db.users.update(user.id, { username: second })).toEqual({ ok: true, user });
     });
 
     test('a username can only be used once', async () => {
@@ -80,14 +95,15 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(results.filter(({ ok }) => ok)).toHaveLength(1);
     });
 
-    test('the database itself refuses an email that differs only in case', async () => {
-      const insert = (id: string, email: string) =>
+    test('the database itself refuses a username or email that differs only in case', async () => {
+      const insert = (id: string, username: string, email: string) =>
         testDatabase.query(
           `INSERT INTO users (id, username, email, role, status, created_at)
-           VALUES ('${id}', '${id}', '${email}', 'user', 'active', '')`,
+           VALUES ('${id}', '${username}', '${email}', 'user', 'active', '')`,
         );
-      await insert('a', 'Anna@example.com');
-      await expect(insert('b', 'anna@EXAMPLE.com')).rejects.toThrow('users_email_unique');
+      await insert('a', 'Anna', 'Anna@example.com');
+      await expect(insert('b', 'ben', 'anna@EXAMPLE.com')).rejects.toThrow('users_email_unique');
+      await expect(insert('b', 'aNNA', 'b@b.example')).rejects.toThrow('users_username_unique');
     });
 
     test('any number of users can have no email', async () => {
@@ -110,8 +126,8 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       const ben = await createUser({ username: 'ben' });
       const update = (username: string) =>
         db.users.update(ben.id, { username, email: 'anna@example.com' });
-      expect(await update('anna')).toEqual({ ok: false, error: 'username_taken' });
-      expect(await update('ben')).toEqual({ ok: false, error: 'email_taken' });
+      expect(await update('Anna')).toEqual({ ok: false, error: 'username_taken' });
+      expect(await update('Ben')).toEqual({ ok: false, error: 'email_taken' });
     });
 
     test('an update changes only what it is given', async () => {

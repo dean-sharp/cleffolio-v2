@@ -7,7 +7,7 @@ export const users = pgTable(
   'users',
   {
     id: text().primaryKey(),
-    username: text().notNull().unique('users_username_unique'),
+    username: text().notNull(),
     email: text(),
     /** Empty for a user who only signs in through a provider. */
     passwordHash: text('password_hash'),
@@ -17,7 +17,10 @@ export const users = pgTable(
     mustChangePassword: boolean('must_change_password').notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
-  (table) => [uniqueIndex('users_email_unique').on(sql`lower(${table.email})`)],
+  (table) => [
+    uniqueIndex('users_username_unique').on(sql`lower(${table.username})`),
+    uniqueIndex('users_email_unique').on(sql`lower(${table.email})`),
+  ],
 );
 
 /** A user's account at an OpenID Connect provider. */

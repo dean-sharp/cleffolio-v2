@@ -14,8 +14,11 @@ export interface PostgresConfig {
 export async function openPostgres(
   { connectionString }: PostgresConfig,
   migrationsFolder = path.join(import.meta.dirname, '../migrations/postgres'),
+  connectionTimeoutMillis = 10_000,
 ): Promise<Database> {
-  const pool = new pg.Pool({ connectionString });
+  // Without a timeout, a server that accepts the connection but never answers would leave the app
+  // waiting with no message.
+  const pool = new pg.Pool({ connectionString, connectionTimeoutMillis });
   // Without a listener, losing an idle connection would stop the app. The pool replaces it.
   pool.on('error', (error) => {
     console.error(`Lost a PostgreSQL connection: ${toSafeError(error).message}`);

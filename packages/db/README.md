@@ -19,7 +19,7 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 ## Keeping the databases the same
 - The repositories are written once, for both. Test them in `src/repositories.test.ts`, which runs on both.
 - Times are text, in the format `contracts` uses, so that sorting and comparing them is the same.
-- Emails are stored in lower case. SQLite's `lower()` only knows A to Z, so the unique index can't do it alone.
+- Usernames and emails are stored in lower case, and `findByUsername` ignores case. SQLite's `lower()` only knows A to Z, so the unique indexes can't do it alone.
 - Sorting other text differs: SQLite goes by character code, PostgreSQL by the server's language.
 - Drizzle's `transaction` isn't available to the repositories yet. The SQLite one can't wait for anything asynchronous, so the first change that needs one has to deal with that.
 

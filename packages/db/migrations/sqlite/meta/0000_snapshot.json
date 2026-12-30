@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4dea2c13-864e-4079-b48b-67a1687278f2",
+  "id": "87bb7ebc-7fe9-4f8b-9956-33c98ccd18b8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "identities": {
@@ -213,7 +213,7 @@
         "users_username_unique": {
           "name": "users_username_unique",
           "columns": [
-            "username"
+            "lower(\"username\")"
           ],
           "isUnique": true
         },
@@ -240,6 +240,13 @@
   },
   "internal": {
     "indexes": {
+      "users_username_unique": {
+        "columns": {
+          "lower(\"username\")": {
+            "isExpression": true
+          }
+        }
+      },
       "users_email_unique": {
         "columns": {
           "lower(\"email\")": {

@@ -52,13 +52,17 @@ const isEmailTaken = (outcome: unknown) =>
   (outcome as Partial<UserTaken> | undefined)?.error === 'email_taken';
 
 /**
- * Emails are kept in lower case. `lower()` in the unique index isn't enough by itself, because
- * SQLite's only knows A to Z. An empty one is no email, or only one user could leave it empty.
+ * Usernames and emails are kept in lower case. `lower()` in the unique indexes isn't enough by
+ * itself, because SQLite's only knows A to Z. An empty email is no email, or only one user could
+ * leave it empty.
  */
-function withStoredEmail<T extends { email?: string | null | undefined }>(values: T): T {
-  return values.email === undefined
-    ? values
-    : { ...values, email: values.email?.toLowerCase() || null };
+function inLowerCase<T extends Partial<NewUser>>(values: T): T {
+  const { username, email } = values;
+  return {
+    ...values,
+    ...(username !== undefined && { username: username.toLowerCase() }),
+    ...(email !== undefined && { email: email?.toLowerCase() || null }),
+  };
 }
 
 const now = () => new Date().toISOString();
@@ -69,9 +73,11 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
     return user;
   }
 
-  /** Upper and lower case matter in a username. */
+  /** Ignores upper and lower case. */
   async function findByUsername(username: string): Promise<User | undefined> {
-    const [user] = await run(db.select().from(users).where(eq(users.username, username)));
+    const [user] = await run(
+      db.select().from(users).where(eq(users.username, username.toLowerCase())),
+    );
     return user;
   }
 
@@ -95,7 +101,7 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
   return {
     users: {
       create(values: NewUser): Promise<{ ok: true; user: User } | UserTaken> {
-        const user = { ...withStoredEmail(values), id: randomUUID(), createdAt: now() };
+        const user = { ...inLowerCase(values), id: randomUUID(), createdAt: now() };
         const insert = async () => {
           const [created] = await run(db.insert(users).values(user).returning());
           return { ok: true as const, user: created as User };
@@ -117,7 +123,7 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
           const [user] = isEmpty
             ? [await findUser(id)]
             : await run(
-                db.update(users).set(withStoredEmail(changes)).where(eq(users.id, id)).returning(),
+                db.update(users).set(inLowerCase(changes)).where(eq(users.id, id)).returning(),
               );
           return user
             ? { ok: true as const, user }
