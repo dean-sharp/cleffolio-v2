@@ -6,9 +6,14 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
+    "generate": "node scripts/generate.ts",
     "check:types": "tsc"
   },
   "dependencies": {
     "@cleffolio/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "orval": "^8.57.0"
   }
 }

@@ -15,3 +15,33 @@ test('the import rules apply to .jsx files', { timeout: 30_000 }, async () => {
     'cleffolio/import-boundaries',
   ]);
 });
+
+test('the API may only log fixed text', { timeout: 30_000 }, async () => {
+  const eslint = new ESLint({ cwd: repoRoot });
+  const lint = async (call: string) => {
+    const code = `import type { FastifyRequest } from 'fastify';
+export function log(request: FastifyRequest, title: string, error: Error): void {
+  ${call};
+}
+export const used = [log];
+`;
+    // An existing file, because the rules that use types need one.
+    const filePath = path.join(repoRoot, 'apps/api/src/errors.ts');
+    const [result] = await eslint.lintText(code, { filePath });
+    return result?.messages
+      .map((message) => message.ruleId)
+      .filter((rule) => rule === 'no-restricted-syntax');
+  };
+
+  expect(await lint("request.log.info({ title }, 'Added')")).toEqual([]);
+  for (const call of [
+    'request.log.info(title)',
+    'request.log.error(error)',
+    'request.log.info(`Added ${title}`)',
+    "request.log.info('Added ' + title)",
+    "request.log.info('Added %s', title)",
+    'request.log.error({ err: error }, error.message)',
+  ]) {
+    expect(await lint(call), call).toEqual(['no-restricted-syntax']);
+  }
+});

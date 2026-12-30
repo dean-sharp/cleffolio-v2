@@ -83,18 +83,21 @@ They must look identical, or the difference tells the caller that something exis
      handler: async (request, reply) => { … },
    });
    ```
-4. Test it with `server.inject()`, including that a different user gets exactly the same 404 as for an ID that doesn't exist.
+4. Run `pnpm generate` to update `packages/api-client`.
+5. Test it with `server.inject()`, including that a different user gets exactly the same 404 as for an ID that doesn't exist.
 
 Get types with `z.infer<typeof piece>`. Don't write them by hand.
 
 ## Setting up the server
-`apps/api` doesn't do this yet. It needs what `buildExampleServer` in `src/example.test.ts` has:
+`apps/api/src/server.ts` does this. It has what `buildExampleServer` in `src/example.test.ts` has:
 - the Zod validator and serializer, and the OpenAPI transform
 - `handleError`, as both the error handler and `frameworkErrors`. Without it, Fastify's own error bodies don't match these schemas, and a 400 is sent as a 500
 
-It also needs a not-found handler that sends `notFoundBody` for unknown `/api` paths.
+It also has a not-found handler that sends `notFoundBody` for unknown `/api` paths.
 
 ### Logging errors
-`handleError` logs every unexpected error, and only the error. Never log the request's body or query with it: they can hold titles and email addresses. Two things can still let them in, and the server's logger has to deal with both:
-- Fastify's own request log includes the URL with its query string.
-- An error's message can quote the data it failed on, as some database errors do.
+`handleError` logs every unexpected error, and only the error. Never log the request's body or query with it: they can hold titles and email addresses. Two things could still let them in, and `apps/api/src/logger.ts` deals with both:
+- Fastify's own request log includes the URL with its query string. Ours has the route and any IDs in the path instead.
+- An error's message can quote the data it failed on, as some database errors do. Ours has the error's type, code and stack instead, and the message only for a `DatabaseError`, which never quotes values.
+
+It also replaces all text in logged fields, except IDs. The log message itself can't be checked, so it has to be fixed text, which lint enforces: `request.log.info({ pieceId }, 'Piece added')`.

@@ -26,7 +26,11 @@ pnpm check
 | `pnpm dev` | Runs the web app at http://localhost:5173, and the API behind it at `/api`. Every shared component is at http://localhost:5173/gallery/ |
 | `pnpm check` | Formatting, lint, types, and tests with coverage |
 | `pnpm fix` | Fixes formatting and lint problems |
+| `pnpm generate` | Updates `packages/api-client` after a change to the API's routes. `pnpm check` fails if you forget |
+| `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Needs `pnpm exec playwright install chromium` once |
+
+The API's documentation is at `/api/docs`. Its settings are environment variables, listed in [.env.example](.env.example). `pnpm dev` always uses port 3000, and stops if another program has it.
 
 The API keeps its SQLite database in `data/`, or in the folder that `DATA_DIR` names. Set `DATABASE_URL` to a PostgreSQL connection string to use that instead. To run the tests on PostgreSQL as well, see [packages/db](packages/db/README.md#testing-on-postgresql).
 

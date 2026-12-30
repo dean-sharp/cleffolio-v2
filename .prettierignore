@@ -6,5 +6,9 @@ playwright-report/
 pnpm-lock.yaml
 test-results/
 
+# Written by `pnpm generate`.
+packages/api-client/openapi.json
+packages/api-client/src/generated/
+
 # Written by drizzle-kit.
 packages/db/migrations/

@@ -8,3 +8,8 @@ engineStrict: true
 # drizzle-kit and Vite use esbuild, which works without its install script.
 allowBuilds:
   esbuild: false
+
+overrides:
+  # Only js-yaml's command line needs it, which nothing here uses. Its licence, Python-2.0, isn't one
+  # that CLAUDE.md allows.
+  js-yaml>argparse: '-'
