@@ -21,6 +21,39 @@ The shape of every API request and response. Each route is defined once here, wi
 - Break ties in every sort by ID. Otherwise an item can appear on two pages, or on none.
 - A client should ignore fields it doesn't know, and treat an unknown error code by its HTTP status. That lets fields and codes be added within `/api/v1`.
 
+## Fields people fill in
+`src/fields.ts` has one schema for each kind of field, with the limits agreed in "Field limits" in `docs/spec/01-domain-model.md`. **Always use these. Never write your own limit**, in a route or in a form. If a field fits none of them, its limit has to be agreed and added to the spec first.
+
+| Schema | For |
+|---|---|
+| `field.username` | Usernames. Gives back lower case |
+| `field.email` | Email addresses |
+| `field.title` | The title of a piece or book |
+| `field.credit` | Composer, arranger, source, and a book's author, publisher or teacher |
+| `field.editionName` | Edition names |
+| `field.label` | Style, activity, section |
+| `field.listItemName` | Names of tags, instruments and difficulty levels |
+| `field.savedSearchName` | Saved search names |
+| `field.pages` | Pages, such as "22–25" |
+| `field.notes` | Descriptions and notes. The only one that takes line breaks |
+| `field.practiceSeconds` | Practice duration, in whole seconds |
+| `field.rating` | Star ratings |
+
+```ts
+// In a request
+const newPiece = z.object({ title: field.title, composer: optionalField(field.credit) });
+// In a response
+const piece = z.object({ title: field.title, composer: field.credit.nullable() });
+```
+
+- Every schema refuses empty text. In a **request**, wrap it in `optionalField` when the field may be left empty: empty text becomes `null`, meaning not set, and a missing field stays `undefined`. An update can then tell "clear this" from "leave it alone".
+- In a **response**, use `.nullable()` instead, and always send the field. `optionalField` only works in requests: a response that uses it fails with a 500.
+- Text counts as empty when nothing in it can be seen: only spaces, line breaks or zero-width characters.
+- The schemas remove spaces at each end, so use the parsed value, not the one that was sent.
+- In a form, check with the same schema and show its message. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
+- Don't set `maxlength` on an input. The browser would cut off pasted text without saying so.
+- Password rules aren't here. They are in `docs/spec/02-web-functional.md`.
+
 ## Errors
 | Status | Schema | When |
 |---|---|---|

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { internalError, invalidRequest, notFound, unauthenticated } from './errors.ts';
+import { field } from './fields.ts';
 import { listQuery, page } from './lists.ts';
 import { id, timestamp } from './values.ts';
 
@@ -8,7 +9,7 @@ import { id, timestamp } from './values.ts';
 
 export const exampleNote = z.object({
   id,
-  title: z.string().min(1).max(200),
+  title: field.title,
   createdAt: timestamp,
 });
 export type ExampleNote = z.infer<typeof exampleNote>;

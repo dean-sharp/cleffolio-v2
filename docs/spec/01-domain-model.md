@@ -1,6 +1,6 @@
 # Domain Model
 
-Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29)
+Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29; field limits added 2026-12-30)
 Last updated: 2026-12-30
 
 ## Entities
@@ -92,6 +92,32 @@ PracticeSession, PracticeEntry, PieceStatus and PracticeShare are defined in `04
 - Retired items are listed separately in the admin screen, and can be brought back.
 - Adding an item with the same name as a retired one brings the old one back.
 - When nothing uses a retired item any more, the admin can delete it for good.
+
+## Field limits
+Every text field has one limit, used by both the API and the forms. They are defined once in the code, in `packages/contracts`.
+
+| Field | Limit |
+|---|---|
+| Username | 3 to 32 characters: letters a to z, numbers, `.`, `_`, `-`. Upper and lower case are treated as the same |
+| Email | Valid address, up to 254 |
+| Title of a piece or book | 1 to 200 |
+| Composer, arranger, source, author or teacher | Up to 200 |
+| Edition name | 1 to 100 |
+| Style, activity, section | Up to 100 |
+| Tag, instrument and difficulty level names | 1 to 50 |
+| Saved search name | 1 to 100 |
+| Pages, such as "22–25" | Up to 50 |
+| Description and notes | Up to 5,000 |
+| Practice duration | 1 minute to 24 hours |
+| Star rating | Whole number, 1 to 5 |
+
+- Spaces at each end are removed before the length is checked, so a title of only spaces is refused.
+- An optional field left empty is treated as not set.
+- Single-line fields refuse line breaks and control characters. Descriptions and notes allow line breaks and tabs, but no other control characters.
+- Accented letters, non-Latin scripts and musical symbols such as ♭ and ♯ are accepted everywhere except usernames.
+- Text that is too long is refused with a message naming the limit, never cut off silently.
+- Titles, composers and other details read from an uploaded file are the exception: they are shortened to fit, so a long one never blocks an upload.
+- Password rules are in `02-web-functional.md`.
 
 ## Storage layout
 App-managed storage is keyed by immutable IDs, so renaming a piece or composer never moves files:
