@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import {
@@ -303,6 +304,23 @@ test('a file that is not a score is refused with a message', async ({ page }) =>
     .getByLabel('Or open a file')
     .setInputFiles({ name: 'x.musicxml', mimeType: 'text/xml', buffer: Buffer.from('not music') });
   await expect(statusOf(page)).toHaveText('This file could not be read as a score.');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+});
+
+test('a score that can’t be played in time can still be read', async ({ page }) => {
+  // Swing, written out in the lengths of the notes but not in their types.
+  const music = path.join(import.meta.dirname, 'music', 'unmarked-triplets.musicxml');
+  const swung = readFileSync(music, 'utf8').replaceAll(
+    /<duration>6<([^]*?)<duration>6</g,
+    '<duration>8<$1<duration>4<',
+  );
+  await page.goto(DEMO);
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 9');
+  await page
+    .getByLabel('Or open a file')
+    .setInputFiles({ name: 'swing.musicxml', mimeType: 'text/xml', buffer: Buffer.from(swung) });
+  await expect(statusOf(page)).toHaveText(/^This score can be read but not played/);
+  await expect(page.locator('#score g.notehead')).toHaveCount(16);
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
 });
 

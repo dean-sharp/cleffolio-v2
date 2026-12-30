@@ -10,7 +10,7 @@ if (!error) await viewer.play();
 
 `ScoreViewer` in `src/viewer.ts` is the whole interface. Clicking a bar plays from it.
 
-`load` returns an error, with a message to show, rather than throwing. If another `load` replaces it first, it returns nothing. If a loaded score later can't be drawn at a new width, it is taken away and `state.error` says so. Sounds that failed to download are fetched again on the next `load`.
+`load` returns an error, with a message to show, rather than throwing. If another `load` replaces it first, it returns nothing. With `notes_disagree`, `cannot_play` and `sounds_unavailable`, the score is still shown. If a loaded score later can't be drawn at a new width, it is taken away and `state.error` says so. Sounds that failed to download are fetched again on the next `load`.
 
 An app that uses this package needs the `alphaTab` plugin from `@coderline/alphatab-vite` in its Vite config, as in `vite.config.ts` here. Without it, alphaTab's audio code is missing from the production build.
 
@@ -27,9 +27,9 @@ While it plays, the viewer scrolls the page to keep the row in view. If an app h
 
 The engines play grace notes differently. Verovio only says where notes are drawn, and their times come from alphaTab, which makes the sound (`BarTimes`). If a full note is played at the same moment as a grace note, the cursor is on the full note.
 
-The two engines are matched by bar number, so a score they count differently is refused (`bars_disagree`) rather than played with a wrong cursor. The same goes for one with a note drawn where none is played (`notes_disagree`).
+The two engines are matched by bar number, so a score they count differently is refused (`bars_disagree`) rather than played with a wrong cursor. One with a note drawn where none is played stays on the page to be read, but can't be played (`notes_disagree`).
 
-MusicXML files can leave out the `<tuplet>` markers on triplets. Verovio would then give those notes their full length, so the missing markers are added before it reads the file. This isn't done for compressed `.mxl` files, which are refused if it matters.
+MusicXML files can leave out the `<tuplet>` markers on triplets. Verovio would then give those notes their full length, so the missing markers are added before it reads the file. This isn't done for compressed `.mxl` files, which can't be played if it matters.
 
 ## Why the cursor ran ahead in the spike
 alphaTab's own cursor starts one animation for each beat and doesn't correct it until the next beat. If the first animation starts before the sound does, the cursor is ahead until then. Two things start it early:

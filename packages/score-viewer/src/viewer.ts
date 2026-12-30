@@ -37,10 +37,18 @@ const ERROR_MESSAGES = {
     'Part of the score viewer could not be loaded. Check your connection and try again.',
   cannot_draw: 'This score could not be drawn.',
   bars_disagree: 'The bars that are drawn and the bars that are played do not match.',
-  notes_disagree: 'The notes that are drawn and the notes that are played do not match.',
+  notes_disagree:
+    'This score can be read but not played, because its written notes and their timing do not match.',
   cannot_play: 'This score could not be prepared for playing.',
   sounds_unavailable: 'The instrument sounds could not be loaded.',
 };
+
+/** Errors that only stop a score from being played. It stays on the page to be read. */
+const STILL_READABLE = new Set<ScoreLoadError['code']>([
+  'notes_disagree',
+  'cannot_play',
+  'sounds_unavailable',
+]);
 
 function loadError(code: ScoreLoadError['code']): ScoreLoadError {
   return { code, message: ERROR_MESSAGES[code] };
@@ -147,8 +155,7 @@ class EngineScoreViewer implements ScoreViewer {
     const code = await this.#open(file, isCurrent);
     // The score on the page is another one by now, so this one's errors no longer matter.
     if (!code || !isCurrent()) return undefined;
-    // A score that can't be played can still be read.
-    if (code !== 'sounds_unavailable' && code !== 'cannot_play') this.#clear();
+    if (!STILL_READABLE.has(code)) this.#clear();
     return loadError(code);
   }
 
