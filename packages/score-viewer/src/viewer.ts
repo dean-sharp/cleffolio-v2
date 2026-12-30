@@ -20,8 +20,21 @@ export interface ScoreAssets {
 }
 
 export interface ScoreLoadError {
-  code: 'unreadable' | 'bars_disagree' | 'sounds_unavailable';
+  code: keyof typeof ERROR_MESSAGES;
   message: string;
+}
+
+const ERROR_MESSAGES = {
+  unreadable: 'This file could not be read as a score.',
+  engine_unavailable:
+    'Part of the score viewer could not be loaded. Check your connection and try again.',
+  cannot_draw: 'This score could not be drawn.',
+  bars_disagree: 'The bars that are drawn and the bars that are played do not match.',
+  sounds_unavailable: 'The instrument sounds could not be loaded.',
+};
+
+function loadError(code: ScoreLoadError['code']): ScoreLoadError {
+  return { code, message: ERROR_MESSAGES[code] };
 }
 
 export interface ScoreState {
@@ -36,12 +49,17 @@ export interface ScoreState {
   originalBpm: number;
   /** 1 is the written tempo. */
   speed: number;
+  /** Set if a loaded score had to be taken away, because it couldn't be drawn at a new width. */
+  error: ScoreLoadError | undefined;
 }
 
 /** Shows and plays a score. The caller doesn't need to know which engine draws it. */
 export interface ScoreViewer {
   readonly state: ScoreState;
-  /** Replaces the score. Returns an error if it can't be shown and played. */
+  /**
+   * Replaces the score. Returns an error if it can't be shown and played. Returns nothing if
+   * another load replaced this one.
+   */
   load(file: ScoreFile): Promise<ScoreLoadError | undefined>;
   play(): Promise<void>;
   /** Stops where it is. */
@@ -62,6 +80,7 @@ const EMPTY: ScoreState = {
   barIndex: 0,
   originalBpm: 0,
   speed: 1,
+  error: undefined,
 };
 
 /** Creates a viewer inside an element, and fits the score to the element's width. */
@@ -91,7 +110,7 @@ class EngineScoreViewer implements ScoreViewer {
     this.#surface.addEventListener('click', this.#onClick);
     container.append(this.#surface);
     this.#cursor = new Cursor(this.#surface);
-    this.#player = new Player(fetchBytes(assets.soundFontUrl), {
+    this.#player = new Player(() => fetchBytes(assets.soundFontUrl), {
       playingChanged: (playing) => {
         this.#update({ playing });
       },
@@ -108,18 +127,35 @@ class EngineScoreViewer implements ScoreViewer {
 
   async load(file: ScoreFile): Promise<ScoreLoadError | undefined> {
     const load = ++this.#loadCount;
+    const isCurrent = () => load === this.#loadCount;
     this.#clear();
+    const code = await this.#open(file, isCurrent);
+    // The score on the page is another one by now, so this one's errors no longer matter.
+    if (!code || !isCurrent()) return undefined;
+    // Without sounds, the score can still be read.
+    if (code !== 'sounds_unavailable') this.#clear();
+    return loadError(code);
+  }
 
+  /** Stops early, without an error, once `isCurrent` says that the load was replaced. */
+  async #open(
+    file: ScoreFile,
+    isCurrent: () => boolean,
+  ): Promise<ScoreLoadError['code'] | undefined> {
     const score = readScore(file.data);
-    const notation =
-      score &&
-      (file.format === 'musicxml'
-        ? await drawWithVerovio(file.data)
-        : new AlphaTabNotation(score, this.#assets.musicFontUrl));
-    if (!score || !notation) {
-      return { code: 'unreadable', message: 'This file could not be read as a score.' };
+    if (!score) return 'unreadable';
+
+    let notation: Notation | undefined;
+    try {
+      notation =
+        file.format === 'musicxml'
+          ? await drawWithVerovio(file.data)
+          : new AlphaTabNotation(score, this.#assets.musicFontUrl);
+    } catch {
+      return 'engine_unavailable';
     }
-    if (load !== this.#loadCount) {
+    if (!notation) return 'unreadable';
+    if (!isCurrent()) {
       notation.destroy();
       return undefined;
     }
@@ -128,27 +164,39 @@ class EngineScoreViewer implements ScoreViewer {
     this.#surface.prepend(host);
     this.#host = host;
     this.#notation = notation;
-    await notation.attach(host, (layout) => {
-      if (load === this.#loadCount) this.#layout = layout;
-    });
-    if (load !== this.#loadCount) return undefined;
+    try {
+      await notation.attach(host, {
+        onLayout: (layout) => {
+          if (isCurrent()) this.#layout = layout;
+        },
+        onError: () => {
+          if (!isCurrent()) return;
+          this.#clear();
+          this.#update({ error: loadError('cannot_draw') });
+        },
+      });
+    } catch {
+      return 'cannot_draw';
+    }
+    if (!isCurrent()) return undefined;
 
     // The cursor finds its place by bar number, so both engines must count the same bars.
-    if (this.#layout.length !== score.masterBars.length) {
-      this.#clear();
-      return {
-        code: 'bars_disagree',
-        message: 'The bars that are drawn and the bars that are played do not match.',
-      };
-    }
+    if (this.#layout.length !== score.masterBars.length) return 'bars_disagree';
 
-    const performance = createPerformance(score);
+    let performance: Performance;
+    try {
+      performance = createPerformance(score);
+    } catch {
+      return 'unreadable';
+    }
     try {
       await this.#player.load(performance);
     } catch {
-      return { code: 'sounds_unavailable', message: 'The instrument sounds could not be loaded.' };
+      return 'sounds_unavailable';
     }
-    if (load !== this.#loadCount) return undefined;
+    if (!isCurrent()) return undefined;
+    // It can be drawn again, and fail, while the sounds are loading.
+    if (this.#state.error) return this.#state.error.code;
     this.#performance = performance;
     this.#update({ ready: true, barCount: score.masterBars.length });
     return undefined;
@@ -189,6 +237,7 @@ class EngineScoreViewer implements ScoreViewer {
     cancelAnimationFrame(this.#frame);
     this.#listeners.clear();
     this.#notation?.destroy();
+    this.#notation = undefined;
     this.#player.destroy();
     this.#cursor.remove();
     this.#surface.remove();
@@ -219,7 +268,7 @@ class EngineScoreViewer implements ScoreViewer {
     this.#notation = undefined;
     this.#performance = undefined;
     this.#layout = [];
-    this.#update({ ready: false, barCount: 0, barIndex: 0 });
+    this.#update({ ready: false, barCount: 0, barIndex: 0, error: undefined });
   }
 
   #update(change: Partial<ScoreState>): void {

@@ -18,6 +18,10 @@ class FakeSynth {
       on: (listener: (event: unknown) => void) => {
         this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
         if (happened) listener(undefined);
+        return () => {
+          const others = this.listeners.get(name)?.filter((other) => other !== listener);
+          this.listeners.set(name, others ?? []);
+        };
       },
     };
   }
@@ -84,8 +88,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const fetchSounds = () => Promise.resolve(new Uint8Array());
+
 async function loadedPlayer(): Promise<Player> {
-  const player = new Player(Promise.resolve(new Uint8Array()), events);
+  const player = new Player(fetchSounds, events);
   await player.load(score);
   synth.commands = [];
   return player;
@@ -158,12 +164,39 @@ test('ticks are the score’s, without the time alphaTab adds for grace notes', 
 });
 
 test('load fails if the sounds or the score can’t be loaded', async () => {
-  const silent = new Player(Promise.reject(new Error('offline')), events);
+  const silent = new Player(() => Promise.reject(new Error('offline')), events);
   await expect(silent.load(score)).rejects.toThrow('offline');
 
   synth.isReadyForPlayback = false;
-  const player = new Player(Promise.resolve(new Uint8Array()), events);
+  const player = new Player(fetchSounds, events);
   await expect(player.load(score)).rejects.toThrow('could not prepare');
+});
+
+test('fetches the sounds again after a failure, and only then', async () => {
+  const fetching = vi.fn(fetchSounds).mockRejectedValueOnce(new Error('offline'));
+  const player = new Player(fetching, events);
+  await expect(player.load(score)).rejects.toThrow('offline');
+  await player.load(score);
+  await player.load(score);
+  expect(fetching).toHaveBeenCalledTimes(2);
+});
+
+test('sounds that alphaTab can’t read are also fetched again', async () => {
+  const fetching = vi.fn(fetchSounds);
+  const player = new Player(fetching, events);
+  vi.spyOn(synth, 'loadSoundFont').mockImplementationOnce(() => {
+    synth.send('soundFontLoadFailed', new Error('not a sound font'));
+  });
+  await expect(player.load(score)).rejects.toThrow('not a sound font');
+  await player.load(score);
+  expect(fetching).toHaveBeenCalledTimes(2);
+});
+
+test('destroy ends a load that is waiting for the sounds', async () => {
+  const player = new Player(() => new Promise(() => undefined), events);
+  const loading = player.load(score);
+  player.destroy();
+  await expect(loading).rejects.toThrow('destroyed');
 });
 
 test('destroy stops the synthesiser', async () => {

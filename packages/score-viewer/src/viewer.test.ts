@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { NotationEvents } from './notation.ts';
 import type { PlayerEvents } from './player.ts';
 import type { ScoreLayout } from './score-layout.ts';
 import { type ScoreViewer, createScoreViewer } from './viewer.ts';
@@ -18,7 +19,13 @@ const { player, notation } = vi.hoisted(() => ({
     setSpeed: vi.fn(),
     destroy: vi.fn(),
   },
-  notation: { layout: [] as ScoreLayout, destroy: vi.fn() },
+  notation: {
+    layout: [] as ScoreLayout,
+    events: undefined as NotationEvents | undefined,
+    create: vi.fn(() => Promise.resolve()),
+    draw: vi.fn(() => Promise.resolve()),
+    destroy: vi.fn(),
+  },
 }));
 
 // The player needs a browser's audio, and the end-to-end tests cover it with real sound.
@@ -29,14 +36,17 @@ vi.mock('./player.ts', () => ({
   },
 }));
 vi.mock('./verovio.ts', () => ({
-  createVerovioNotation: () =>
-    Promise.resolve({
-      attach: (_host: HTMLElement, onLayout: (layout: ScoreLayout) => void) => {
-        onLayout(notation.layout);
-        return Promise.resolve();
+  createVerovioNotation: async () => {
+    await notation.create();
+    return {
+      attach: async (_host: HTMLElement, events: NotationEvents) => {
+        notation.events = events;
+        await notation.draw();
+        events.onLayout(notation.layout);
       },
       destroy: notation.destroy,
-    }),
+    };
+  },
 }));
 
 // A pickup, then five bars of four beats, with bars 1 and 2 repeated.
@@ -174,5 +184,57 @@ test('only the last of two loads counts', async () => {
   const results = await Promise.all([viewer.load(score), viewer.load(score)]);
   expect(results).toEqual([undefined, undefined]);
   expect(player.load).toHaveBeenCalledOnce();
+  expect(viewer.state.ready).toBe(true);
+});
+
+test('says so if the drawing engine can’t be loaded, and tries again next time', async () => {
+  notation.create.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  expect(await viewer.load(score)).toMatchObject({ code: 'engine_unavailable' });
+  expect(viewer.state.ready).toBe(false);
+  expect(await viewer.load(score)).toBeUndefined();
+  expect(viewer.state.ready).toBe(true);
+});
+
+test('says so if the score can’t be drawn', async () => {
+  notation.draw.mockRejectedValueOnce(new Error('broken'));
+  expect(await viewer.load(score)).toMatchObject({ code: 'cannot_draw' });
+  expect(notation.destroy).toHaveBeenCalledOnce();
+  expect(viewer.state.ready).toBe(false);
+});
+
+test('takes the score away if it can’t be drawn again, until the next load', async () => {
+  await viewer.load(score);
+  notation.events?.onError(new Error('broken'));
+  expect(viewer.state).toMatchObject({ ready: false, error: { code: 'cannot_draw' } });
+  expect(notation.destroy).toHaveBeenCalledOnce();
+
+  await viewer.load(score);
+  expect(viewer.state).toMatchObject({ ready: true, error: undefined });
+});
+
+test('a score that can’t be drawn again while the sounds load is an error', async () => {
+  player.load.mockImplementationOnce(() => {
+    notation.events?.onError(new Error('broken'));
+    return Promise.resolve();
+  });
+  expect(await viewer.load(score)).toMatchObject({ code: 'cannot_draw' });
+  expect(viewer.state.ready).toBe(false);
+});
+
+test.each([
+  ['drawing engine', notation.create],
+  ['drawing', notation.draw],
+  ['sounds', player.load],
+])('a replaced load doesn’t report that its %s failed', async (_name, step) => {
+  const { promise, reject } = Promise.withResolvers<undefined>();
+  step.mockReturnValueOnce(promise as Promise<unknown> as Promise<void>);
+  const first = viewer.load(score);
+  await vi.waitFor(() => {
+    expect(step).toHaveBeenCalledOnce();
+  });
+  expect(await viewer.load(score)).toBeUndefined();
+
+  reject(new Error('too late'));
+  expect(await first).toBeUndefined();
   expect(viewer.state.ready).toBe(true);
 });

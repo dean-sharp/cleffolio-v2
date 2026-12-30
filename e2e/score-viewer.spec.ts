@@ -189,6 +189,34 @@ test('a file that is not a score is refused with a message', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
 });
 
+test('says so if the drawing engine can’t be fetched, and works on the next try', async ({
+  page,
+}) => {
+  const engine = /assets\/verovio-.*\.js/;
+  await page.route(engine, (route) => route.abort());
+  await page.goto(DEMO);
+  await expect(statusOf(page)).toHaveText(
+    'Part of the score viewer could not be loaded. Check your connection and try again.',
+  );
+
+  await page.unroute(engine);
+  await page
+    .getByLabel('Or open a file')
+    .setInputFiles(path.join(import.meta.dirname, 'music', 'timing.musicxml'));
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 6');
+});
+
+test('fetches the sounds again after a failed download', async ({ page }) => {
+  const sounds = /assets\/sonivox-.*\.sf3/;
+  await page.route(sounds, (route) => route.abort());
+  await page.goto(DEMO);
+  await expect(statusOf(page)).toHaveText('The instrument sounds could not be loaded.');
+
+  await page.unroute(sounds);
+  await page.getByLabel('Piece').selectOption('Evening Walk (flute, violin, cello)');
+  await expect(statusOf(page)).toHaveText('Ready, bar 1 of 10');
+});
+
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

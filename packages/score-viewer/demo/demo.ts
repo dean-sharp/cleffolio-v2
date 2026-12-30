@@ -32,6 +32,7 @@ function show(state: ScoreState): void {
   const bpm = Math.round(state.originalBpm * state.speed);
   tempo.value = `${String(bpm)} BPM, ${String(Math.round(state.speed * 100))}%`;
   bar.max = String(state.barCount);
+  if (state.error) status.textContent = state.error.message;
   if (!state.ready) return;
   const place = `bar ${String(state.barIndex + 1)} of ${String(state.barCount)}`;
   status.textContent = `${state.playing ? 'Playing' : 'Ready'}, ${place}`;

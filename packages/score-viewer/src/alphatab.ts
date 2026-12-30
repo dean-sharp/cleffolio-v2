@@ -1,6 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import { fitMarking, scaleAbout } from './fit-marking.ts';
-import type { Notation } from './notation.ts';
+import type { Notation, NotationEvents } from './notation.ts';
 import { type BarLayout, type PlayedBar, type ScoreLayout, tidyOnsets } from './score-layout.ts';
 
 export type AlphaTabScore = alphaTab.model.Score;
@@ -74,13 +74,15 @@ export class AlphaTabNotation implements Notation {
   readonly #musicFontUrl: string;
   #api: alphaTab.AlphaTabApi | undefined;
   #observer: MutationObserver | undefined;
+  /** Ends a wait for the first drawing. */
+  #stopWaiting: (() => void) | undefined;
 
   constructor(score: AlphaTabScore, musicFontUrl: string) {
     this.#score = score;
     this.#musicFontUrl = musicFontUrl;
   }
 
-  attach(host: HTMLElement, onLayout: (layout: ScoreLayout) => void): Promise<void> {
+  attach(host: HTMLElement, events: NotationEvents): Promise<void> {
     const settings = new alphaTab.Settings();
     settings.core.smuflFontSources = new Map([[alphaTab.FontFileFormat.Woff2, this.#musicFontUrl]]);
     // alphaTab's own player and cursor stay off. See the README for what is wrong with the cursor.
@@ -97,10 +99,16 @@ export class AlphaTabNotation implements Notation {
     this.#observer.observe(host, { childList: true, subtree: true });
 
     return new Promise((resolve, reject) => {
-      api.error.on(reject);
+      this.#stopWaiting = resolve;
+      let drawn = false;
+      api.error.on((error) => {
+        if (drawn) events.onError(error);
+        else reject(error);
+      });
       api.postRenderFinished.on(() => {
         if (!api.boundsLookup) return;
-        onLayout(readAlphaTabLayout(api.boundsLookup));
+        events.onLayout(readAlphaTabLayout(api.boundsLookup));
+        drawn = true;
         resolve();
       });
       api.renderScore(
@@ -113,6 +121,7 @@ export class AlphaTabNotation implements Notation {
   destroy(): void {
     this.#observer?.disconnect();
     this.#api?.destroy();
+    this.#stopWaiting?.();
   }
 }
 

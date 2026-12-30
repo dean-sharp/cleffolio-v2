@@ -10,6 +10,8 @@ if (!error) await viewer.play();
 
 `ScoreViewer` in `src/viewer.ts` is the whole interface. Clicking a bar plays from it.
 
+`load` returns an error, with a message to show, rather than throwing. If another `load` replaces it first, it returns nothing. If a loaded score later can't be drawn at a new width, it is taken away and `state.error` says so. Sounds that failed to download are fetched again on the next `load`.
+
 An app that uses this package needs the `alphaTab` plugin from `@coderline/alphatab-vite` in its Vite config, as in `vite.config.ts` here. Without it, alphaTab's audio code is missing from the production build.
 
 ## Try it

@@ -20,13 +20,18 @@ export interface PlayerEvents {
 export class Player {
   readonly #synth: alphaTab.synth.IAlphaSynth;
   readonly #clock = new PlaybackClock();
-  readonly #ready: Promise<void>;
+  readonly #fetchSounds: () => Promise<Uint8Array>;
+  /** Settles when the instrument sounds are loaded. Not set after a failure, so they are retried. */
+  #ready: Promise<void> | undefined;
+  /** Rejects when the player is destroyed. */
+  readonly #destroyed = Promise.withResolvers<never>();
   #performance: Performance | undefined;
   #latencyKnown = false;
   /** Goes up with each command, so that a slow start can tell it was overtaken. */
   #command = 0;
 
-  constructor(soundFont: Promise<Uint8Array>, events: PlayerEvents) {
+  constructor(fetchSounds: () => Promise<Uint8Array>, events: PlayerEvents) {
+    this.#fetchSounds = fetchSounds;
     const settings = new alphaTab.Settings();
     settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
     this.#synth = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
@@ -50,15 +55,15 @@ export class Player {
     this.#synth.midiLoaded.on(({ originalTempo }) => {
       events.tempoChanged(originalTempo);
     });
-    this.#ready = this.#prepare(soundFont);
-    // Reported by load(). This stops the browser also reporting it as unhandled.
-    this.#ready.catch(() => undefined);
+    // load() reports these. This stops the browser also reporting them as unhandled.
+    this.#destroyed.promise.catch(() => undefined);
+    this.#prepareOnce().catch(() => undefined);
   }
 
   /** Resolves when the score can be played. Rejects if the instrument sounds can't be loaded. */
   async load(score: Performance): Promise<void> {
     this.stop();
-    await this.#ready;
+    await Promise.race([this.#prepareOnce(), this.#destroyed.promise]);
     this.#performance = score;
     this.#clock.holdAt(0);
     // This player reads the score before the call returns, and keeps commands for its worker in order.
@@ -105,19 +110,36 @@ export class Player {
   destroy(): void {
     this.#command++;
     this.#synth.destroy();
+    this.#destroyed.reject(new Error('The player was destroyed'));
   }
 
-  async #prepare(soundFont: Promise<Uint8Array>): Promise<void> {
-    const data = await soundFont;
+  #prepareOnce(): Promise<void> {
+    this.#ready ??= this.#prepare().catch((error: unknown) => {
+      this.#ready = undefined;
+      throw error;
+    });
+    return this.#ready;
+  }
+
+  async #prepare(): Promise<void> {
+    const data = await this.#fetchSounds();
     // alphaTab also calls new listeners for events that have already happened.
     await new Promise<void>((resolve) => {
       this.#synth.ready.on(resolve);
     });
-    await new Promise<void>((resolve, reject) => {
-      this.#synth.soundFontLoaded.on(resolve);
-      this.#synth.soundFontLoadFailed.on(reject);
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+    const unsubscribe = [
+      this.#synth.soundFontLoaded.on(() => {
+        resolve(undefined);
+      }),
+      this.#synth.soundFontLoadFailed.on(reject),
+    ];
+    try {
       this.#synth.loadSoundFont(data, false);
-    });
+      await promise;
+    } finally {
+      for (const end of unsubscribe) end();
+    }
   }
 
   /**

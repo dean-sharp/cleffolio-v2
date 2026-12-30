@@ -1,7 +1,7 @@
 import createVerovioModule from 'verovio/wasm';
 import { VerovioToolkit } from 'verovio/esm';
 import { fitMarking, scaleAbout } from './fit-marking.ts';
-import type { Notation } from './notation.ts';
+import type { Notation, NotationEvents } from './notation.ts';
 import type { ScoreLayout } from './score-layout.ts';
 import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 import { markingsById, wrapMarking } from './wrap-text.ts';
@@ -21,7 +21,7 @@ let verovioModule: ReturnType<typeof createVerovioModule> | undefined;
 export async function createVerovioNotation(
   data: Uint8Array,
 ): Promise<VerovioNotation | undefined> {
-  const toolkit = new VerovioToolkit(await (verovioModule ??= createVerovioModule()));
+  const toolkit = new VerovioToolkit(await startVerovio());
   toolkit.setOptions({
     adjustPageHeight: true,
     breaks: 'auto',
@@ -35,11 +35,23 @@ export async function createVerovioNotation(
     scale: SCALE,
     xmlIdSeed: 1,
   });
-  if (!loadMusicXml(toolkit, data)) {
-    toolkit.destroy();
-    return undefined;
+  try {
+    if (loadMusicXml(toolkit, data)) return new VerovioNotation(toolkit);
+  } catch {
+    // A broken file can also make Verovio throw. Either way, it can't be read.
   }
-  return new VerovioNotation(toolkit);
+  toolkit.destroy();
+  return undefined;
+}
+
+async function startVerovio(): ReturnType<typeof createVerovioModule> {
+  try {
+    return await (verovioModule ??= createVerovioModule());
+  } catch (error) {
+    // Lets the next score try again.
+    verovioModule = undefined;
+    throw error;
+  }
 }
 
 function loadMusicXml(toolkit: VerovioToolkit, data: Uint8Array): boolean {
@@ -56,25 +68,29 @@ export class VerovioNotation implements Notation {
   readonly #mei: string;
   #observer: ResizeObserver | undefined;
   #resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Ends a wait for the first drawing. */
+  #stopWaiting: (() => void) | undefined;
 
   constructor(toolkit: VerovioToolkit) {
     this.#toolkit = toolkit;
     this.#mei = toolkit.getMEI();
   }
 
-  attach(host: HTMLElement, onLayout: (layout: ScoreLayout) => void): Promise<void> {
+  attach(host: HTMLElement, events: NotationEvents): Promise<void> {
     return new Promise((resolve, reject) => {
+      this.#stopWaiting = resolve;
       let drawnWidth = 0;
       const draw = () => {
         const width = host.clientWidth;
         // Hidden, or already drawn at this width.
         if (width === 0 || width === drawnWidth) return;
         try {
-          onLayout(this.#draw(host, width));
+          events.onLayout(this.#draw(host, width));
           drawnWidth = width;
           resolve();
         } catch (error) {
-          reject(error instanceof Error ? error : new Error(String(error)));
+          if (drawnWidth > 0) events.onError(error);
+          else reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
       // Also called once at the start, which draws the score for the first time.
@@ -107,6 +123,7 @@ export class VerovioNotation implements Notation {
     this.#observer?.disconnect();
     clearTimeout(this.#resizeTimer);
     this.#toolkit.destroy();
+    this.#stopWaiting?.();
   }
 
   #render(host: HTMLElement): SVGSVGElement {
