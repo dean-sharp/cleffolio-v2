@@ -90,6 +90,7 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-084 | 2026-12-29 | The PDF and image viewer chooses one or two pages from the screen width, and the user can override it. In two-page layout, a turn moves by two pages | |
 | D-085 | 2026-12-29 | An edition is one of four kinds: score, part, tab or lead sheet | |
 | D-086 | 2026-12-29 | BlueOak-1.0.0 and CC-BY-4.0 licences accepted for development tools that aren't shipped with the app | Needed by the lint tooling. The rule is in `CLAUDE.md` |
+| D-087 | 2026-12-30 | Every text field has one agreed limit, used by the API and the forms. Text that is too long is refused, never cut off silently, except details read from an uploaded file, which are shortened to fit | See "Field limits" in `docs/spec/01-domain-model.md` |
 
 ## Pending
 Nothing at the moment.
