@@ -3,10 +3,13 @@ import { notFoundBody } from '@cleffolio/contracts';
 import type { Database, NewUser, User } from '@cleffolio/db';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { hashPassword } from './passwords.ts';
+import { hashPassword, verifyPassword } from './passwords.ts';
 import type { ServerOptions } from './server.ts';
 import { createSessions, sessionCookie, signedInUser } from './sessions.ts';
 import { createTestServer, sameOrigin } from './testing/server.ts';
+
+// Watched, not replaced.
+vi.mock('./passwords.ts', { spy: true });
 
 const password = `${randomUUID()} Aa1`;
 const wrongCredentials = {
@@ -176,6 +179,24 @@ describe('signing in', () => {
       expect({ ...response.headers, date: '' }).toEqual({ ...refused[0]?.headers, date: '' });
     }
   });
+
+  // Otherwise the time taken would tell which names exist. This checks the work, not the time.
+  test.each(['anna', 'nobody', 'anna@example.com', 'disabled', 'provider-only'])(
+    'checks a password hash before refusing %s',
+    async (username) => {
+      const { client, database } = await start();
+      await addUser(database);
+      await addUser(database, { username: 'disabled', status: 'disabled' });
+      await addUser(database, { username: 'provider-only', passwordHash: null });
+      vi.mocked(verifyPassword).mockClear();
+
+      expect((await client.signIn(username, true, `${password}x`)).statusCode).toBe(401);
+      expect(verifyPassword).toHaveBeenCalledExactlyOnceWith(
+        `${password}x`,
+        expect.stringMatching(/^\$argon2id\$/),
+      );
+    },
+  );
 
   test('neither the token nor the password is stored or logged', async () => {
     const { client, database, log } = await start();
@@ -351,6 +372,16 @@ describe('a change that may have come from another site', () => {
 
     const invalid = await server.inject({ method: 'POST', url: '/api/v1/auth/setup', payload: {} });
     expect(invalid.statusCode).toBe(403);
+  });
+
+  test.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)('covers %s', async (method) => {
+    const { server } = await createTestServer();
+    const url = '/api/v1/test/change';
+    server.route({ method, url, handler: (_request, reply) => reply.code(204).send() });
+
+    const refused = await server.inject({ method, url });
+    expect([refused.statusCode, refused.json()]).toMatchObject([403, { code: 'csrf_failed' }]);
+    expect((await server.inject({ method, url, headers: sameOrigin })).statusCode).toBe(204);
   });
 
   test('an unknown path is still not found', async () => {
