@@ -6,6 +6,7 @@ export { DatabaseError, DatabaseStartupError } from './errors.ts';
 export type {
   Database,
   Identity,
+  NewIdentity,
   NewUser,
   Repositories,
   Session,

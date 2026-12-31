@@ -252,6 +252,15 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(replaced).toMatchObject({
         user: { mustChangePassword: false, temporaryPasswordExpiresAt: null },
       });
+      // `undefined` means not given, as it does for every other field.
+      await db.users.update(user.id, temporary);
+      expect(
+        await db.users.update(user.id, {
+          passwordHash: 'own',
+          mustChangePassword: undefined,
+          temporaryPasswordExpiresAt: undefined,
+        }),
+      ).toMatchObject({ user: { mustChangePassword: false, temporaryPasswordExpiresAt: null } });
       expect(replaced.ok && replaced.user.passwordChangedAt).toMatch(/^2\d{3}-.*Z$/);
 
       expect(await db.users.update(user.id, { passwordHash: 'reset', ...temporary })).toMatchObject(
@@ -308,6 +317,56 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       } finally {
         await other.close();
       }
+    });
+
+    describe('someone new from a provider', () => {
+      const identity = { issuer: 'https://id.example', subject: '1' };
+      const count = async (table: string) =>
+        (await testDatabase.query(`SELECT id FROM ${table}`)).length;
+
+      test('is created with their identity', async () => {
+        const first = await db.users.createFirst({ username: 'anna' }, identity);
+        const second = await db.users.create(newUser({ username: 'ben' }), {
+          ...identity,
+          subject: '2',
+        });
+        if (!first.ok || !second.ok) throw new Error('Not created');
+
+        expect(await db.identities.listForUser(first.user.id)).toEqual([
+          {
+            ...identity,
+            id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
+            userId: first.user.id,
+            createdAt: expect.stringMatching(/^\d{4}-.*Z$/) as string,
+          },
+        ]);
+        expect(await db.identities.find(identity.issuer, '2')).toMatchObject({
+          userId: second.user.id,
+        });
+      });
+
+      test('is not created at all if the identity is taken', async () => {
+        await db.users.create(newUser({ email: 'anna@example.com' }), identity);
+        for (const email of [null, 'anna@example.com']) {
+          expect(await db.users.create(newUser({ username: 'anna2', email }), identity)).toEqual({
+            ok: false,
+            error: 'identity_taken',
+          });
+        }
+        expect([await count('users'), await count('identities')]).toEqual([1, 1]);
+      });
+
+      test('leaves no identity behind if the user is refused', async () => {
+        await createUser({ email: 'anna@example.com' });
+        expect(
+          await db.users.create(newUser({ username: 'ben', email: 'anna@example.com' }), identity),
+        ).toEqual({ ok: false, error: 'email_taken' });
+        expect(await db.users.createFirst({ username: 'ben' }, identity)).toEqual({
+          ok: false,
+          error: 'has_users',
+        });
+        expect([await count('users'), await count('identities')]).toEqual([1, 0]);
+      });
     });
 
     describe('the last active admin', () => {
@@ -444,6 +503,20 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
         expiresAt: sooner,
       });
       expect(await db.sessions.find('expired')).toBeUndefined();
+    });
+
+    test('expired sessions can be cleared away', async () => {
+      const { id: userId } = await createUser();
+      for (const [tokenHash, expiresAt] of [
+        ['current', later],
+        ['expired', new Date(Date.now() - 1).toISOString()],
+      ] as const) {
+        await db.sessions.create({ tokenHash, userId, staysSignedIn: false, expiresAt });
+      }
+      await db.sessions.deleteExpired();
+      expect(await testDatabase.query('SELECT token_hash FROM sessions')).toEqual([
+        { token_hash: 'current' },
+      ]);
     });
 
     test('a user’s sessions can be ended, all or all but one', async () => {

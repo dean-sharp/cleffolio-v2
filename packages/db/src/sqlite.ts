@@ -49,8 +49,15 @@ export async function openSqlite(
   const repositories = createRepositories(
     db,
     schema as unknown as Tables,
-    // SQLite runs one statement that writes at a time, even from several programs.
-    async (statement) => statement(db),
+    // Drizzle's own transaction can't wait for the repositories, so this runs the statements without
+    // waiting. `immediate` keeps out other programs, such as a script run beside the app.
+    (statements) =>
+      new Promise((resolve) => {
+        const runAll = client.transaction(() =>
+          statements(db).map((statement) => (statement as unknown as { all(): unknown }).all()),
+        );
+        resolve(runAll.immediate() as never);
+      }),
   );
   return {
     ...repositories,

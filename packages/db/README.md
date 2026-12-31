@@ -10,6 +10,7 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 
 - `openDatabase` applies pending migrations before it returns. It backs SQLite up first, unless the database is new. If that fails, it throws a `DatabaseStartupError` whose message is for whoever runs the app.
 - `users.createFirst` creates an admin only if there are no users. `users.update` and `users.delete` refuse to leave the app without an active admin. All three are safe when two requests arrive at the same moment, so don't check first and change afterwards.
+- For someone new who signs in through a provider, give `users.create` or `users.createFirst` their identity as well. Creating the two separately could leave an account that nobody can sign in to.
 - Setting `passwordHash` also records when, and makes the password permanent unless `mustChangePassword` and `temporaryPasswordExpiresAt` are given with it.
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
@@ -29,7 +30,7 @@ It refuses if the database has any user who isn't one of these, by username and 
 - Times are text, in the format `contracts` uses, so that sorting and comparing them is the same.
 - Usernames and emails are stored in lower case, and `findByUsername` ignores case. SQLite's `lower()` only knows A to Z, so the unique indexes can't do it alone.
 - Sorting other text differs: SQLite goes by character code, PostgreSQL by the server's language.
-- Drizzle's `transaction` isn't available to the repositories. The SQLite one can't wait for anything asynchronous. When a change to a user depends on the other users, such as whether this is the last admin, write it as **one statement** and run it with `withUsersLocked`. SQLite runs one writing statement at a time anyway, and for PostgreSQL it locks the table first.
+- Drizzle's `transaction` isn't available to the repositories. The SQLite one can't wait for anything asynchronous. When a change to a user depends on the other users, such as whether this is the last admin, give its statements to `withUsersLocked`. It does the same for changes that must all happen or not at all. The statements are fixed before the first one runs, so a later one that depends on an earlier one has to say so in its SQL.
 
 ## Testing on PostgreSQL
 The tests always run on SQLite. They also run on PostgreSQL when `TEST_DATABASE_URL` names a server and a user who may create databases. Each test makes its own database and removes it.

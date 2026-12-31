@@ -82,7 +82,7 @@ For a response with nothing in it, use `204: z.null()` and `reply.code(204).send
 ### Not found and not allowed
 They must look identical, or the difference tells the caller that something exists.
 - Send `reply.code(404).send(notFoundBody)` for both. Any other wording fails to compile, and fails to send.
-- There is no "forbidden" error. A 403 is only ever about the caller's own account or the request itself, and is checked before anything else. This includes someone who can see a piece but not change it, and a user calling an admin route.
+- There is no "forbidden" error. This includes someone who can see a piece but not change it, and a user calling an admin route: both get the 404. A 403 is only ever about the caller's own account or the request itself, and is checked before anything else.
 - Check access before any check that depends on what is stored, such as a 409.
 - Don't put the reason in a header. Log it, with IDs only.
 

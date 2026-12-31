@@ -34,12 +34,14 @@ export async function openPostgres(
       `Can't connect to or update the PostgreSQL database: ${toSafeError(error).message}. It has not been changed.`,
     );
   }
-  const repositories = createRepositories(db, schema, (statement) =>
+  const repositories = createRepositories(db, schema, (statements) =>
     db.transaction(async (transaction) => {
       // Two statements at the same moment wouldn't see each other's changes. This lets others read,
       // but not write.
       await transaction.execute(sql`lock table ${schema.users} in share row exclusive mode`);
-      return statement(transaction);
+      const results: unknown[] = [];
+      for (const statement of statements(transaction)) results.push(await statement);
+      return results as never;
     }),
   );
   return { ...repositories, close: () => pool.end() };

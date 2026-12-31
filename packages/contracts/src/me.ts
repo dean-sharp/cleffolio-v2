@@ -83,7 +83,7 @@ export const changePassword = {
     operationId: 'changePassword',
     summary: 'Change your password, or set a first one',
     description:
-      'Signs out your other sessions. This is how a temporary password is replaced, so it works for a user who has to do that.',
+      'Signs out your other sessions. This is how a temporary password is replaced, so it works for a user who has to do that. `temporary_password_expired` is only sent when the current password was right. An admin then has to set another.',
     tags: ['me'],
     body: z.object({ currentPassword, newPassword: password }),
     response: {
@@ -96,6 +96,8 @@ export const changePassword = {
         signInAgain,
         // Otherwise a temporary password could be kept for good.
         errorResponse('password_unchanged'),
+        // It can expire while its user is signed in.
+        errorResponse('temporary_password_expired'),
       ]),
       429: tooManyAttempts,
     },

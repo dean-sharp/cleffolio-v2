@@ -56,7 +56,9 @@ export const signIn = {
       'A wrong password, an unknown username and a disabled account all get `wrong_credentials`. `temporary_password_expired` is only sent when the password was right.',
     tags: ['auth'],
     body: z.object({
-      username: field.username,
+      // Not `field.username`: a name nobody could have is answered, and counted, like any other
+      // unknown one.
+      username: z.string().trim().toLowerCase(),
       password: existingPassword,
       keepSignedIn: z
         .boolean()

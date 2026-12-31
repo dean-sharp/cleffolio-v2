@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DatabaseError, toSafeError } from './errors.ts';
 import type * as postgresSchema from './schema/postgres.ts';
@@ -12,11 +12,13 @@ export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'del
 export type Tables = typeof postgresSchema;
 
 /**
- * Runs one statement that decides what to do from the users there are, with no other change to them
- * until it has finished. It has to be a single statement, because that is all SQLite can hold others
- * back for.
+ * Runs statements in order, all or none of them, with no other change to the users until they have
+ * finished. Each has to end in `returning`, and the result has the rows of each. They are all given at
+ * once, because SQLite's transactions can't wait for code between them.
  */
-export type WithUsersLocked = <T>(statement: (db: Queries) => PromiseLike<T>) => Promise<T>;
+export type WithUsersLocked = <const T extends readonly PromiseLike<unknown[]>[]>(
+  statements: (db: Queries) => T,
+) => Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }>;
 
 /** Includes the password hash, so never send it as it is. */
 export type User = Tables['users']['$inferSelect'];
@@ -35,6 +37,8 @@ export interface UserListQuery {
   status?: UserStatus | undefined;
 }
 export type Identity = Tables['identities']['$inferSelect'];
+/** An account at a provider, before it belongs to a user. */
+export type NewIdentity = Pick<Identity, 'issuer' | 'subject'>;
 export type Session = Tables['sessions']['$inferSelect'];
 
 type Failure<Code extends string> = { ok: false; error: Code };
@@ -68,6 +72,8 @@ const userTaken = {
   users_email_unique: 'email_taken',
 } as const;
 
+const identityTaken = { identities_issuer_subject_unique: 'identity_taken' } as const;
+
 const isEmailTaken = (outcome: unknown) =>
   (outcome as Partial<UserTaken> | undefined)?.error === 'email_taken';
 
@@ -94,9 +100,9 @@ const now = () => new Date().toISOString();
 function withPasswordDates<T extends Partial<NewUser>>(values: T, at = now()) {
   if (values.passwordHash === undefined) return values;
   return {
-    mustChangePassword: false,
-    temporaryPasswordExpiresAt: null,
     ...values,
+    mustChangePassword: values.mustChangePassword ?? false,
+    temporaryPasswordExpiresAt: values.temporaryPasswordExpiresAt ?? null,
     passwordChangedAt: values.passwordHash === null ? null : at,
   };
 }
@@ -146,6 +152,26 @@ export function createRepositories(
     };
   }
 
+  /** Gives the user an identity, if the statement before this one created them. */
+  const insertIdentity = (queries: Queries, userId: string, { issuer, subject }: NewIdentity) =>
+    queries
+      .insert(identities)
+      .select(
+        sql`select ${randomUUID()}, ${userId}, ${issuer}, ${subject}, ${now()}
+          where exists (select 1 from ${users} where ${users.id} = ${userId})`,
+      )
+      .returning();
+
+  async function findIdentity({ issuer, subject }: NewIdentity): Promise<Identity | undefined> {
+    const [identity] = await run(
+      db
+        .select()
+        .from(identities)
+        .where(and(eq(identities.issuer, issuer), eq(identities.subject, subject))),
+    );
+    return identity;
+  }
+
   /** For a change that would leave the app without an active admin if the user is the last one. */
   const isNotLastAdmin = (id: string) => sql`(
     ${users.role} <> 'admin' or ${users.status} <> 'active' or exists (
@@ -175,40 +201,59 @@ export function createRepositories(
 
       /**
        * Creates the first user, as an active admin. Of several calls at the same moment, only one
-       * succeeds.
+       * succeeds. An identity is created with the user, or neither is.
        */
       async createFirst(
         values: Omit<NewUser, 'role' | 'status'>,
+        identity?: NewIdentity,
       ): Promise<{ ok: true; user: User } | Failure<'has_users'>> {
-        const row: Record<string, unknown> = toRow({
+        const newUser = toRow({
           ...values,
           role: 'admin',
           status: 'active',
         });
+        const row: Record<string, unknown> = newUser;
         // `insert … select` takes a value for every column, in the table's order.
         const columns = Object.entries(getTableColumns(users)).map(([name, column]) => {
           return sql`${sql.param(row[name] ?? column.default ?? null, column)}`;
         });
-        const [user] = await run(
-          withUsersLocked((locked) =>
+        const [[user]] = await run(
+          withUsersLocked((locked) => [
             locked
               .insert(users)
               .select(
                 sql`select ${sql.join(columns, sql`, `)} where not exists (select 1 from ${users})`,
               )
               .returning(),
-          ),
+            ...(identity ? [insertIdentity(locked, newUser.id, identity)] : []),
+          ]),
         );
         return user ? { ok: true, user } : { ok: false, error: 'has_users' };
       },
 
-      create(values: NewUser): Promise<{ ok: true; user: User } | UserTaken> {
+      /**
+       * An identity is created with the user, or neither is. If the same person has just been created
+       * by another request, the error is `identity_taken`, even though their email is taken as well.
+       */
+      async create(
+        values: NewUser,
+        identity?: NewIdentity,
+      ): Promise<{ ok: true; user: User } | UserTaken | Failure<'identity_taken'>> {
         const user = toRow(values);
         const insert = async () => {
-          const [created] = await run(db.insert(users).values(user).returning());
+          const [[created]] = await run(
+            withUsersLocked((locked) => [
+              locked.insert(users).values(user).returning(),
+              ...(identity ? [insertIdentity(locked, user.id, identity)] : []),
+            ]),
+          );
           return { ok: true as const, user: created as User };
         };
-        return orTaken(insert(), values.username);
+        const outcome = await orTaken(orFailure(insert(), identityTaken), values.username);
+        if (!outcome.ok && identity && (await findIdentity(identity))) {
+          return { ok: false, error: 'identity_taken' };
+        }
+        return outcome;
       },
 
       find: findUser,
@@ -290,7 +335,9 @@ export function createRepositories(
             if (user && (!onlyIf || user.status === onlyIf)) return { ok: true as const, user };
             return whyRefused(id, onlyIf);
           }
-          const [user] = await run(removesAdmin ? withUsersLocked(change) : change(db));
+          const [user] = removesAdmin
+            ? (await run(withUsersLocked((locked) => [change(locked)])))[0]
+            : await run(change(db));
           return user ? { ok: true as const, user } : whyRefused(id, onlyIf);
         };
         return orTaken(update(), changes.username, id);
@@ -304,13 +351,13 @@ export function createRepositories(
         id: string,
         onlyIf?: UserStatus,
       ): Promise<{ ok: true } | Failure<'not_found' | 'wrong_status' | 'last_admin'>> {
-        const deleted = await run(
-          withUsersLocked((locked) =>
+        const [deleted] = await run(
+          withUsersLocked((locked) => [
             locked
               .delete(users)
               .where(and(eq(users.id, id), onlyIf && eq(users.status, onlyIf), isNotLastAdmin(id)))
               .returning({ id: users.id }),
-          ),
+          ]),
         );
         return deleted.length > 0 ? { ok: true } : whyRefused(id, onlyIf);
       },
@@ -325,17 +372,11 @@ export function createRepositories(
           await run(db.insert(identities).values(identity));
           return { ok: true as const, identity };
         };
-        return orFailure(insert(), { identities_issuer_subject_unique: 'identity_taken' });
+        return orFailure(insert(), identityTaken);
       },
 
-      async find(issuer: string, subject: string): Promise<Identity | undefined> {
-        const [identity] = await run(
-          db
-            .select()
-            .from(identities)
-            .where(and(eq(identities.issuer, issuer), eq(identities.subject, subject))),
-        );
-        return identity;
+      find(issuer: string, subject: string): Promise<Identity | undefined> {
+        return findIdentity({ issuer, subject });
       },
 
       listForUser(userId: string): Promise<Identity[]> {
@@ -389,6 +430,11 @@ export function createRepositories(
 
       async delete(tokenHash: string): Promise<void> {
         await run(db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)));
+      },
+
+      /** Clears away sessions that `find` no longer returns. */
+      async deleteExpired(): Promise<void> {
+        await run(db.delete(sessions).where(lte(sessions.expiresAt, now())));
       },
 
       /** Ends all of a user's sessions, or all but the one they are using. */

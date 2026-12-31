@@ -106,7 +106,7 @@ test.each<[string, object]>([
       ...signedIn,
       // Not `password_change_required`, because this is how to change it.
       403: 'csrf_failed account_pending',
-      409: 'wrong_password sign_in_again password_unchanged',
+      409: 'wrong_password sign_in_again password_unchanged temporary_password_expired',
       429: 'too_many_attempts',
       ...fault,
     },
@@ -249,6 +249,15 @@ describe('requests', () => {
   test('signing in takes a password that breaks the rule, so that it is simply wrong', () => {
     const attempt = { username: 'anna', password: 'short', keepSignedIn: false };
     expect(auth.signIn.schema.body.parse(attempt)).toEqual(attempt);
+  });
+
+  test('signing in takes a username that breaks the rule, so that it is simply unknown', () => {
+    const { body } = auth.signIn.schema;
+    const attempt = { password: 'x', keepSignedIn: true };
+    for (const username of ['ab', 'anna@example.com', '']) {
+      expect(body.parse({ ...attempt, username })).toEqual({ ...attempt, username });
+    }
+    expect(body.parse({ ...attempt, username: ' Anna ' }).username).toBe('anna');
   });
 
   test('an email is removed by sending it empty, not by leaving it out', () => {
