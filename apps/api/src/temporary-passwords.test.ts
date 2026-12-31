@@ -42,6 +42,16 @@ test('a temporary password works for 7 days, and only the right one is told it e
   expect((await client.signIn('anna')).json()).toMatchObject({ code: 'wrong_credentials' });
 });
 
+test('the right password of a disabled account counts as a failure', async () => {
+  const { client, database } = await start();
+  await addUser(database, { status: 'disabled' });
+  for (let time = 0; time < 5; time += 1) {
+    expect((await client.signIn('anna')).statusCode).toBe(401);
+  }
+  // Otherwise the limit would show that the password was right.
+  expect((await client.signIn('anna')).statusCode).toBe(429);
+});
+
 describe('changing a password', () => {
   test('replaces a temporary one for good, and ends only their other sessions', async () => {
     const { server, client, database, log } = await start();

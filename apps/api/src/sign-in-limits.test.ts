@@ -122,6 +122,22 @@ test('right passwords don’t count, and neither does a fault in the server', as
 });
 
 describe('20 failures from one address', () => {
+  test('are not passed by attempts at the same moment', async () => {
+    const { server, database } = await start();
+    await addUser(database);
+    vi.mocked(verifyPassword).mockClear();
+    const responses = await Promise.all(
+      Array.from({ length: 30 }, (_, index) =>
+        createClient(server).signIn(`name-${String(index)}`, true, wrong),
+      ),
+    );
+
+    const statuses = responses.map(({ statusCode }) => statusCode);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(20);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(10);
+    expect(verifyPassword).toHaveBeenCalledTimes(20);
+  });
+
   test('block all of it for 15 minutes, and no other', async () => {
     const { server, client, database } = await start();
     await addUser(database);
