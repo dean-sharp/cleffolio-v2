@@ -1,39 +1,11 @@
-import { type Locator, type Page, type TestInfo, expect, test } from '@playwright/test';
-
-const layouts = [
-  {
-    name: 'tablet-landscape',
-    menu: 'side',
-    use: {
-      viewport: { width: 1280, height: 800 },
-      screen: { width: 1280, height: 800 },
-      hasTouch: true,
-      isMobile: true,
-    },
-  },
-  {
-    name: 'tablet-portrait',
-    menu: 'bottom',
-    use: {
-      viewport: { width: 800, height: 1280 },
-      screen: { width: 800, height: 1280 },
-      hasTouch: true,
-      isMobile: true,
-    },
-  },
-  {
-    name: 'phone',
-    menu: 'bottom',
-    use: {
-      viewport: { width: 448, height: 998 },
-      screen: { width: 448, height: 998 },
-      hasTouch: true,
-      isMobile: true,
-    },
-  },
-] as const;
-
-const backgrounds = { light: 'rgb(243, 242, 237)', dark: 'rgb(28, 31, 35)' } as const;
+import { type Page, expect, test } from '@playwright/test';
+import {
+  backgrounds,
+  capture,
+  expectBundledFonts,
+  layouts,
+  overflowOf,
+} from './support/layouts.ts';
 
 const LINKS = {
   side: ['My library', 'Household', 'Practice', 'Books', 'Admin', 'Settings'],
@@ -42,27 +14,6 @@ const LINKS = {
 
 /** Only one of the two menus is ever visible, so this finds that one. */
 const menuOf = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-
-/** Titles and text are drawn in the bundled fonts, not in a fallback. */
-async function expectBundledFonts(page: Page): Promise<void> {
-  const loaded = () =>
-    page.evaluate(async () => {
-      await document.fonts.ready;
-      const faces = [...document.fonts].filter((face) => face.status === 'loaded');
-      return [...new Set(faces.map((face) => face.family.replaceAll('"', '')))].sort();
-    });
-  await expect.poll(loaded).toEqual(['Inter Variable', 'Newsreader Variable']);
-}
-
-/** How far the contents stick out sideways. */
-const overflowOf = (element: Locator) =>
-  element.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
-
-/** Puts a picture in the test report, to compare with docs/design. */
-async function capture(page: Page, testInfo: TestInfo, name: string, options = {}): Promise<void> {
-  const body = await page.screenshot({ animations: 'disabled', ...options });
-  await testInfo.attach(name, { body, contentType: 'image/png' });
-}
 
 for (const { name, menu, use } of layouts) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -293,6 +244,7 @@ test('no page asks another site for anything', async ({ page, baseURL }) => {
 
 test('the menu works by keyboard, and focus moves to the new page', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'My library' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Tab');

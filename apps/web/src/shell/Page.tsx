@@ -6,10 +6,12 @@ interface PageProps {
   title: string;
   /** Adds a way back to the More menu, on screens that have one. */
   inMore?: boolean;
+  /** A button at the end of the title's line. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
-export function Page({ title, inMore = false, children }: PageProps) {
+export function Page({ title, inMore = false, action, children }: PageProps) {
   useEffect(() => {
     document.title = `${title} · Cleffolio`;
   }, [title]);
@@ -23,6 +25,7 @@ export function Page({ title, inMore = false, children }: PageProps) {
           </Link>
         )}
         <h1>{title}</h1>
+        {action && <div className="page-action">{action}</div>}
       </header>
       {children}
     </>

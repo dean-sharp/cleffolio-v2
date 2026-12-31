@@ -1,19 +1,34 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { builtAppUrl } from './e2e/support/built-app.ts';
+import { builtAppData, builtAppUrl } from './e2e/support/built-app.ts';
+import { signedInState } from './e2e/support/people.ts';
 
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: true,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL: 'http://localhost:5173' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // Sets both apps up in the browser, because nothing else can be reached before that.
+    { name: 'setup', testMatch: 'setup.ts', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: signedInState },
+    },
+  ],
   // A server that is already running may belong to another checkout, so fail instead.
   webServer: [
     {
       command: 'pnpm dev',
       // Through the web app's server, so this waits for the API as well.
       url: 'http://localhost:5173/api/health/ready',
+      // Not the developer's own data. The setup test needs a database without users.
+      env: {
+        DATA_DIR: path.join(import.meta.dirname, 'test-results/dev-data'),
+        DATABASE_URL: '',
+        ALLOW_HTTP: '',
+      },
       reuseExistingServer: false,
     },
     {
@@ -24,8 +39,9 @@ export default defineConfig({
       env: {
         HOST: new URL(builtAppUrl).hostname,
         PORT: new URL(builtAppUrl).port,
-        DATA_DIR: path.join(import.meta.dirname, 'test-results/built-app-data'),
+        DATA_DIR: builtAppData,
         DATABASE_URL: '',
+        ALLOW_HTTP: '',
       },
       reuseExistingServer: false,
     },

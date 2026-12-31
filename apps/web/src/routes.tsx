@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { AccountGate } from './account/AccountGate.tsx';
 import { MorePage } from './pages/MorePage.tsx';
 import {
   AdminPage,
@@ -12,7 +13,8 @@ import {
 } from './pages/placeholders.tsx';
 import { Shell } from './shell/Shell.tsx';
 
-export const routes: RouteObject[] = [
+/** The app itself, for someone who is signed in. */
+export const appRoutes: RouteObject[] = [
   {
     element: <Shell />,
     children: [
@@ -33,3 +35,5 @@ export const routes: RouteObject[] = [
     ],
   },
 ];
+
+export const routes: RouteObject[] = [{ element: <AccountGate />, children: appRoutes }];

@@ -79,6 +79,11 @@
   margin-left: -11px;
 }
 
+.page-action {
+  flex: none;
+  margin-left: auto;
+}
+
 .page-section {
   margin-bottom: 32px;
 }

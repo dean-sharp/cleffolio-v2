@@ -6,6 +6,8 @@ interface LabelProps {
   hint?: string | undefined;
   /** What is wrong and how to put it right. */
   error?: string | undefined;
+  /** The id of something elsewhere that also describes the input. */
+  describedBy?: string | undefined;
 }
 
 /** What ties an input to its label, hint and error. */
@@ -22,6 +24,7 @@ function Labelled({
   label,
   hint,
   error,
+  describedBy,
   children,
 }: LabelProps & { children: (control: ControlProps) => ReactNode }) {
   const id = useId();
@@ -33,7 +36,7 @@ function Labelled({
       {children({
         id,
         className: 'field-control',
-        'aria-describedby': [hintId, errorId].filter(Boolean).join(' ') || undefined,
+        'aria-describedby': [hintId, describedBy, errorId].filter(Boolean).join(' ') || undefined,
         'aria-invalid': Boolean(error),
       })}
       {hint && (
@@ -55,10 +58,11 @@ export function Field({
   label,
   hint,
   error,
+  describedBy,
   ...props
 }: LabelProps & Omit<ComponentPropsWithRef<'input'>, OwnProps>) {
   return (
-    <Labelled label={label} hint={hint} error={error}>
+    <Labelled label={label} hint={hint} error={error} describedBy={describedBy}>
       {(control) => <input {...props} {...control} />}
     </Labelled>
   );
@@ -69,10 +73,11 @@ export function Select({
   label,
   hint,
   error,
+  describedBy,
   ...props
 }: LabelProps & Omit<ComponentPropsWithRef<'select'>, OwnProps>) {
   return (
-    <Labelled label={label} hint={hint} error={error}>
+    <Labelled label={label} hint={hint} error={error} describedBy={describedBy}>
       {(control) => <select {...props} {...control} />}
     </Labelled>
   );
