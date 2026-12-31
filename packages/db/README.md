@@ -11,6 +11,11 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 - `openDatabase` applies pending migrations before it returns. It backs SQLite up first, unless the database is new. If that fails, it throws a `DatabaseStartupError` whose message is for whoever runs the app.
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
+## Sample users
+`pnpm seed` adds an admin and two other users to the database that the API uses, creating or updating that first if needed. `src/seed.ts` has their names. They have no passwords yet, because sign-in doesn't exist.
+
+It refuses if the database has any user who isn't one of these, by username and email together. It checks before it updates anything, so a database it refuses is unchanged. Running it again adds only the ones that are missing.
+
 ## Changing the tables
 1. Change `src/schema/sqlite.ts` and `src/schema/postgres.ts` in the same way. A test fails if they differ.
 2. Run `pnpm --filter @cleffolio/db generate --name <what-changed>`, and read the SQL it writes to `migrations/`. A test fails if you forget.

@@ -29,12 +29,15 @@ pnpm check
 | `pnpm check` | Formatting, lint, types, and tests with coverage |
 | `pnpm fix` | Fixes formatting and lint problems |
 | `pnpm generate` | Updates `packages/api-client` after a change to the API's routes. `pnpm check` fails if you forget |
+| `pnpm seed` | Adds sample users to the database that the API uses: an admin and two others. It refuses if the database has any other users |
 | `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Outside the dev container, needs `pnpm exec playwright install chromium` once |
 
 The API's documentation is at `/api/docs`. Its settings are environment variables, listed in [.env.example](.env.example). `pnpm dev` always uses port 3000, and stops if another program has it.
 
 The API keeps its SQLite database in `data/`, or in the folder that `DATA_DIR` names. Set `DATABASE_URL` to a PostgreSQL connection string to use that instead. To run the tests on PostgreSQL as well, see [packages/db](packages/db/README.md#testing-on-postgresql).
+
+Music to test with, and broken files, are in [fixtures](fixtures/README.md).
 
 ## Documents
 - [Overview](docs/spec/00-overview.md) and the other specs in `docs/spec/`

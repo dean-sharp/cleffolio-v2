@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import pg from 'pg';
+import type { DatabaseConfig } from '../index.ts';
 import type { Database } from '../repositories.ts';
 import { openPostgres } from '../postgres.ts';
 import { openSqlite } from '../sqlite.ts';
 
 export interface TestDatabase {
+  config: DatabaseConfig;
   /** Opens it, applying the migrations in a folder or, without one, the app's own. */
   open(migrationsFolder?: string): Promise<Database>;
   /** Runs SQL on a connection of its own, going round the repositories. */
@@ -23,11 +25,12 @@ export function createSqlite(): TestDatabase & { file: string; backupFolder: str
   const folder = mkdtempSync(path.join(tmpdir(), 'cleffolio-db-'));
   const file = path.join(folder, 'db/cleffolio.sqlite');
   const backupFolder = path.join(folder, 'backups');
+  const config = { type: 'sqlite', file, backupFolder } as const;
   return {
+    config,
     file,
     backupFolder,
-    open: (migrationsFolder) =>
-      openSqlite({ type: 'sqlite', file, backupFolder }, migrationsFolder),
+    open: (migrationsFolder) => openSqlite(config, migrationsFolder),
     query: (sql) => {
       const client = new BetterSqlite3(file);
       try {
@@ -63,11 +66,11 @@ async function createPostgres(): Promise<TestDatabase> {
   await queryPostgres(server, `CREATE DATABASE ${name}`);
   const url = new URL(server);
   url.pathname = name;
-  const connectionString = url.href;
+  const config = { type: 'postgres', connectionString: url.href } as const;
   return {
-    open: (migrationsFolder) =>
-      openPostgres({ type: 'postgres', connectionString }, migrationsFolder),
-    query: (sql) => queryPostgres(connectionString, sql),
+    config,
+    open: (migrationsFolder) => openPostgres(config, migrationsFolder),
+    query: (sql) => queryPostgres(config.connectionString, sql),
     remove: async () => {
       await queryPostgres(server, `DROP DATABASE ${name} WITH (FORCE)`);
     },

@@ -14,6 +14,7 @@ import { type TimemapEntry, readVerovioLayout } from './verovio-layout.ts';
 const verovio = await createVerovioModule();
 const pieces = path.join(import.meta.dirname, '../demo/pieces');
 const timing = path.join(import.meta.dirname, '../../../e2e/music');
+const fixtures = path.join(import.meta.dirname, '../../../fixtures/music');
 
 function read(file: string): Uint8Array {
   return new Uint8Array(readFileSync(file));
@@ -77,9 +78,12 @@ function expectReadable(layout: ScoreLayout, barCount: number): void {
 }
 
 const musicXml = [
-  ...readdirSync(pieces)
-    .filter((name) => name.endsWith('.musicxml'))
-    .map((name) => path.join(pieces, name)),
+  ...[pieces, fixtures].flatMap((folder) =>
+    readdirSync(folder)
+      // alphaTab draws tabs, below.
+      .filter((name) => name.endsWith('.musicxml') && !name.endsWith('-tab.musicxml'))
+      .map((name) => path.join(folder, name)),
+  ),
   path.join(timing, 'timing.musicxml'),
 ];
 
@@ -114,6 +118,18 @@ test('alphaTab’s drawing gives a place for every bar and beat', () => {
   const layout = drawWithAlphaTab(data);
   expectReadable(layout, scoreOf(data).masterBars.length);
   expect(layout[0]?.onsets.map((onset) => onset.ticks)).toEqual([0, 960, 1920, 2880]);
+});
+
+test.each([
+  { name: 'gravel-road.gp5', instruments: 2, bars: 8 },
+  { name: 'kitchen-table-blues.gp', instruments: 2, bars: 12 },
+  { name: 'harbour-lights-tab.musicxml', instruments: 1, bars: 8 },
+])('alphaTab draws every bar of the tab $name', ({ name, instruments, bars }) => {
+  const data = read(path.join(fixtures, name));
+  const { tracks } = scoreOf(data);
+  expect(tracks).toHaveLength(instruments);
+  expect(tracks.every((track) => track.staves[0]?.showTablature)).toBe(true);
+  expectReadable(drawWithAlphaTab(data), bars);
 });
 
 test('several bars of rest drawn as one still count as several', () => {
