@@ -4,5 +4,5 @@
     "types": ["node"],
     "checkJs": true
   },
-  "include": ["*.js", "*.ts", "tools", "e2e"]
+  "include": ["*.js", "*.ts", "tools", "e2e", "docker"]
 }

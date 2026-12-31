@@ -8,6 +8,7 @@ playwright-report/
 .env.*
 !.env.example
 /data/
+/docker-compose.yml
 /fixtures/broken/oversized.pdf
 .claude/settings.local.json
 .DS_Store

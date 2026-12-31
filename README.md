@@ -2,7 +2,7 @@
 
 A self-hosted sheet music and guitar tab library for a household. Store, read, play, print and practise your music from a tablet on the piano, a desktop or a phone.
 
-**Status:** in development. There is nothing to install yet.
+**Status:** in development. It runs, but there is nothing to use yet except an empty app.
 
 ![The library on a tablet](docs/design/tablet-landscape/light/library.png)
 
@@ -12,6 +12,24 @@ A self-hosted sheet music and guitar tab library for a household. Store, read, p
 - Practice log, timer and statistics, including practice from printed books
 - Sharing within the household
 - Runs in one Docker container, with SQLite or PostgreSQL
+
+## Running it with Docker
+You need Docker with Compose 2.24 or later, on an x86 computer.
+
+```
+git clone https://github.com/dean-sharp/cleffolio-v2.git
+cd cleffolio-v2
+cp docker-compose.example.yml docker-compose.yml
+cp .env.example .env
+docker compose up -d
+```
+
+The first start builds the image, which takes a few minutes. Then the app is at port 3000 of that computer.
+
+- **Settings** are in `.env`, including how to use PostgreSQL instead of SQLite. For Traefik, follow the comments in `docker-compose.yml` as well. Run `docker compose up -d` after a change.
+- **Your data** is in a Docker volume, `cleffolio_data`, and stays when the container is removed or replaced. `docker compose down --volumes` deletes it.
+- **To update**, run `git pull`, then `docker compose up -d --build`.
+- **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, and Node.js in `/usr/local/share/doc/node`.
 
 ## Development
 The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.
@@ -32,6 +50,7 @@ pnpm check
 | `pnpm seed` | Adds sample users to the database that the API uses: an admin and two others. It refuses if the database has any other users |
 | `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Outside the dev container, needs `pnpm exec playwright install chromium` once |
+| `pnpm test:docker` | Builds the Docker image and tests it with the example files. Needs Docker and port 3000 |
 
 The API's documentation is at `/api/docs`. Its settings are environment variables, listed in [.env.example](.env.example). `pnpm dev` always uses port 3000, and stops if another program has it.
 

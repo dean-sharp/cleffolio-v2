@@ -1,0 +1,21 @@
+# Only what docker/Dockerfile needs, so that data, settings and passwords can't get into an image.
+*
+!/apps
+!/docker/fonts.conf
+!/docker/licences
+!/packages
+!/tools/docker
+!/LICENSE
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+!/tsconfig.base.json
+
+**/node_modules
+**/dist
+**/.env*
+**/*.test.*
+**/testing
+/apps/api/container
+/apps/api/public
+/packages/score-viewer/demo
