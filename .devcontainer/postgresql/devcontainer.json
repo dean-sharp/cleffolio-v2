@@ -1,0 +1,10 @@
+{
+  "name": "Cleffolio with PostgreSQL",
+  "dockerComposeFile": "../compose.yml",
+  "service": "dev",
+  "workspaceFolder": "/workspaces/cleffolio",
+  "remoteUser": "vscode",
+  // The same as in ../devcontainer.json.
+  "updateContentCommand": "pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium",
+  "forwardPorts": [5173, 3000]
+}

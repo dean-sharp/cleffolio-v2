@@ -1,0 +1,9 @@
+{
+  "name": "Cleffolio",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "init": true,
+  // The browser comes from here, not the image, so that it always matches the locked Playwright.
+  "updateContentCommand": "pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium",
+  "forwardPorts": [5173, 3000]
+}

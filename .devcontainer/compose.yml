@@ -1,0 +1,33 @@
+services:
+  dev:
+    build: .
+    init: true
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/cleffolio
+    environment:
+      # Makes `pnpm check` run the database tests on PostgreSQL as well.
+      TEST_DATABASE_URL: postgres://postgres:postgres@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    # The same version as in .github/workflows/check.yml.
+    image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    environment:
+      # Not a secret. Only the containers of this file can reach the server.
+      POSTGRES_PASSWORD: postgres
+      # For running the app on PostgreSQL. The tests make their own databases.
+      POSTGRES_DB: cleffolio
+    healthcheck:
+      # Over TCP, because the server that sets up a new database only listens on a socket.
+      test: pg_isready --host 127.0.0.1 --username postgres
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  postgres:

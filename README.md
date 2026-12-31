@@ -14,7 +14,9 @@ A self-hosted sheet music and guitar tab library for a household. Store, read, p
 - Runs in one Docker container, with SQLite or PostgreSQL
 
 ## Development
-You need [pnpm](https://pnpm.io/installation) 12. It switches to the exact pnpm version this repository pins and downloads the pinned Node.js, so your own Node.js version doesn't matter.
+The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.
+
+Without it, you need [pnpm](https://pnpm.io/installation) 12. It switches to the exact pnpm version this repository pins and downloads the pinned Node.js, so your own Node.js version doesn't matter.
 
 ```
 pnpm install
@@ -28,7 +30,7 @@ pnpm check
 | `pnpm fix` | Fixes formatting and lint problems |
 | `pnpm generate` | Updates `packages/api-client` after a change to the API's routes. `pnpm check` fails if you forget |
 | `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
-| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Needs `pnpm exec playwright install chromium` once |
+| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Outside the dev container, needs `pnpm exec playwright install chromium` once |
 
 The API's documentation is at `/api/docs`. Its settings are environment variables, listed in [.env.example](.env.example). `pnpm dev` always uses port 3000, and stops if another program has it.
 
