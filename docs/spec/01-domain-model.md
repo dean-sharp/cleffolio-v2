@@ -1,12 +1,13 @@
 # Domain Model
 
 Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29; field limits added 2026-12-30)
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Entities
 
 ### User
 - Local credentials and/or linked OIDC identities
+- displayName: the name other people see. Not unique. Starts as the name from the OIDC provider, or the username
 - username (unique ignoring case), email (optional, unique ignoring case)
 - Role: `admin` | `user`
 - Status: `active` | `pending` | `disabled`
@@ -14,8 +15,8 @@ Last updated: 2026-12-30
 ### Piece
 A musical work, such as a score or a song. Owned by exactly one user.
 - title, description
-- composer (free text, with autocomplete from values already used)
-- style/genre
+- composer (free text, with autocomplete from values already used on pieces this user can see, so it never reveals other people's uploads)
+- style/genre (free text, with autocomplete in the same way)
 - source/book (free text)
 - bookId, pages (optional): set when the piece is in one of the user's printed books. See Book.
 - primaryEditionId (used for the thumbnail and default view; empty when there are no editions)
@@ -29,9 +30,10 @@ A version of a piece in one format: an original PDF, an easy arrangement, a Musi
 - name (e.g. "Original", "Easy piano arrangement")
 - format: `pdf` | `images` | `musicxml` | `guitarpro`
 - kind: `score` | `part` | `tab` | `lead-sheet`
-- arranger (free text with autocomplete)
+- arranger (free text, with autocomplete in the same way)
 - instruments (many-to-many with Instrument)
-- key, time signature
+- key: one of a fixed list of the major and minor keys
+- time signature: two numbers, such as `7/8`, with common ones suggested. The top is 1 to 32; the bottom is 1, 2, 4, 8, 16 or 32
 - difficulty (reference to DifficultyLevel)
 
 ### File
@@ -43,6 +45,9 @@ A physical file belonging to an edition.
 ### Thumbnail
 Derived from the primary edition's first page. Cached, and regenerated when missing. See `03-viewer-playback.md`.
 
+### LastOpened
+When a user last opened a piece's score. One per user and piece, visible only to that user.
+
 ### Book
 Printed music or training material that isn't stored in Cleffolio. Personal to one user and never shared. Defined in `04-practice-tracking.md`.
 
@@ -52,7 +57,7 @@ Personal to each user; never visible to other users.
 - A user can tag any piece they can see: their own, pieces shared with them, and household pieces. The owner never sees those tags.
 
 ### Instrument
-Global managed list, maintained by admins. Seeded with common instruments: piano, guitar and the common orchestral instruments.
+Global managed list, maintained by admins. Seeded with: piano, keyboard, organ, guitar, bass guitar, ukulele, voice, violin, viola, cello, double bass, harp, flute, piccolo, oboe, cor anglais, clarinet, bassoon, saxophone, recorder, French horn, trumpet, trombone, euphonium, tuba, timpani, percussion and drum kit.
 - name (unique ignoring case), retiredAt (empty while in use)
 
 ### DifficultyLevel
@@ -75,7 +80,7 @@ PracticeSession, PracticeEntry, PieceStatus and PracticeShare are defined in `04
 - Adding an edition to a book piece puts it in My Library. It keeps its book, status, tags and practice history.
 - Deleting the last edition of a piece that is in a book returns it to being a book piece. If it isn't in a book, the user must delete the piece instead.
 - Admins see per-user and global counts and sizes, never titles or content.
-- Deletion is immediate and permanent in v1. It physically removes the piece's editions, files and thumbnails, and removes its shares, piece statuses and other users' tags on it. Practice entries are kept with a copied title and composer. The UI must state clearly that files will be removed and the action is irreversible, and require confirmation.
+- Deletion is immediate and permanent in v1. It physically removes the piece's editions, files and thumbnails, and removes its shares, piece statuses, last-opened records and other users' tags on it. Practice entries are kept with a copied title and composer. The UI must state clearly that files will be removed and the action is irreversible, and require confirmation.
 - No deduplication: identical files uploaded twice are two independent files.
 - Files are added only by manual upload (web in v1, mobile later).
 
@@ -99,6 +104,7 @@ Every text field has one limit, used by both the API and the forms. They are def
 | Field | Limit |
 |---|---|
 | Username | 3 to 32 characters: letters a to z, numbers, `.`, `_`, `-`. Upper and lower case are treated as the same |
+| Display name | 1 to 50 |
 | Email | Valid address, up to 254 |
 | Title of a piece or book | 1 to 200 |
 | Composer, arranger, source, author or teacher | Up to 200 |

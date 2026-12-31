@@ -1,7 +1,7 @@
 # Architecture and Deployment
 
 Status: Agreed (Round 5 closed 2026-12-29)
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 ## 1. Stack
 | Concern | Choice |
@@ -53,6 +53,7 @@ Packages have clear owners and interfaces so agents can work on them in parallel
 - Web: server-side session in a secure, HTTP-only cookie, with CSRF protection.
 - Mobile, later: access and refresh tokens per device, revocable by the user.
 - Passwords hashed with Argon2id. Login attempts are rate limited.
+- Session lengths, limits and the `ALLOW_HTTP` setting are in `02-web-functional.md` 6.
 
 ## 5. Database
 - SQLite by default, in WAL mode, at `/data/db/cleffolio.sqlite`. PostgreSQL is selected with a connection string.
