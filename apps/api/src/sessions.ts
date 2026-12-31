@@ -73,7 +73,10 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
     return user;
   }
 
-  /** Lets in anyone who is signed in, even while they wait for approval. Few routes should. */
+  /**
+   * Lets in anyone who is signed in, even while they wait for approval or have a temporary password.
+   * Few routes should.
+   */
   async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     request.user = (await findUser(request, reply)) ?? null;
     if (request.user) return;
@@ -81,12 +84,23 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
     await reply.code(401).send(body);
   }
 
-  async function requireSignedIn(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  /** Also lets in someone with a temporary password. Only for the route that replaces it. */
+  async function requireApproved(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     await requireSession(request, reply);
     if (request.user?.status !== 'pending') return;
     const body: ErrorResponse = {
       code: 'account_pending',
       message: 'An admin has not approved this account yet',
+    };
+    await reply.code(403).send(body);
+  }
+
+  async function requireSignedIn(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await requireApproved(request, reply);
+    if (reply.sent || !signedInUser(request).mustChangePassword) return;
+    const body: ErrorResponse = {
+      code: 'password_change_required',
+      message: 'The temporary password has to be changed first',
     };
     await reply.code(403).send(body);
   }
@@ -98,32 +112,51 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
   }
 
   return {
-    /** Signs the user in, in place of anyone who was signed in here before. */
+    /**
+     * Signs the user in, in place of anyone who was signed in here before. Gives false, and signs
+     * nobody in, if their password was changed after `user` was read.
+     */
     async start(
       request: FastifyRequest,
       reply: FastifyReply,
-      userId: string,
+      user: User,
       staysSignedIn: boolean,
-    ): Promise<void> {
-      await end(request, reply);
+    ): Promise<boolean> {
       await database.sessions.deleteExpired();
       const token = randomBytes(32).toString('base64url');
+      const tokenHash = hashToken(token);
       await database.sessions.create({
-        tokenHash: hashToken(token),
-        userId,
+        tokenHash,
+        userId: user.id,
         staysSignedIn,
         expiresAt: fromNow(staysSignedIn ? idleLimit : fixedLimit),
       });
+      // Only now, because changing a password ends the sessions that exist by then. Checked any
+      // earlier, one started with the old password could be missed by both.
+      const current = await database.users.find(user.id);
+      if (current?.passwordHash !== user.passwordHash) {
+        await database.sessions.delete(tokenHash);
+        return false;
+      }
+      await end(request, reply);
       sendCookie(reply, token, staysSignedIn);
+      return true;
     },
 
     end,
+
+    /** Ends all of the user's sessions except the one that made this request. */
+    async endOthers(request: FastifyRequest, userId: string): Promise<void> {
+      const token = request.cookies[sessionCookie];
+      await database.sessions.deleteForUser(userId, token && hashToken(token));
+    },
 
     /**
      * Guards, to use as a route's `onRequest`. That comes before the request is validated, so someone
      * who isn't let in can't learn anything from a 400.
      */
     requireSession,
+    requireApproved,
     requireSignedIn,
     requireAdmin,
   };

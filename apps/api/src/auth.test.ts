@@ -1,17 +1,14 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { notFoundBody } from '@cleffolio/contracts';
-import type { Database, NewUser, User } from '@cleffolio/db';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { hashPassword, verifyPassword } from './passwords.ts';
-import type { ServerOptions } from './server.ts';
+import { verifyPassword } from './passwords.ts';
 import { createSessions, sessionCookie, signedInUser } from './sessions.ts';
+import { addUser, cookieOf, createClient, password, start } from './testing/client.ts';
 import { createTestServer, sameOrigin } from './testing/server.ts';
 
 // Watched, not replaced.
 vi.mock('./passwords.ts', { spy: true });
 
-const password = `${randomUUID()} Aa1`;
 const wrongCredentials = {
   code: 'wrong_credentials',
   message: 'The username or password is wrong',
@@ -21,56 +18,6 @@ const signedOut = { code: 'unauthenticated', message: 'Nobody is signed in' };
 const minute = 60_000;
 const hour = 60 * minute;
 const day = 24 * hour;
-
-const cookieOf = (response: LightMyRequestResponse) =>
-  response.cookies.find(({ name }) => name === sessionCookie);
-
-/** Keeps the session cookie, as a browser does. */
-function createClient(server: FastifyInstance) {
-  let token: string | undefined;
-  const send = async (method: 'GET' | 'POST', url: string, payload?: object) => {
-    const response = await server.inject({
-      method,
-      url,
-      headers: sameOrigin,
-      ...(payload && { payload }),
-      ...(token !== undefined && { cookies: { [sessionCookie]: token } }),
-    });
-    const cookie = cookieOf(response);
-    if (cookie) token = cookie.value || undefined;
-    return response;
-  };
-  return {
-    get: (url: string) => send('GET', url),
-    post: (url: string, payload?: object) => send('POST', url, payload),
-    signIn: (username: string, keepSignedIn = true, text = password) =>
-      send('POST', '/api/v1/auth/sign-in', { username, password: text, keepSignedIn }),
-    signOut: () => send('POST', '/api/v1/auth/sign-out'),
-    getMe: () => send('GET', '/api/v1/me'),
-    token: () => token ?? '',
-    useToken: (value: string) => {
-      token = value;
-    },
-  };
-}
-
-async function addUser(database: Database, values: Partial<NewUser> = {}): Promise<User> {
-  const passwordHash = await hashPassword(password);
-  const result = await database.users.create({
-    username: 'anna',
-    role: 'user',
-    status: 'active',
-    passwordHash,
-    ...values,
-  });
-  if (!result.ok) throw new Error(result.error);
-  return result.user;
-}
-
-async function start(options?: Partial<ServerOptions>) {
-  const testServer = await createTestServer(options);
-  return { ...testServer, client: createClient(testServer.server) };
-}
 
 describe('setup', () => {
   const account = { username: 'Anna', email: 'Anna@example.com', password };
@@ -441,6 +388,21 @@ describe('guards', () => {
     expect((await client.get('/api/v1/test/admin')).statusCode).toBe(404);
     await database.users.update(id, { status: 'disabled' });
     expect((await client.get('/api/v1/test/user')).statusCode).toBe(401);
+  });
+
+  test('someone with a temporary password can only see who they are, until it is replaced', async () => {
+    const { client, database } = await startWithGuards();
+    const { id } = await addUser(database, { role: 'admin', mustChangePassword: true });
+    await client.signIn('anna');
+
+    expect((await client.getMe()).json()).toMatchObject({ mustChangePassword: true });
+    for (const path of paths) {
+      const response = await client.get(path);
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({ code: 'password_change_required' });
+    }
+    await database.users.update(id, { mustChangePassword: false });
+    for (const path of paths) expect((await client.get(path)).statusCode).toBe(200);
   });
 
   test('someone waiting for approval can only see who they are', async () => {
