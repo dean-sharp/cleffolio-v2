@@ -2,7 +2,7 @@ import { DatabaseError } from '@cleffolio/db';
 import type { FastifyInstance } from 'fastify';
 import { expect, test } from 'vitest';
 import { createLogger } from './logger.ts';
-import { createTestServer } from './testing/server.ts';
+import { createTestServer, sameOrigin } from './testing/server.ts';
 
 const uuid = '11111111-1111-4111-8111-111111111111';
 
@@ -162,6 +162,7 @@ test('an error that quotes data is logged without it, and the caller isn’t tol
   const response = await server.inject({
     method: 'POST',
     url: `/api/v1/failing?email=${secrets.email}`,
+    headers: sameOrigin,
     payload: secrets,
   });
 

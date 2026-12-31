@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { Database } from '@cleffolio/db';
@@ -8,8 +9,12 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import type { DestinationStream } from 'pino';
+import { addAuthRoutes } from './auth.ts';
+import { refuseOtherSites } from './csrf.ts';
 import { handleError } from './errors.ts';
 import { createLogger, SafeLogController } from './logger.ts';
+import { addMeRoutes } from './me.ts';
+import { createSessions } from './sessions.ts';
 import { addSystemRoutes } from './system.ts';
 import { addWebApp, defaultWebFolder } from './web-app.ts';
 
@@ -17,6 +22,7 @@ export interface ServerOptions {
   database: Database;
   dataFolder: string;
   trustedProxies?: string[];
+  allowHttp?: boolean;
   webFolder?: string;
   /** Where the log goes, instead of stdout. */
   logStream?: DestinationStream;
@@ -26,6 +32,7 @@ export async function buildServer({
   database,
   dataFolder,
   trustedProxies = [],
+  allowHttp = false,
   webFolder = defaultWebFolder,
   logStream,
 }: ServerOptions): Promise<FastifyInstance> {
@@ -44,6 +51,11 @@ export async function buildServer({
   // Without this, Fastify's own error body doesn't match the route's schema, and a 400 becomes a 500.
   server.setErrorHandler(handleError);
 
+  server.addHook('onRequest', refuseOtherSites);
+  await server.register(cookie);
+  server.decorateRequest('user', null);
+  const sessions = createSessions(database, { allowHttp });
+
   await server.register(swagger, {
     // The API's version, not the app's, so that a release doesn't change the generated client.
     openapi: { openapi: '3.1.0', info: { title: 'Cleffolio', version: '1' } },
@@ -52,6 +64,8 @@ export async function buildServer({
   await server.register(swaggerUi, { routePrefix: '/api/docs' });
 
   addSystemRoutes(server, { database, dataFolder });
+  await addAuthRoutes(server, { database, sessions, allowHttp });
+  addMeRoutes(server, { database, sessions });
   await addWebApp(server, webFolder);
   return server;
 }

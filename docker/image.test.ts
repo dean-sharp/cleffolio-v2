@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -84,6 +85,21 @@ void test('the example files work unedited, and data survives a new container', 
     { encoding: 'utf8' },
   );
   assert.match(healthCheck, /\/api\/health\/ready/);
+
+  // As a browser would over plain HTTP, which sends no cookie that is only for HTTPS.
+  const post = (url: string, body: object) =>
+    fetch(`${appUrl}/api/v1/auth/${url}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: appUrl },
+      body: JSON.stringify(body),
+    });
+  const account = { username: 'docker-test', password: `${randomUUID()} Aa1` };
+  assert.equal((await post('setup', account)).status, 201);
+  const signedIn = await post('sign-in', { ...account, keepSignedIn: true });
+  assert.equal(signedIn.status, 200);
+  const [cookie = ''] = signedIn.headers.getSetCookie();
+  assert.match(cookie, /HttpOnly/);
+  assert.doesNotMatch(cookie, /Secure/);
 
   withDatabase(`await db.settings.set('docker-test', 'kept');`);
   compose('exec', '-T', 'app', 'sh', '-c', 'mkdir /data/library && echo kept > /data/library/file');

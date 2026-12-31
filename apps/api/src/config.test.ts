@@ -9,11 +9,19 @@ test('nothing has to be set, and an empty variable is the same as none', () => {
     host: '127.0.0.1',
     port: 3000,
     trustedProxies: [],
+    allowHttp: false,
     dataFolder: path.join(import.meta.dirname, '../../../data'),
     database: { type: 'sqlite' },
   });
   expect(
-    readConfig({ HOST: '', PORT: '', DATA_DIR: '', DATABASE_URL: '', TRUST_PROXY: '' }),
+    readConfig({
+      HOST: '',
+      PORT: '',
+      DATA_DIR: '',
+      DATABASE_URL: '',
+      TRUST_PROXY: '',
+      ALLOW_HTTP: '',
+    }),
   ).toEqual(config);
 });
 
@@ -25,11 +33,13 @@ test('every setting is used', () => {
       PORT: '8080',
       DATA_DIR: '/data',
       DATABASE_URL: connectionString,
+      ALLOW_HTTP: 'true',
       TRUST_PROXY: '10.0.0.1, 172.18.0.0/16,fd00::/8',
     }),
   ).toEqual({
     host: '0.0.0.0',
     port: 8080,
+    allowHttp: true,
     dataFolder: path.resolve('/data'),
     database: { type: 'postgres', connectionString },
     trustedProxies: ['10.0.0.1', '172.18.0.0/16', 'fd00::/8'],
@@ -46,6 +56,7 @@ test.each([
   ['TRUST_PROXY', '10.0.0.0/33'],
   ['TRUST_PROXY', '0.0.0.0/0'],
   ['TRUST_PROXY', '10.0.0.0/8/8'],
+  ['ALLOW_HTTP', 'yes'],
   ['DATABASE_URL', 'localhost'],
   ['DATABASE_URL', 'mysql://localhost/cleffolio'],
 ])('%s can’t be "%s", and the message names the setting', (name, value) => {

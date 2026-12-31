@@ -27,6 +27,7 @@ docker compose up -d
 The first start builds the image, which takes a few minutes. Then the app is at port 3000 of that computer.
 
 - **Settings** are in `.env`, including how to use PostgreSQL instead of SQLite. For Traefik, follow the comments in `docker-compose.yml` as well. Run `docker compose up -d` after a change.
+- **HTTPS:** the example lets people sign in over plain HTTP, so that it works straight away. Once the app is behind HTTPS, such as with Traefik, remove `ALLOW_HTTP` from `docker-compose.yml`.
 - **Your data** is in a Docker volume, `cleffolio_data`, and stays when the container is removed or replaced. `docker compose down --volumes` deletes it.
 - **To update**, run `git pull`, then `docker compose up -d --build`.
 - **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, Node.js in `/usr/local/share/doc/node`, and the Bravura font in `/usr/local/share/fonts/bravura`.
@@ -47,7 +48,7 @@ pnpm check
 | `pnpm check` | Formatting, lint, types, and tests with coverage |
 | `pnpm fix` | Fixes formatting and lint problems |
 | `pnpm generate` | Updates `packages/api-client` after a change to the API's routes. `pnpm check` fails if you forget |
-| `pnpm seed` | Adds sample users to the database that the API uses: an admin and two others. It refuses if the database has any other users |
+| `pnpm seed` | Adds sample users to the database that the API uses: an admin and two others. They all get the password in `SEED_PASSWORD`, or a new one that it prints. It refuses if the database has any other users |
 | `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
 | `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. Outside the dev container, needs `pnpm exec playwright install chromium` once |
 | `pnpm test:docker` | Builds the Docker image and tests it with the example files. Needs Docker and port 3000 |

@@ -6,6 +6,9 @@ import type { FastifyInstance } from 'fastify';
 import { onTestFinished } from 'vitest';
 import { buildServer, type ServerOptions } from '../server.ts';
 
+/** What a browser sends with a request from the app's own pages. A change is refused without it. */
+export const sameOrigin = { 'sec-fetch-site': 'same-origin' };
+
 export interface TestServer {
   server: FastifyInstance;
   database: Database;
