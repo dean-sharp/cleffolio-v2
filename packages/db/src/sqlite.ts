@@ -45,9 +45,12 @@ export async function openSqlite(
 
   // The repositories are written once, against the PostgreSQL types. The two schemas are checked to
   // be the same, and the tests run on both databases, which is what makes this cast safe.
+  const db = drizzle(client) as unknown as Queries;
   const repositories = createRepositories(
-    drizzle(client) as unknown as Queries,
+    db,
     schema as unknown as Tables,
+    // SQLite runs one statement that writes at a time, even from several programs.
+    async (statement) => statement(db),
   );
   return {
     ...repositories,

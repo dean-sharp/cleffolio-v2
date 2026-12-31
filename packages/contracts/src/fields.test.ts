@@ -14,6 +14,7 @@ const messages = (schema: z.ZodType, value: unknown) =>
   schema.safeParse(value).error?.issues.map((issue) => issue.message) ?? [];
 
 const singleLine = {
+  displayName: field.displayName,
   title: field.title,
   credit: field.credit,
   editionName: field.editionName,
@@ -26,6 +27,7 @@ const freeText = { ...singleLine, notes: field.notes };
 
 // Written out, so that a changed limit fails here until the spec's table is changed too.
 describe.each([
+  ['displayName', 50, '50'],
   ['title', 200, '200'],
   ['credit', 200, '200'],
   ['editionName', 100, '100'],
@@ -259,6 +261,7 @@ test('the limits are in the OpenAPI document', async () => {
             required: Object.keys(field),
             properties: {
               username: text(32, 3),
+              displayName: text(50),
               email: { ...text(254), format: 'idn-email' },
               title: text(200),
               credit: text(200),

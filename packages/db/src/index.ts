@@ -10,7 +10,10 @@ export type {
   Repositories,
   Session,
   User,
+  UserListQuery,
+  UserStatus,
   UserTaken,
+  UserWithIdentities,
 } from './repositories.ts';
 
 export type DatabaseConfig = SqliteConfig | PostgresConfig;

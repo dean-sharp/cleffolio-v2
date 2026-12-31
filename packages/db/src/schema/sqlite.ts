@@ -8,15 +8,25 @@ export const users = sqliteTable(
   {
     id: text().primaryKey(),
     username: text().notNull(),
+    /** The name other people see. Not unique. */
+    displayName: text('display_name').notNull(),
     email: text(),
     /** Empty for a user who only signs in through a provider. */
     passwordHash: text('password_hash'),
+    /** Empty if there is no password, or if it was set before this was recorded. */
+    passwordChangedAt: text('password_changed_at'),
     role: text({ enum: ['admin', 'user'] }).notNull(),
     status: text({ enum: ['active', 'pending', 'disabled'] }).notNull(),
     /** Set with a temporary password. */
     mustChangePassword: integer('must_change_password', { mode: 'boolean' })
       .notNull()
       .default(false),
+    /** Set with a temporary password, and empty for any other. */
+    temporaryPasswordExpiresAt: text('temporary_password_expires_at'),
+    /** `device` matches the device's own setting. */
+    theme: text({ enum: ['device', 'light', 'dark'] })
+      .notNull()
+      .default('device'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
@@ -46,6 +56,8 @@ export const sessions = sqliteTable('sessions', {
   userId: text('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  /** Whether using the session makes it last longer. If not, it ends when it was first going to. */
+  staysSignedIn: integer('stays_signed_in', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   expiresAt: text('expires_at').notNull(),
 });

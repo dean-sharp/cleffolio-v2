@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { Database, NewUser, User } from './repositories.ts';
+import type { Account, CurrentUser } from '@cleffolio/contracts';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, test } from 'vitest';
+import type { Database, NewUser, User, UserListQuery } from './repositories.ts';
 import { testDatabases, type TestDatabase } from './testing/databases.ts';
 
 const missingId = '00000000-0000-4000-8000-000000000000';
+const sooner = '2998-01-01T00:00:00.000Z';
 const later = '2999-01-01T00:00:00.000Z';
 
 const newUser = (values: Partial<NewUser> = {}): NewUser => ({
@@ -10,6 +12,12 @@ const newUser = (values: Partial<NewUser> = {}): NewUser => ({
   role: 'user',
   status: 'active',
   ...values,
+});
+
+test('the values a column allows are the ones in the contracts', () => {
+  expectTypeOf<User['role']>().toEqualTypeOf<Account['role']>();
+  expectTypeOf<User['status']>().toEqualTypeOf<Account['status']>();
+  expectTypeOf<User['theme']>().toEqualTypeOf<CurrentUser['theme']>();
 });
 
 describe.each(testDatabases)('$name', ({ skip, create }) => {
@@ -38,11 +46,15 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(user).toEqual({
         id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
         username: 'anna',
+        displayName: 'anna',
         email: 'anna@example.com',
         passwordHash: 'hash',
+        passwordChangedAt: user.createdAt,
         role: 'user',
         status: 'active',
         mustChangePassword: false,
+        temporaryPasswordExpiresAt: null,
+        theme: 'device',
         createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) as string,
       });
       expect(await db.users.find(user.id)).toEqual(user);
@@ -98,8 +110,8 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
     test('the database itself refuses a username or email that differs only in case', async () => {
       const insert = (id: string, username: string, email: string) =>
         testDatabase.query(
-          `INSERT INTO users (id, username, email, role, status, created_at)
-           VALUES ('${id}', '${username}', '${email}', 'user', 'active', '')`,
+          `INSERT INTO users (id, username, display_name, email, role, status, created_at)
+           VALUES ('${id}', '${username}', '', '${email}', 'user', 'active', '')`,
         );
       await insert('a', 'Anna', 'Anna@example.com');
       await expect(insert('b', 'ben', 'anna@EXAMPLE.com')).rejects.toThrow('users_email_unique');
@@ -172,10 +184,16 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
 
     test('a session is found until it expires or is deleted', async () => {
       const { id: userId } = await createUser();
-      const session = await db.sessions.create({ tokenHash: 'a', userId, expiresAt: later });
+      const session = await db.sessions.create({
+        tokenHash: 'a',
+        userId,
+        staysSignedIn: true,
+        expiresAt: later,
+      });
       await db.sessions.create({
         tokenHash: 'expired',
         userId,
+        staysSignedIn: true,
         expiresAt: new Date(Date.now() - 1).toISOString(),
       });
 
@@ -190,7 +208,12 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       const ben = await createUser({ username: 'ben' });
       for (const { id: userId, username } of [anna, ben]) {
         await db.identities.create({ userId, issuer: 'https://id.example', subject: username });
-        await db.sessions.create({ tokenHash: username, userId, expiresAt: later });
+        await db.sessions.create({
+          tokenHash: username,
+          userId,
+          staysSignedIn: true,
+          expiresAt: later,
+        });
       }
       await db.users.delete(anna.id);
 
@@ -203,6 +226,245 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       ]);
     });
 
+    test('a display name starts as the username, and need not be unique', async () => {
+      const anna = await createUser({ username: 'Anna' });
+      const ben = await createUser({ username: 'ben', displayName: 'Anna B' });
+      expect([anna.displayName, ben.displayName]).toEqual(['anna', 'Anna B']);
+
+      const changes = { displayName: 'Anna B', theme: 'dark' } as const;
+      expect(await db.users.update(anna.id, changes)).toEqual({
+        ok: true,
+        user: { ...anna, ...changes },
+      });
+    });
+
+    test('replacing a temporary password clears its expiry and records when', async () => {
+      const temporary = { mustChangePassword: true, temporaryPasswordExpiresAt: later };
+      const user = await createUser({ passwordHash: 'temporary', ...temporary });
+      expect(user).toMatchObject({ ...temporary, passwordChangedAt: user.createdAt });
+      // Changing something else leaves it alone.
+      expect(await db.users.update(user.id, { displayName: 'Anna' })).toMatchObject({
+        user: { ...temporary, passwordChangedAt: user.passwordChangedAt },
+      });
+
+      await testDatabase.query("UPDATE users SET password_changed_at = 'long ago'");
+      const replaced = await db.users.update(user.id, { passwordHash: 'own' });
+      expect(replaced).toMatchObject({
+        user: { mustChangePassword: false, temporaryPasswordExpiresAt: null },
+      });
+      expect(replaced.ok && replaced.user.passwordChangedAt).toMatch(/^2\d{3}-.*Z$/);
+
+      expect(await db.users.update(user.id, { passwordHash: 'reset', ...temporary })).toMatchObject(
+        { user: { passwordHash: 'reset', ...temporary } },
+      );
+    });
+
+    test('a user without a password has no date for it', async () => {
+      expect((await createUser()).passwordChangedAt).toBeNull();
+    });
+
+    test('the first user is an active admin, and there is only one first user', async () => {
+      expect(await db.users.any()).toBe(false);
+      const created = await db.users.createFirst({
+        username: 'Anna',
+        email: 'Anna@example.com',
+        passwordHash: 'hash',
+      });
+
+      expect(created).toMatchObject({
+        ok: true,
+        user: {
+          username: 'anna',
+          displayName: 'anna',
+          email: 'anna@example.com',
+          passwordHash: 'hash',
+          role: 'admin',
+          status: 'active',
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+          theme: 'device',
+        },
+      });
+      const user = await db.users.findByUsername('anna');
+      expect(created).toEqual({ ok: true, user });
+      expect(user?.passwordChangedAt).toBe(user?.createdAt);
+      expect(await db.users.any()).toBe(true);
+      expect(await db.users.createFirst({ username: 'ben' })).toEqual({
+        ok: false,
+        error: 'has_users',
+      });
+    });
+
+    test('of several first users at the same moment, one is created', async () => {
+      const other = await testDatabase.open();
+      try {
+        const results = await Promise.all(
+          ['a', 'b', 'c', 'd', 'e', 'f'].map((username, index) =>
+            (index % 2 ? db : other).users.createFirst({ username }),
+          ),
+        );
+        expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+        expect(await testDatabase.query('SELECT id FROM users')).toHaveLength(1);
+      } finally {
+        await other.close();
+      }
+    });
+
+    describe('the last active admin', () => {
+      const refused = { ok: false, error: 'last_admin' };
+
+      test('can’t be demoted, disabled or deleted', async () => {
+        const anna = await createUser({ role: 'admin' });
+        await createUser({ username: 'disabled', role: 'admin', status: 'disabled' });
+        await createUser({ username: 'ben' });
+
+        expect(await db.users.update(anna.id, { role: 'user' })).toEqual(refused);
+        expect(await db.users.update(anna.id, { status: 'disabled' }, 'active')).toEqual(refused);
+        expect(await db.users.delete(anna.id)).toEqual(refused);
+        expect(await db.users.find(anna.id)).toEqual(anna);
+        expect(await db.users.update(anna.id, { role: 'admin', theme: 'dark' })).toMatchObject({
+          ok: true,
+        });
+      });
+
+      test('is no longer the last once there is another', async () => {
+        const anna = await createUser({ role: 'admin' });
+        const ben = await createUser({ username: 'ben', role: 'admin' });
+        expect(await db.users.update(anna.id, { role: 'user' })).toMatchObject({ ok: true });
+        expect(await db.users.delete(anna.id)).toEqual({ ok: true });
+        expect(await db.users.delete(ben.id)).toEqual(refused);
+      });
+
+      test.each([
+        ['demote', (one: Database, id: string) => one.users.update(id, { role: 'user' })],
+        ['disable', (one: Database, id: string) => one.users.update(id, { status: 'disabled' })],
+        ['delete', (one: Database, id: string) => one.users.delete(id)],
+      ])('stays when two admins %s each other at the same moment', async (_, act) => {
+        const other = await testDatabase.open();
+        try {
+          const anna = await createUser({ role: 'admin' });
+          const ben = await createUser({ username: 'ben', role: 'admin' });
+          const results = await Promise.all([act(db, ben.id), act(other, anna.id)]);
+          expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+          expect(results).toContainEqual(refused);
+        } finally {
+          await other.close();
+        }
+      });
+    });
+
+    test('a change can be made only while the user has a status', async () => {
+      const pending = await createUser({ status: 'pending' });
+      const wrong = { ok: false, error: 'wrong_status' };
+
+      expect(await db.users.update(pending.id, { status: 'active' }, 'disabled')).toEqual(wrong);
+      expect(await db.users.update(pending.id, {}, 'disabled')).toEqual(wrong);
+      expect(await db.users.update(pending.id, { status: 'active' }, 'pending')).toMatchObject({
+        user: { status: 'active' },
+      });
+      // Declined by one admin just after another approved them.
+      expect(await db.users.delete(pending.id, 'pending')).toEqual(wrong);
+      expect(await db.users.find(pending.id)).toBeDefined();
+      expect(await db.users.delete(missingId, 'pending')).toEqual({
+        ok: false,
+        error: 'not_found',
+      });
+    });
+
+    test('users are listed a page at a time, with their identities', async () => {
+      const anna = await createUser({ username: 'c', displayName: 'anna' });
+      const ben = await createUser({ username: 'b', displayName: 'Ben', status: 'pending' });
+      await createUser({ username: 'a', displayName: 'cat' });
+      const linked = await db.identities.create({ userId: ben.id, issuer: 'i', subject: '1' });
+      if (!linked.ok) throw new Error(linked.error);
+      const byName = { limit: 2, offset: 0, sort: 'displayName', order: 'asc' } as const;
+      const list = async (query: Partial<UserListQuery>) => {
+        const { items, total } = await db.users.list({ ...byName, limit: 50, ...query });
+        return { names: items.map(({ displayName }) => displayName), total };
+      };
+
+      expect(await db.users.list(byName)).toEqual({
+        items: [
+          { ...anna, identities: [] },
+          { ...ben, identities: [linked.identity] },
+        ],
+        total: 3,
+      });
+      expect(await list({ limit: 2, offset: 2 })).toEqual({ names: ['cat'], total: 3 });
+      expect(await list({ offset: 9 })).toEqual({ names: [], total: 3 });
+      expect(await list({ order: 'desc' })).toEqual({ names: ['cat', 'Ben', 'anna'], total: 3 });
+      expect(await list({ sort: 'username' })).toEqual({ names: ['cat', 'Ben', 'anna'], total: 3 });
+      expect(await list({ status: 'pending' })).toEqual({ names: ['Ben'], total: 1 });
+    });
+
+    test('users with the same name are listed by ID', async () => {
+      const ids: string[] = [];
+      for (const username of ['a', 'b', 'c', 'd']) {
+        ids.push((await createUser({ username, displayName: 'Same' })).id);
+      }
+      for (const order of ['asc', 'desc'] as const) {
+        const { items } = await db.users.list({ limit: 9, offset: 0, sort: 'displayName', order });
+        expect(items.map(({ id }) => id)).toEqual([...ids].sort());
+      }
+    });
+
+    test('an identity can be found by its user and removed', async () => {
+      const anna = await createUser();
+      const ben = await createUser({ username: 'ben' });
+      for (const { id: userId } of [anna, ben]) {
+        await db.identities.create({ userId, issuer: 'https://id.example', subject: userId });
+      }
+      const [identity] = await db.identities.listForUser(anna.id);
+      expect(identity).toMatchObject({ userId: anna.id, subject: anna.id });
+
+      await db.identities.delete(identity?.id ?? '');
+      expect(await db.identities.listForUser(anna.id)).toEqual([]);
+      expect(await db.identities.listForUser(ben.id)).toHaveLength(1);
+    });
+
+    test('only a session that stays signed in can be extended', async () => {
+      const { id: userId } = await createUser();
+      const create = (tokenHash: string, staysSignedIn: boolean, expiresAt: string) =>
+        db.sessions.create({ tokenHash, userId, staysSignedIn, expiresAt });
+      await create('stays', true, sooner);
+      await create('other', true, sooner);
+      await create('ends', false, sooner);
+      await create('expired', true, new Date(Date.now() - 1).toISOString());
+
+      for (const tokenHash of ['stays', 'ends', 'expired']) {
+        await db.sessions.extend(tokenHash, later);
+      }
+      expect(await db.sessions.find('stays')).toMatchObject({
+        staysSignedIn: true,
+        expiresAt: later,
+      });
+      expect(await db.sessions.find('other')).toMatchObject({ expiresAt: sooner });
+      expect(await db.sessions.find('ends')).toMatchObject({
+        staysSignedIn: false,
+        expiresAt: sooner,
+      });
+      expect(await db.sessions.find('expired')).toBeUndefined();
+    });
+
+    test('a user’s sessions can be ended, all or all but one', async () => {
+      const anna = await createUser();
+      const ben = await createUser({ username: 'ben' });
+      for (const [tokenHash, { id: userId }] of [
+        ['a1', anna],
+        ['a2', anna],
+        ['b', ben],
+      ] as const) {
+        await db.sessions.create({ tokenHash, userId, staysSignedIn: true, expiresAt: later });
+      }
+
+      await db.sessions.deleteForUser(anna.id, 'a1');
+      expect(await db.sessions.find('a1')).toBeDefined();
+      expect(await db.sessions.find('a2')).toBeUndefined();
+      await db.sessions.deleteForUser(anna.id);
+      expect(await db.sessions.find('a1')).toBeUndefined();
+      expect(await db.sessions.find('b')).toBeDefined();
+    });
+
     test('a setting can be set and replaced', async () => {
       expect(await db.settings.get('maxUploadBytes')).toBeUndefined();
       await db.settings.set('maxUploadBytes', '1');
@@ -212,7 +474,12 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
 
     test('an unexpected error does not contain the values in the query', async () => {
       const error: unknown = await db.sessions
-        .create({ tokenHash: 'secret-hash', userId: missingId, expiresAt: later })
+        .create({
+          tokenHash: 'secret-hash',
+          userId: missingId,
+          staysSignedIn: true,
+          expiresAt: later,
+        })
         .catch((reason: unknown) => reason);
 
       expect(error).toBeInstanceOf(Error);

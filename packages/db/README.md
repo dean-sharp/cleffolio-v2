@@ -9,6 +9,8 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 ```
 
 - `openDatabase` applies pending migrations before it returns. It backs SQLite up first, unless the database is new. If that fails, it throws a `DatabaseStartupError` whose message is for whoever runs the app.
+- `users.createFirst` creates an admin only if there are no users. `users.update` and `users.delete` refuse to leave the app without an active admin. All three are safe when two requests arrive at the same moment, so don't check first and change afterwards.
+- Setting `passwordHash` also records when, and makes the password permanent unless `mustChangePassword` and `temporaryPasswordExpiresAt` are given with it.
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
 ## Sample users
@@ -19,6 +21,7 @@ It refuses if the database has any user who isn't one of these, by username and 
 ## Changing the tables
 1. Change `src/schema/sqlite.ts` and `src/schema/postgres.ts` in the same way. A test fails if they differ.
 2. Run `pnpm --filter @cleffolio/db generate --name <what-changed>`, and read the SQL it writes to `migrations/`. A test fails if you forget.
+   - A required column with no default can't be added to a table that has rows, and the SQL has to be changed by hand to fill it in. `0001_account_settings.sql` is an example for each database. Test it on a database from before the migration, with `withFirstMigrations`.
 3. Never edit a migration that has been merged. If `main` gained a migration while you worked, delete yours, update from `main` and generate it again. Migrations are applied by date, so an older one would be left out.
 
 ## Keeping the databases the same
@@ -26,7 +29,7 @@ It refuses if the database has any user who isn't one of these, by username and 
 - Times are text, in the format `contracts` uses, so that sorting and comparing them is the same.
 - Usernames and emails are stored in lower case, and `findByUsername` ignores case. SQLite's `lower()` only knows A to Z, so the unique indexes can't do it alone.
 - Sorting other text differs: SQLite goes by character code, PostgreSQL by the server's language.
-- Drizzle's `transaction` isn't available to the repositories yet. The SQLite one can't wait for anything asynchronous, so the first change that needs one has to deal with that.
+- Drizzle's `transaction` isn't available to the repositories. The SQLite one can't wait for anything asynchronous. When a change to a user depends on the other users, such as whether this is the last admin, write it as **one statement** and run it with `withUsersLocked`. SQLite runs one writing statement at a time anyway, and for PostgreSQL it locks the table first.
 
 ## Testing on PostgreSQL
 The tests always run on SQLite. They also run on PostgreSQL when `TEST_DATABASE_URL` names a server and a user who may create databases. Each test makes its own database and removes it.

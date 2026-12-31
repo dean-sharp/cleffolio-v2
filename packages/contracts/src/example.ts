@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { internalError, invalidRequest, notFound, unauthenticated } from './errors.ts';
+import {
+  accountNotReady,
+  internalError,
+  invalidRequest,
+  notFound,
+  unauthenticated,
+} from './errors.ts';
 import { field } from './fields.ts';
 import { listQuery, page } from './lists.ts';
 import { id, timestamp } from './values.ts';
@@ -27,6 +33,7 @@ export const listExampleNotes = {
       200: page(exampleNote),
       400: invalidRequest,
       401: unauthenticated,
+      403: accountNotReady,
       404: notFound,
       500: internalError,
     },
