@@ -1,5 +1,6 @@
 import { argon2, randomBytes, timingSafeEqual, type Argon2Parameters } from 'node:crypto';
 import { promisify } from 'node:util';
+import type { User } from '@cleffolio/db';
 
 const deriveKey = promisify(argon2);
 
@@ -24,6 +25,18 @@ export async function hashPassword(password: string): Promise<string> {
   const key = await derive(password, salt, keyLength, cost);
   const { memory, passes, parallelism } = cost;
   return `$argon2id$v=19$m=${String(memory)},t=${String(passes)},p=${String(parallelism)}$${encode(salt)}$${encode(key)}`;
+}
+
+/** What to tell someone whose temporary password was right, but too old. */
+export const temporaryPasswordExpiredBody = {
+  code: 'temporary_password_expired',
+  message: 'This temporary password has expired. Ask an admin for a new one',
+} as const;
+
+export function hasExpiredPassword({ temporaryPasswordExpiresAt }: User): boolean {
+  return (
+    temporaryPasswordExpiresAt !== null && Date.parse(temporaryPasswordExpiresAt) <= Date.now()
+  );
 }
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {

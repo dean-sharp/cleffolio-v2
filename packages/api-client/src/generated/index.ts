@@ -731,6 +731,231 @@ export type GetCurrentUser500 = {
   message: string;
 };
 
+export type ChangePasswordBody = {
+  /** Needed if the user has a password. One who has none signs in through the provider again first. */
+  currentPassword?: string;
+  /**
+     * Needs a capital letter, a small letter, a number and a symbol.
+     * @minLength 12
+     * @maxLength 128
+     */
+  newPassword: string;
+};
+
+export type ChangePassword200Role = typeof ChangePassword200Role[keyof typeof ChangePassword200Role];
+
+
+export const ChangePassword200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ChangePassword200Status = typeof ChangePassword200Status[keyof typeof ChangePassword200Status];
+
+
+export const ChangePassword200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ChangePassword200SignInMethodsItem = typeof ChangePassword200SignInMethodsItem[keyof typeof ChangePassword200SignInMethodsItem];
+
+
+export const ChangePassword200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ChangePassword200Theme = typeof ChangePassword200Theme[keyof typeof ChangePassword200Theme];
+
+
+export const ChangePassword200Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type ChangePassword200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ChangePassword200Role;
+  status: ChangePassword200Status;
+  /** The ways this user can sign in. */
+  signInMethods: ChangePassword200SignInMethodsItem[];
+  theme: ChangePassword200Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword400Code = typeof ChangePassword400Code[keyof typeof ChangePassword400Code];
+
+
+export const ChangePassword400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ChangePassword400IssuesItemIn = typeof ChangePassword400IssuesItemIn[keyof typeof ChangePassword400IssuesItemIn];
+
+
+export const ChangePassword400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ChangePassword400IssuesItem = {
+  in: ChangePassword400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ChangePassword400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ChangePassword400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword401Code = typeof ChangePassword401Code[keyof typeof ChangePassword401Code];
+
+
+export const ChangePassword401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ChangePassword401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangePassword403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangePassword409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'wrong_password';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'sign_in_again';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_unchanged';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'temporary_password_expired';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword413Code = typeof ChangePassword413Code[keyof typeof ChangePassword413Code];
+
+
+export const ChangePassword413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type ChangePassword413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword415Code = typeof ChangePassword415Code[keyof typeof ChangePassword415Code];
+
+
+export const ChangePassword415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type ChangePassword415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword429Code = typeof ChangePassword429Code[keyof typeof ChangePassword429Code];
+
+
+export const ChangePassword429Code = {
+  too_many_attempts: 'too_many_attempts',
+} as const;
+
+export type ChangePassword429 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword429Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangePassword500Code = typeof ChangePassword500Code[keyof typeof ChangePassword500Code];
+
+
+export const ChangePassword500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ChangePassword500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangePassword500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
@@ -1238,4 +1463,88 @@ export const getCurrentUser = async ( options?: RequestInit): Promise<getCurrent
 
   const data: getCurrentUserResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getCurrentUserResponse
+}
+
+
+
+export type changePasswordResponse200 = {
+  data: ChangePassword200
+  status: 200
+}
+
+export type changePasswordResponse400 = {
+  data: ChangePassword400
+  status: 400
+}
+
+export type changePasswordResponse401 = {
+  data: ChangePassword401
+  status: 401
+}
+
+export type changePasswordResponse403 = {
+  data: ChangePassword403
+  status: 403
+}
+
+export type changePasswordResponse409 = {
+  data: ChangePassword409
+  status: 409
+}
+
+export type changePasswordResponse413 = {
+  data: ChangePassword413
+  status: 413
+}
+
+export type changePasswordResponse415 = {
+  data: ChangePassword415
+  status: 415
+}
+
+export type changePasswordResponse429 = {
+  data: ChangePassword429
+  status: 429
+}
+
+export type changePasswordResponse500 = {
+  data: ChangePassword500
+  status: 500
+}
+
+export type changePasswordResponseSuccess = (changePasswordResponse200) & {
+  headers: Headers;
+};
+export type changePasswordResponseError = (changePasswordResponse400 | changePasswordResponse401 | changePasswordResponse403 | changePasswordResponse409 | changePasswordResponse413 | changePasswordResponse415 | changePasswordResponse429 | changePasswordResponse500) & {
+  headers: Headers;
+};
+
+export type changePasswordResponse = (changePasswordResponseSuccess | changePasswordResponseError)
+
+export const getChangePasswordUrl = () => {
+
+
+
+
+  return `/api/v1/me/password`
+}
+
+/**
+ * Signs out your other sessions. This is how a temporary password is replaced, so it works for a user who has to do that. `temporary_password_expired` is only sent when the current password was right. An admin then has to set another.
+ * @summary Change your password, or set a first one
+ */
+export const changePassword = async (changePasswordBody: ChangePasswordBody, options?: RequestInit): Promise<changePasswordResponse> => {
+
+  const res = await fetch(getChangePasswordUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', changePasswordBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changePasswordResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as changePasswordResponse
 }

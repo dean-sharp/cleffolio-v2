@@ -73,7 +73,10 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
     return user;
   }
 
-  /** Lets in anyone who is signed in, even while they wait for approval. Few routes should. */
+  /**
+   * Lets in anyone who is signed in, even while they wait for approval or have a temporary password.
+   * Few routes should.
+   */
   async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     request.user = (await findUser(request, reply)) ?? null;
     if (request.user) return;
@@ -81,12 +84,23 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
     await reply.code(401).send(body);
   }
 
-  async function requireSignedIn(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  /** Also lets in someone with a temporary password. Only for the route that replaces it. */
+  async function requireApproved(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     await requireSession(request, reply);
     if (request.user?.status !== 'pending') return;
     const body: ErrorResponse = {
       code: 'account_pending',
       message: 'An admin has not approved this account yet',
+    };
+    await reply.code(403).send(body);
+  }
+
+  async function requireSignedIn(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await requireApproved(request, reply);
+    if (reply.sent || !signedInUser(request).mustChangePassword) return;
+    const body: ErrorResponse = {
+      code: 'password_change_required',
+      message: 'The temporary password has to be changed first',
     };
     await reply.code(403).send(body);
   }
@@ -119,11 +133,18 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
 
     end,
 
+    /** Ends all of the user's sessions except the one that made this request. */
+    async endOthers(request: FastifyRequest, userId: string): Promise<void> {
+      const token = request.cookies[sessionCookie];
+      await database.sessions.deleteForUser(userId, token && hashToken(token));
+    },
+
     /**
      * Guards, to use as a route's `onRequest`. That comes before the request is validated, so someone
      * who isn't let in can't learn anything from a 400.
      */
     requireSession,
+    requireApproved,
     requireSignedIn,
     requireAdmin,
   };

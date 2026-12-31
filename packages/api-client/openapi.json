@@ -1495,6 +1495,513 @@
           }
         }
       }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "operationId": "changePassword",
+        "summary": "Change your password, or set a first one",
+        "tags": [
+          "me"
+        ],
+        "description": "Signs out your other sessions. This is how a temporary password is replaced, so it works for a user who has to do that. `temporary_password_expired` is only sent when the current password was right. An admin then has to set another.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "description": "Needed if the user has a password. One who has none signs in through the provider again first.",
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 12,
+                    "maxLength": 128,
+                    "description": "Needs a capital letter, a small letter, a number and a symbol."
+                  }
+                },
+                "required": [
+                  "newPassword"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                      "format": "uuid"
+                    },
+                    "username": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 32,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}]*$"
+                        },
+                        {
+                          "pattern": "^[A-Za-z0-9._-]*$"
+                        }
+                      ]
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}]*$"
+                    },
+                    "email": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 254,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}]*$"
+                            },
+                            {
+                              "pattern": "^(?!.*[\\p{Cf}\\p{Default_Ignorable_Code_Point}])[^\\s@\"(),:;<>[\\]\\\\.]+(?:\\.[^\\s@\"(),:;<>[\\]\\\\.]+)*@(?:[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]*[\\p{L}\\p{M}\\p{N}])?\\.)+[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]*[\\p{L}\\p{M}\\p{N}])$"
+                            }
+                          ],
+                          "format": "idn-email"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "user"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "pending",
+                        "disabled"
+                      ]
+                    },
+                    "signInMethods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "password",
+                          "provider"
+                        ]
+                      },
+                      "description": "The ways this user can sign in."
+                    },
+                    "theme": {
+                      "type": "string",
+                      "enum": [
+                        "device",
+                        "light",
+                        "dark"
+                      ]
+                    },
+                    "mustChangePassword": {
+                      "type": "boolean",
+                      "description": "They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out."
+                    },
+                    "passwordChangedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null if they have no password, or if it was set before this was recorded."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "displayName",
+                    "email",
+                    "role",
+                    "status",
+                    "signInMethods",
+                    "theme",
+                    "mustChangePassword",
+                    "passwordChangedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "invalid_request"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "in": {
+                            "type": "string",
+                            "enum": [
+                              "params",
+                              "querystring",
+                              "headers",
+                              "body"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "description": "The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it."
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "in",
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "issues"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "unauthenticated"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "csrf_failed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "account_pending"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "wrong_password"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "sign_in_again"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "password_unchanged"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "Identifies the error. Stays the same between releases.",
+                          "enum": [
+                            "temporary_password_expired"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "Explains the error to a person. The wording may change."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "body_too_large"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "unsupported_media_type"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "too_many_attempts"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

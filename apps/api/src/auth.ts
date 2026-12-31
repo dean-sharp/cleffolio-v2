@@ -4,12 +4,23 @@ import type { Database } from '@cleffolio/db';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { toCurrentUser } from './me.ts';
-import { hashPassword, verifyPassword } from './passwords.ts';
+import {
+  hashPassword,
+  hasExpiredPassword,
+  temporaryPasswordExpiredBody,
+  verifyPassword,
+} from './passwords.ts';
 import type { Sessions } from './sessions.ts';
+import { tooManyAttemptsBody, type SignInLimits } from './sign-in-limits.ts';
 
 export async function addAuthRoutes(
   app: FastifyInstance,
-  { database, sessions, allowHttp }: { database: Database; sessions: Sessions; allowHttp: boolean },
+  {
+    database,
+    sessions,
+    limits,
+    allowHttp,
+  }: { database: Database; sessions: Sessions; limits: SignInLimits; allowHttp: boolean },
 ): Promise<void> {
   const server = app.withTypeProvider<ZodTypeProvider>();
   /** Checked when there is no real one, so that the answer takes as long and gives nothing away. */
@@ -47,12 +58,17 @@ export async function addAuthRoutes(
     handler: async (request, reply) => {
       const { username, password, keepSignedIn } = request.body;
       const user = username === null ? undefined : await database.users.findByUsername(username);
-      const isRight = await verifyPassword(password, user?.passwordHash ?? nobodysHash);
-      if (!user?.passwordHash || !isRight || user.status === 'disabled') {
+      const outcome = await limits.attempt(request.ip, username, async () => {
+        const isRight = await verifyPassword(password, user?.passwordHash ?? nobodysHash);
+        return isRight && Boolean(user?.passwordHash) && user?.status !== 'disabled';
+      });
+      if (outcome === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
+      if (!user || outcome === 'wrong') {
         return reply
           .code(401)
           .send({ code: 'wrong_credentials', message: 'The username or password is wrong' });
       }
+      if (hasExpiredPassword(user)) return reply.code(401).send(temporaryPasswordExpiredBody);
 
       await sessions.start(request, reply, user.id, keepSignedIn);
       return reply.send(await toCurrentUser(database, user));
