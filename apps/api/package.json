@@ -13,6 +13,7 @@
   "dependencies": {
     "@cleffolio/contracts": "workspace:*",
     "@cleffolio/db": "workspace:*",
+    "@coderline/alphatab": "1.10.0",
     "@fastify/static": "^11.0.0",
     "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^6.1.5",
@@ -20,6 +21,8 @@
     "fastify-type-provider-zod": "^7.0.0",
     "openapi-types": "^12.1.3",
     "pino": "^10.4.0",
+    "sharp": "^0.35.6",
+    "verovio": "6.5.0",
     "zod": "^4.6.7"
   }
 }

@@ -58,3 +58,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm test:e2e
+
+      # Builds the Docker image, starts it, and waits for /api/health/ready to pass.
+      - run: pnpm test:docker

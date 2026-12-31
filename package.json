@@ -25,7 +25,8 @@
     "check:types": "tsc --noEmit && pnpm --recursive run check:types",
     "check:test": "vitest run --coverage",
     "fix": "prettier --write . && eslint --fix . && prettier --write .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:docker": "docker compose --file docker-compose.example.yml build && node --test docker/image.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

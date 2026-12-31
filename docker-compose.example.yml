@@ -1,0 +1,76 @@
+# Runs Cleffolio on a server. It works as it is, with SQLite:
+#
+#   cp docker-compose.example.yml docker-compose.yml
+#   cp .env.example .env
+#   docker compose up -d
+#
+# Then open http://<the server>:3000. Settings are in `.env`. After changing one, run the last command
+# again. After getting a newer version of Cleffolio, add `--build` to it.
+
+name: cleffolio
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: cleffolio
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      # <port on the server>:<port in the container>. Remove this if only Traefik should reach the app.
+      - '3000:3000'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # These describe the inside of the container, so they win over `.env`.
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATA_DIR: /data
+    volumes:
+      # The database, its backups and the music files. `docker compose down` keeps it, but
+      # `docker compose down --volumes` deletes it for good. To use a folder instead, put its path
+      # before the colon and give it to user 1000. Keep it on a local disk: SQLite isn't reliable on a
+      # network share.
+      - data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+        # Only if PostgreSQL is turned on.
+        required: false
+    # Traefik, 1 of 2. To use it, remove the `# ` from the lines below and from part 2, and change the
+    # address and the names to yours. Set TRUST_PROXY in `.env` as well.
+    # networks: [default, traefik]
+    # labels:
+    #   traefik.enable: true
+    #   traefik.docker.network: traefik
+    #   traefik.http.routers.cleffolio.rule: Host(`cleffolio.example.com`)
+    #   traefik.http.routers.cleffolio.entrypoints: websecure
+    #   traefik.http.routers.cleffolio.tls: true
+    #   traefik.http.services.cleffolio.loadbalancer.server.port: 3000
+
+  # PostgreSQL, instead of SQLite. It only runs if `.env` turns it on, in the section about it.
+  db:
+    image: postgres:18.7
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cleffolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    healthcheck:
+      # Over TCP, because the server that sets up a new database only listens on a socket.
+      test: pg_isready --host 127.0.0.1 --username cleffolio
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres:/var/lib/postgresql
+
+volumes:
+  data:
+  postgres:
+# Traefik, 2 of 2. The network that your Traefik container is on.
+# networks:
+#   traefik:
+#     external: true

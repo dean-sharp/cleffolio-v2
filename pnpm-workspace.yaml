@@ -13,3 +13,6 @@ overrides:
   # Only js-yaml's command line needs it, which nothing here uses. Its licence, Python-2.0, isn't one
   # that CLAUDE.md allows.
   js-yaml>argparse: '-'
+  # An optional link to alphaTab's Vite plugin, which would put Vite and its tools in the Docker image.
+  # packages/score-viewer depends on the plugin itself.
+  '@coderline/alphatab>@coderline/alphatab-vite': '-'
