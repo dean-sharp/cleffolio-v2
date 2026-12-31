@@ -251,13 +251,35 @@ describe('requests', () => {
     expect(auth.signIn.schema.body.parse(attempt)).toEqual(attempt);
   });
 
-  test('signing in takes a username that breaks the rule, so that it is simply unknown', () => {
-    const { body } = auth.signIn.schema;
-    const attempt = { password: 'x', keepSignedIn: true };
-    for (const username of ['ab', 'anna@example.com', '']) {
-      expect(body.parse({ ...attempt, username })).toEqual({ ...attempt, username });
+  test('signing in with a username that nobody can have is not refused as a bad request', async () => {
+    const server = await buildServer();
+    const received: (string | null)[] = [];
+    server.route({
+      ...auth.signIn,
+      handler: async (request, reply) => {
+        received.push(request.body.username);
+        return reply.code(401).send({ code: 'wrong_credentials', message: 'Wrong details' });
+      },
+    });
+    const send = async (username: string) => {
+      const payload = { username, password: 'x', keepSignedIn: true };
+      return (await server.inject({ method: 'POST', url: auth.signIn.url, payload })).statusCode;
+    };
+
+    for (const username of [' Anna ', 'ab', '', 'anna@example.com', 'an\0na', 'a'.repeat(9999)]) {
+      expect(await send(username)).toBe(401);
     }
-    expect(body.parse({ ...attempt, username: ' Anna ' }).username).toBe('anna');
+    expect(received).toEqual(['anna', null, null, null, null, null]);
+    // This isn't a name at all.
+    const notText = { username: 1, password: 'x', keepSignedIn: true };
+    expect(auth.signIn.schema.body.safeParse(notText).success).toBe(false);
+    expect(server.swagger().paths?.[auth.signIn.url]?.post).toMatchObject({
+      requestBody: {
+        content: {
+          'application/json': { schema: { properties: { username: { type: 'string' } } } },
+        },
+      },
+    });
   });
 
   test('an email is removed by sending it empty, not by leaving it out', () => {

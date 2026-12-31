@@ -46,6 +46,13 @@ export const setUp = {
   },
 } as const;
 
+/**
+ * Null for a name that breaks the username rule, so that nobody can have it. Answer that like any
+ * other unknown name, and count it towards the limits, but don't look it up or keep it: it can be any
+ * length, and PostgreSQL refuses some characters.
+ */
+const signInUsername = z.string().transform((text) => field.username.safeParse(text).data ?? null);
+
 export const signIn = {
   method: 'POST',
   url: '/api/v1/auth/sign-in',
@@ -56,9 +63,7 @@ export const signIn = {
       'A wrong password, an unknown username and a disabled account all get `wrong_credentials`. `temporary_password_expired` is only sent when the password was right.',
     tags: ['auth'],
     body: z.object({
-      // Not `field.username`: a name nobody could have is answered, and counted, like any other
-      // unknown one.
-      username: z.string().trim().toLowerCase(),
+      username: signInUsername,
       password: existingPassword,
       keepSignedIn: z
         .boolean()
