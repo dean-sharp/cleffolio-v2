@@ -2,6 +2,9 @@ import { type ReactNode, useEffect } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 
+/** Names the main part of the page, so that moving focus there reads the title out. */
+export const pageTitleId = 'page-title';
+
 interface PageProps {
   title: string;
   /** Adds a way back to the More menu, on screens that have one. */
@@ -24,7 +27,7 @@ export function Page({ title, inMore = false, action, children }: PageProps) {
             <Icon name="back" />
           </Link>
         )}
-        <h1>{title}</h1>
+        <h1 id={pageTitleId}>{title}</h1>
         {action && <div className="page-action">{action}</div>}
       </header>
       {children}

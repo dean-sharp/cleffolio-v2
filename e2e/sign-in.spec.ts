@@ -40,6 +40,37 @@ test('a signed-out visitor signs in and gets the page they asked for', async ({ 
   await expect(titleOf(page)).toHaveText('Practice');
 });
 
+test('after getting in, focus moves to the page, which is named after its title', async ({
+  page,
+}) => {
+  const person = await addPerson({ status: 'pending' });
+  const main = page.getByRole('main');
+  await page.goto('/');
+  await expect(main).toBeFocused();
+  await expect(main).toHaveAccessibleName('Sign in');
+  await signIn(page, person.username, person.password);
+  await expect(titleOf(page)).toHaveText('Nearly there');
+  await expect(main).toBeFocused();
+  await expect(main).toHaveAccessibleName('Nearly there');
+
+  await withDatabase((database) => database.users.update(person.id, { status: 'active' }));
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(titleOf(page)).toHaveText('My library');
+  await expect(main).toBeFocused();
+  await expect(main).toHaveAccessibleName('My library');
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(page, person.username, person.password);
+  await expect(titleOf(page)).toHaveText('My library');
+  await expect(main).toBeFocused();
+
+  // Someone who was signed in already starts at the top, with the menu.
+  await page.reload();
+  await expect(titleOf(page)).toHaveText('My library');
+  await expect(main).not.toBeFocused();
+});
+
 test('signing out ends the session', async ({ page, context }) => {
   const person = await addPerson();
   await page.goto('/settings');
@@ -264,9 +295,25 @@ test('an expired temporary password has a message', async ({ page }) => {
 
 test('a server that can’t be reached has a message, and trying again works', async ({ page }) => {
   const person = await addPerson();
-  await page.route('**/api/v1/me', (route) => route.abort(), { times: 1 });
+  const main = page.getByRole('main');
+  const { promise: answered, resolve: answer } = Promise.withResolvers<undefined>();
+  await page.route(
+    '**/api/v1/me',
+    async (route) => {
+      await answered;
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await page.goto('/practice');
-  await expect(page.getByRole('alert')).toContainText('Cleffolio can’t be reached');
+  await expect(main.getByRole('status')).toHaveText('Loading…');
+  await expect(titleOf(page)).toHaveText('Loading');
+  await expect(page).toHaveTitle('Loading · Cleffolio');
+  answer(undefined);
+  await expect(titleOf(page)).toHaveText('Cleffolio can’t be reached');
+  await expect(page).toHaveTitle('Cleffolio can’t be reached · Cleffolio');
+  await expect(main).toBeFocused();
+  await expect(main).toHaveAccessibleName('Cleffolio can’t be reached');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(titleOf(page)).toHaveText('Sign in');
 

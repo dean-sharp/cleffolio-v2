@@ -3,8 +3,9 @@ import { signOut as sendSignOut } from '@cleffolio/api-client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ask } from '../api.ts';
-import { ErrorState, LoadingState } from '../components/states.tsx';
+import { Button } from '../components/Button.tsx';
 import { ChooseOwnPasswordPage } from './ChooseOwnPasswordPage.tsx';
+import { EntryPage, LoadingPage } from './EntryPage.tsx';
 import { describeProblem, problemOf } from './problems.tsx';
 import {
   findSession,
@@ -67,6 +68,19 @@ export function AccountGate() {
     };
   }, [isSignedIn, refresh]);
 
+  const isInApp =
+    state.step === 'signed-in' && state.user.status !== 'pending' && !state.user.mustChangePassword;
+  // Getting in doesn't change the address, so the shell doesn't see a new page to move focus to.
+  // Someone who was signed in already hasn't seen another screen, and starts at the top as usual.
+  const hasSeenOtherScreen = useRef(false);
+  useEffect(() => {
+    if (state.step === 'loading') return;
+    if (isInApp && hasSeenOtherScreen.current) {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+    hasSeenOtherScreen.current = !isInApp;
+  }, [state.step, isInApp]);
+
   const updateUser = useCallback((user: CurrentUser) => {
     latest.current += 1;
     setState({ step: 'signed-in', user });
@@ -89,19 +103,21 @@ export function AccountGate() {
     [user, refresh, updateUser, signOut],
   );
 
-  if (state.step === 'loading') return <LoadingState />;
+  if (state.step === 'loading') return <LoadingPage />;
   if (state.step === 'failed') {
     const { title, text } = describeProblem(state.problem);
     return (
-      <ErrorState
-        title={title}
-        onRetry={() => {
-          setState({ step: 'loading' });
-          void refresh();
-        }}
-      >
-        {text}
-      </ErrorState>
+      <EntryPage title={title} intro={text}>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setState({ step: 'loading' });
+            void refresh();
+          }}
+        >
+          Try again
+        </Button>
+      </EntryPage>
     );
   }
   if (state.step === 'signed-out') {

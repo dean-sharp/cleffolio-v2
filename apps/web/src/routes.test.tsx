@@ -48,7 +48,7 @@ test.each([
   ['/admin', 'Admin'],
   ['/no-such-page', 'Page not found'],
 ])('%s shows the page called %s', (path, title) => {
-  expect(show(path)).toContain(`<h1>${title}</h1>`);
+  expect(show(path)).toContain(`<h1 id="page-title">${title}</h1>`);
 });
 
 test('a page that breaks says so and leaves the menu in place', async () => {

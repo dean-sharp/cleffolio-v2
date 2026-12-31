@@ -1,5 +1,6 @@
 import type { SignInOptions } from '@cleffolio/contracts';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { LoadingState } from '../components/states.tsx';
 import { Notice } from '../components/Notice.tsx';
 
 /** The layout of every screen that comes before the app itself. */
@@ -13,6 +14,7 @@ export function EntryPage({
   children: ReactNode;
 }) {
   const main = useRef<HTMLElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     document.title = `${title} · Cleffolio`;
@@ -24,15 +26,29 @@ export function EntryPage({
   }, []);
 
   return (
-    <main ref={main} className="entry" tabIndex={-1}>
+    <main ref={main} className="entry" tabIndex={-1} aria-labelledby={titleId}>
       <div className="entry-content">
         <p className="entry-name">Cleffolio</p>
         <div className="entry-heading">
-          <h1>{title}</h1>
+          <h1 id={titleId}>{title}</h1>
           <p>{intro}</p>
         </div>
         {children}
       </div>
+    </main>
+  );
+}
+
+/** While the server is asked who is signed in. Doesn't take focus, because it is soon replaced. */
+export function LoadingPage() {
+  useEffect(() => {
+    document.title = 'Loading · Cleffolio';
+  }, []);
+
+  return (
+    <main className="entry">
+      <h1 className="visually-hidden">Loading</h1>
+      <LoadingState />
     </main>
   );
 }
