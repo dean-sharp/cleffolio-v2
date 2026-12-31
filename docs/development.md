@@ -34,7 +34,9 @@ The data stays when the container is rebuilt. It is in a Docker volume whose nam
 ### If something is wrong
 - **A dependency or Playwright changed on `main`:** rebuild the container, or run `pnpm install` and `pnpm exec playwright install --with-deps chromium` in it.
 - **You use the same clone inside and outside the container:** run `pnpm install` each time you switch. The two can't share `node_modules`, so pnpm makes it again.
-- **"Permission denied" with rootless Docker:** the container's user can't write to a folder from your computer. Use "Clone Repository in Container Volume" instead.
+- **"Permission denied" with rootless Docker:** the container's user can't write to a folder from your computer.
+  - For **Cleffolio**, use "Dev Containers: Clone Repository in Container Volume" in VS Code instead. If VS Code can't find Docker, set `dev.containers.dockerSocketPath` to the rootless socket, usually `/run/user/<your user ID>/docker.sock`.
+  - **Cleffolio with PostgreSQL** doesn't open from a volume, because it needs the folder from your computer. To test on PostgreSQL, work [without the dev container](#without-the-dev-container) and start only the server in Docker, as in [packages/db](../packages/db/README.md#testing-on-postgresql).
 
 ## Without the dev container
 1. Install [pnpm](https://pnpm.io/installation) 12. It downloads the pinned Node.js itself.
