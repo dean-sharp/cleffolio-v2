@@ -51,6 +51,13 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(await db.users.find(missingId)).toBeUndefined();
     });
 
+    test('users are listed by username', async () => {
+      expect(await db.users.list()).toEqual([]);
+      const ben = await createUser({ username: 'ben' });
+      const anna = await createUser();
+      expect(await db.users.list()).toEqual([anna, ben]);
+    });
+
     test.each([
       ['anna', 'ANNA'],
       ['Zoë', 'zOË'],

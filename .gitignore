@@ -8,5 +8,6 @@ playwright-report/
 .env.*
 !.env.example
 /data/
+/fixtures/broken/oversized.pdf
 .claude/settings.local.json
 .DS_Store
