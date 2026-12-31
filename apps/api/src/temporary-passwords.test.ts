@@ -1,6 +1,10 @@
 import type { Database } from '@cleffolio/db';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { verifyPassword } from './passwords.ts';
 import { addUser, createClient, password, start } from './testing/client.ts';
+
+// Watched, and once made to wait.
+vi.mock('./passwords.ts', { spy: true });
 
 const newPassword = `${password} new`;
 const day = 24 * 60 * 60_000;
@@ -68,6 +72,27 @@ describe('changing a password', () => {
     expect((await elsewhere.signIn('anna', true, newPassword)).statusCode).toBe(200);
     // Nobody else's password changed.
     expect((await ben.signIn('ben')).statusCode).toBe(200);
+  });
+
+  test('leaves no session for someone signing in with the old one at that moment', async () => {
+    const { server, client, database } = await start();
+    await addTemporaryUser(database);
+    await client.signIn('anna');
+    const elsewhere = createClient(server);
+    // The password is right when it is checked, and changed before the answer.
+    vi.mocked(verifyPassword).mockImplementationOnce(async () => {
+      expect((await client.changePassword(password, newPassword)).statusCode).toBe(200);
+      return true;
+    });
+
+    const response = await elsewhere.signIn('anna');
+    expect([response.statusCode, response.json()]).toMatchObject([
+      401,
+      { code: 'wrong_credentials' },
+    ]);
+    expect(response.cookies).toEqual([]);
+    expect((await elsewhere.getMe()).statusCode).toBe(401);
+    expect((await client.getMe()).statusCode).toBe(200);
   });
 
   test('is refused if the temporary one expired since signing in', async () => {

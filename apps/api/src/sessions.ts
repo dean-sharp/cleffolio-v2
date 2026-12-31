@@ -112,23 +112,35 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
   }
 
   return {
-    /** Signs the user in, in place of anyone who was signed in here before. */
+    /**
+     * Signs the user in, in place of anyone who was signed in here before. Gives false, and signs
+     * nobody in, if their password was changed after `user` was read.
+     */
     async start(
       request: FastifyRequest,
       reply: FastifyReply,
-      userId: string,
+      user: User,
       staysSignedIn: boolean,
-    ): Promise<void> {
-      await end(request, reply);
+    ): Promise<boolean> {
       await database.sessions.deleteExpired();
       const token = randomBytes(32).toString('base64url');
+      const tokenHash = hashToken(token);
       await database.sessions.create({
-        tokenHash: hashToken(token),
-        userId,
+        tokenHash,
+        userId: user.id,
         staysSignedIn,
         expiresAt: fromNow(staysSignedIn ? idleLimit : fixedLimit),
       });
+      // Only now, because changing a password ends the sessions that exist by then. Checked any
+      // earlier, one started with the old password could be missed by both.
+      const current = await database.users.find(user.id);
+      if (current?.passwordHash !== user.passwordHash) {
+        await database.sessions.delete(tokenHash);
+        return false;
+      }
+      await end(request, reply);
       sendCookie(reply, token, staysSignedIn);
+      return true;
     },
 
     end,

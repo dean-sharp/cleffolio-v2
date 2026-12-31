@@ -48,7 +48,7 @@ export async function addAuthRoutes(
       const created = await database.users.createFirst({ username, email, passwordHash });
       if (!created.ok) return refuse();
 
-      await sessions.start(request, reply, created.user.id, true);
+      await sessions.start(request, reply, created.user, true);
       return reply.code(201).send(await toCurrentUser(database, created.user));
     },
   });
@@ -63,14 +63,14 @@ export async function addAuthRoutes(
         return isRight && Boolean(user?.passwordHash) && user?.status !== 'disabled';
       });
       if (outcome === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
-      if (!user || outcome === 'wrong') {
-        return reply
+      const refuse = () =>
+        reply
           .code(401)
           .send({ code: 'wrong_credentials', message: 'The username or password is wrong' });
-      }
+      if (!user || outcome === 'wrong') return refuse();
       if (hasExpiredPassword(user)) return reply.code(401).send(temporaryPasswordExpiredBody);
 
-      await sessions.start(request, reply, user.id, keepSignedIn);
+      if (!(await sessions.start(request, reply, user, keepSignedIn))) return refuse();
       return reply.send(await toCurrentUser(database, user));
     },
   });
