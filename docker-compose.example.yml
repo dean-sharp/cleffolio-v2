@@ -28,6 +28,9 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       DATA_DIR: /data
+      # Lets people sign in at http://<the server>:3000, without HTTPS. Others on the network could read
+      # their passwords, so remove this line once the app is behind HTTPS, such as with Traefik.
+      ALLOW_HTTP: 'true'
     volumes:
       # The database, its backups and the music files. `docker compose down` keeps it, but
       # `docker compose down --volumes` deletes it for good. To use a folder instead, put its path
@@ -40,7 +43,7 @@ services:
         # Only if PostgreSQL is turned on.
         required: false
     # Traefik, 1 of 2. To use it, remove the `# ` from the lines below and from part 2, and change the
-    # address and the names to yours. Set TRUST_PROXY in `.env` as well.
+    # address and the names to yours. Set TRUST_PROXY in `.env`. Once HTTPS works, remove ALLOW_HTTP above.
     # networks: [default, traefik]
     # labels:
     #   traefik.enable: true

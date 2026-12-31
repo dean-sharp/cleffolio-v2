@@ -12,6 +12,8 @@ export interface Config {
   port: number;
   /** The proxies whose forwarded headers are believed. None, unless configured. */
   trustedProxies: string[];
+  /** Whether signing in works over plain HTTP, where others on the network could read it. */
+  allowHttp: boolean;
   dataFolder: string;
   database: DatabaseConfig;
 }
@@ -25,6 +27,13 @@ function readPort(value: string): number {
     throw new ConfigError(`PORT must be a whole number up to 65535, but it is "${value}".`);
   }
   return port;
+}
+
+function readSwitch(name: string, value: string): boolean {
+  if (value !== 'true' && value !== 'false') {
+    throw new ConfigError(`${name} must be "true" or "false", but it is "${value}".`);
+  }
+  return value === 'true';
 }
 
 function isAddressOrRange(value: string): boolean {
@@ -72,6 +81,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     host: env.HOST || '127.0.0.1',
     port: readPort(env.PORT || '3000'),
     trustedProxies: env.TRUST_PROXY ? readTrustedProxies(env.TRUST_PROXY) : [],
+    allowHttp: readSwitch('ALLOW_HTTP', env.ALLOW_HTTP || 'false'),
     dataFolder,
     database: readDatabase(env.DATABASE_URL, dataFolder),
   };

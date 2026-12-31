@@ -106,6 +106,657 @@ export type GetReadiness503 = {
   message: string;
 };
 
+/**
+ * The OpenID Connect provider. Null when none is set up.
+ */
+export type GetSignInOptions200Provider = {
+  /** The name for its button, such as `Google`. */
+  name: string;
+} | null;
+
+export type GetSignInOptions200 = {
+  /** There are no users yet, so the first one has to be created. */
+  needsSetup: boolean;
+  /** Signing in only works over HTTPS, because `ALLOW_HTTP` is off. */
+  requiresHttps: boolean;
+  /** The OpenID Connect provider. Null when none is set up. */
+  provider: GetSignInOptions200Provider;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type GetSignInOptions500Code = typeof GetSignInOptions500Code[keyof typeof GetSignInOptions500Code];
+
+
+export const GetSignInOptions500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type GetSignInOptions500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: GetSignInOptions500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type SetUpBody = {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  email?: string | null;
+  /**
+     * Needs a capital letter, a small letter, a number and a symbol.
+     * @minLength 12
+     * @maxLength 128
+     */
+  password: string;
+};
+
+export type SetUp201Role = typeof SetUp201Role[keyof typeof SetUp201Role];
+
+
+export const SetUp201Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type SetUp201Status = typeof SetUp201Status[keyof typeof SetUp201Status];
+
+
+export const SetUp201Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type SetUp201SignInMethodsItem = typeof SetUp201SignInMethodsItem[keyof typeof SetUp201SignInMethodsItem];
+
+
+export const SetUp201SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type SetUp201Theme = typeof SetUp201Theme[keyof typeof SetUp201Theme];
+
+
+export const SetUp201Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type SetUp201 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: SetUp201Role;
+  status: SetUp201Status;
+  /** The ways this user can sign in. */
+  signInMethods: SetUp201SignInMethodsItem[];
+  theme: SetUp201Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp400Code = typeof SetUp400Code[keyof typeof SetUp400Code];
+
+
+export const SetUp400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type SetUp400IssuesItemIn = typeof SetUp400IssuesItemIn[keyof typeof SetUp400IssuesItemIn];
+
+
+export const SetUp400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type SetUp400IssuesItem = {
+  in: SetUp400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type SetUp400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: SetUp400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp403Code = typeof SetUp403Code[keyof typeof SetUp403Code];
+
+
+export const SetUp403Code = {
+  csrf_failed: 'csrf_failed',
+} as const;
+
+export type SetUp403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp403Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp409Code = typeof SetUp409Code[keyof typeof SetUp409Code];
+
+
+export const SetUp409Code = {
+  already_set_up: 'already_set_up',
+} as const;
+
+export type SetUp409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp413Code = typeof SetUp413Code[keyof typeof SetUp413Code];
+
+
+export const SetUp413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type SetUp413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp415Code = typeof SetUp415Code[keyof typeof SetUp415Code];
+
+
+export const SetUp415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type SetUp415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SetUp500Code = typeof SetUp500Code[keyof typeof SetUp500Code];
+
+
+export const SetUp500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type SetUp500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SetUp500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type SignInBody = {
+  username: string;
+  password: string;
+  /** True ends the session after 30 days without use. False ends it with the browser, or after 12 hours. */
+  keepSignedIn: boolean;
+};
+
+export type SignIn200Role = typeof SignIn200Role[keyof typeof SignIn200Role];
+
+
+export const SignIn200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type SignIn200Status = typeof SignIn200Status[keyof typeof SignIn200Status];
+
+
+export const SignIn200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type SignIn200SignInMethodsItem = typeof SignIn200SignInMethodsItem[keyof typeof SignIn200SignInMethodsItem];
+
+
+export const SignIn200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type SignIn200Theme = typeof SignIn200Theme[keyof typeof SignIn200Theme];
+
+
+export const SignIn200Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type SignIn200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: SignIn200Role;
+  status: SignIn200Status;
+  /** The ways this user can sign in. */
+  signInMethods: SignIn200SignInMethodsItem[];
+  theme: SignIn200Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn400Code = typeof SignIn400Code[keyof typeof SignIn400Code];
+
+
+export const SignIn400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type SignIn400IssuesItemIn = typeof SignIn400IssuesItemIn[keyof typeof SignIn400IssuesItemIn];
+
+
+export const SignIn400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type SignIn400IssuesItem = {
+  in: SignIn400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type SignIn400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: SignIn400IssuesItem[];
+};
+
+export type SignIn401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'wrong_credentials';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'temporary_password_expired';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn403Code = typeof SignIn403Code[keyof typeof SignIn403Code];
+
+
+export const SignIn403Code = {
+  csrf_failed: 'csrf_failed',
+} as const;
+
+export type SignIn403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn403Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn413Code = typeof SignIn413Code[keyof typeof SignIn413Code];
+
+
+export const SignIn413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type SignIn413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn415Code = typeof SignIn415Code[keyof typeof SignIn415Code];
+
+
+export const SignIn415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type SignIn415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn429Code = typeof SignIn429Code[keyof typeof SignIn429Code];
+
+
+export const SignIn429Code = {
+  too_many_attempts: 'too_many_attempts',
+} as const;
+
+export type SignIn429 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn429Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignIn500Code = typeof SignIn500Code[keyof typeof SignIn500Code];
+
+
+export const SignIn500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type SignIn500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignIn500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignOut400Code = typeof SignOut400Code[keyof typeof SignOut400Code];
+
+
+export const SignOut400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type SignOut400IssuesItemIn = typeof SignOut400IssuesItemIn[keyof typeof SignOut400IssuesItemIn];
+
+
+export const SignOut400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type SignOut400IssuesItem = {
+  in: SignOut400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type SignOut400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignOut400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: SignOut400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignOut403Code = typeof SignOut403Code[keyof typeof SignOut403Code];
+
+
+export const SignOut403Code = {
+  csrf_failed: 'csrf_failed',
+} as const;
+
+export type SignOut403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignOut403Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignOut413Code = typeof SignOut413Code[keyof typeof SignOut413Code];
+
+
+export const SignOut413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type SignOut413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignOut413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignOut415Code = typeof SignOut415Code[keyof typeof SignOut415Code];
+
+
+export const SignOut415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type SignOut415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignOut415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type SignOut500Code = typeof SignOut500Code[keyof typeof SignOut500Code];
+
+
+export const SignOut500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type SignOut500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: SignOut500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type GetCurrentUser200Role = typeof GetCurrentUser200Role[keyof typeof GetCurrentUser200Role];
+
+
+export const GetCurrentUser200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type GetCurrentUser200Status = typeof GetCurrentUser200Status[keyof typeof GetCurrentUser200Status];
+
+
+export const GetCurrentUser200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type GetCurrentUser200SignInMethodsItem = typeof GetCurrentUser200SignInMethodsItem[keyof typeof GetCurrentUser200SignInMethodsItem];
+
+
+export const GetCurrentUser200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type GetCurrentUser200Theme = typeof GetCurrentUser200Theme[keyof typeof GetCurrentUser200Theme];
+
+
+export const GetCurrentUser200Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type GetCurrentUser200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: GetCurrentUser200Role;
+  status: GetCurrentUser200Status;
+  /** The ways this user can sign in. */
+  signInMethods: GetCurrentUser200SignInMethodsItem[];
+  theme: GetCurrentUser200Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type GetCurrentUser401Code = typeof GetCurrentUser401Code[keyof typeof GetCurrentUser401Code];
+
+
+export const GetCurrentUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type GetCurrentUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: GetCurrentUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type GetCurrentUser500Code = typeof GetCurrentUser500Code[keyof typeof GetCurrentUser500Code];
+
+
+export const GetCurrentUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type GetCurrentUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: GetCurrentUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getMetaResponse200 = {
   data: GetMeta200
   status: 200
@@ -258,4 +909,333 @@ export const getReadiness = async ( options?: RequestInit): Promise<getReadiness
 
   const data: getReadinessResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getReadinessResponse
+}
+
+
+
+export type getSignInOptionsResponse200 = {
+  data: GetSignInOptions200
+  status: 200
+}
+
+export type getSignInOptionsResponse500 = {
+  data: GetSignInOptions500
+  status: 500
+}
+
+export type getSignInOptionsResponseSuccess = (getSignInOptionsResponse200) & {
+  headers: Headers;
+};
+export type getSignInOptionsResponseError = (getSignInOptionsResponse500) & {
+  headers: Headers;
+};
+
+export type getSignInOptionsResponse = (getSignInOptionsResponseSuccess | getSignInOptionsResponseError)
+
+export const getGetSignInOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/auth/options`
+}
+
+/**
+ * @summary Find out whether to set up or sign in, and how
+ */
+export const getSignInOptions = async ( options?: RequestInit): Promise<getSignInOptionsResponse> => {
+
+  const res = await fetch(getGetSignInOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getSignInOptionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getSignInOptionsResponse
+}
+
+
+
+export type setUpResponse201 = {
+  data: SetUp201
+  status: 201
+}
+
+export type setUpResponse400 = {
+  data: SetUp400
+  status: 400
+}
+
+export type setUpResponse403 = {
+  data: SetUp403
+  status: 403
+}
+
+export type setUpResponse409 = {
+  data: SetUp409
+  status: 409
+}
+
+export type setUpResponse413 = {
+  data: SetUp413
+  status: 413
+}
+
+export type setUpResponse415 = {
+  data: SetUp415
+  status: 415
+}
+
+export type setUpResponse500 = {
+  data: SetUp500
+  status: 500
+}
+
+export type setUpResponseSuccess = (setUpResponse201) & {
+  headers: Headers;
+};
+export type setUpResponseError = (setUpResponse400 | setUpResponse403 | setUpResponse409 | setUpResponse413 | setUpResponse415 | setUpResponse500) & {
+  headers: Headers;
+};
+
+export type setUpResponse = (setUpResponseSuccess | setUpResponseError)
+
+export const getSetUpUrl = () => {
+
+
+
+
+  return `/api/v1/auth/setup`
+}
+
+/**
+ * @summary Create the first user, an admin, and sign them in
+ */
+export const setUp = async (setUpBody: SetUpBody, options?: RequestInit): Promise<setUpResponse> => {
+
+  const res = await fetch(getSetUpUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', setUpBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setUpResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setUpResponse
+}
+
+
+
+export type signInResponse200 = {
+  data: SignIn200
+  status: 200
+}
+
+export type signInResponse400 = {
+  data: SignIn400
+  status: 400
+}
+
+export type signInResponse401 = {
+  data: SignIn401
+  status: 401
+}
+
+export type signInResponse403 = {
+  data: SignIn403
+  status: 403
+}
+
+export type signInResponse413 = {
+  data: SignIn413
+  status: 413
+}
+
+export type signInResponse415 = {
+  data: SignIn415
+  status: 415
+}
+
+export type signInResponse429 = {
+  data: SignIn429
+  status: 429
+}
+
+export type signInResponse500 = {
+  data: SignIn500
+  status: 500
+}
+
+export type signInResponseSuccess = (signInResponse200) & {
+  headers: Headers;
+};
+export type signInResponseError = (signInResponse400 | signInResponse401 | signInResponse403 | signInResponse413 | signInResponse415 | signInResponse429 | signInResponse500) & {
+  headers: Headers;
+};
+
+export type signInResponse = (signInResponseSuccess | signInResponseError)
+
+export const getSignInUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sign-in`
+}
+
+/**
+ * A wrong password, an unknown username and a disabled account all get `wrong_credentials`. `temporary_password_expired` is only sent when the password was right.
+ * @summary Sign in with a username and password
+ */
+export const signIn = async (signInBody: SignInBody, options?: RequestInit): Promise<signInResponse> => {
+
+  const res = await fetch(getSignInUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', signInBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: signInResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as signInResponse
+}
+
+
+
+export type signOutResponse204 = {
+  data: void
+  status: 204
+}
+
+export type signOutResponse400 = {
+  data: SignOut400
+  status: 400
+}
+
+export type signOutResponse403 = {
+  data: SignOut403
+  status: 403
+}
+
+export type signOutResponse413 = {
+  data: SignOut413
+  status: 413
+}
+
+export type signOutResponse415 = {
+  data: SignOut415
+  status: 415
+}
+
+export type signOutResponse500 = {
+  data: SignOut500
+  status: 500
+}
+
+export type signOutResponseSuccess = (signOutResponse204) & {
+  headers: Headers;
+};
+export type signOutResponseError = (signOutResponse400 | signOutResponse403 | signOutResponse413 | signOutResponse415 | signOutResponse500) & {
+  headers: Headers;
+};
+
+export type signOutResponse = (signOutResponseSuccess | signOutResponseError)
+
+export const getSignOutUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sign-out`
+}
+
+/**
+ * Also succeeds when nobody is signed in, such as when the session has expired.
+ * @summary End this session
+ */
+export const signOut = async ( options?: RequestInit): Promise<signOutResponse> => {
+
+  const res = await fetch(getSignOutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: signOutResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as signOutResponse
+}
+
+
+
+export type getCurrentUserResponse200 = {
+  data: GetCurrentUser200
+  status: 200
+}
+
+export type getCurrentUserResponse401 = {
+  data: GetCurrentUser401
+  status: 401
+}
+
+export type getCurrentUserResponse500 = {
+  data: GetCurrentUser500
+  status: 500
+}
+
+export type getCurrentUserResponseSuccess = (getCurrentUserResponse200) & {
+  headers: Headers;
+};
+export type getCurrentUserResponseError = (getCurrentUserResponse401 | getCurrentUserResponse500) & {
+  headers: Headers;
+};
+
+export type getCurrentUserResponse = (getCurrentUserResponseSuccess | getCurrentUserResponseError)
+
+export const getGetCurrentUserUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Also works for a user who is pending, or who has to change their password.
+ * @summary Get the user who is signed in
+ */
+export const getCurrentUser = async ( options?: RequestInit): Promise<getCurrentUserResponse> => {
+
+  const res = await fetch(getGetCurrentUserUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getCurrentUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getCurrentUserResponse
 }

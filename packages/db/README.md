@@ -15,9 +15,9 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
 ## Sample users
-`pnpm seed` adds an admin and two other users to the database that the API uses, creating or updating that first if needed. `src/seed.ts` has their names. They have no passwords yet, because sign-in doesn't exist.
+`pnpm seed` adds an admin and two other users to the database that the API uses, creating or updating that first if needed. `src/seed.ts` has their names. They all get the password in the environment variable `SEED_PASSWORD`, which has to follow the password rule. Without it, they get a random one, which is printed.
 
-It refuses if the database has any user who isn't one of these, by username and email together. It checks before it updates anything, so a database it refuses is unchanged. Running it again adds only the ones that are missing.
+It refuses if the database has any user who isn't one of these, by username and email together. It checks before it updates anything, so a database it refuses is unchanged. Running it again adds only the ones that are missing, but gives all of them the new password and signs them out.
 
 ## Changing the tables
 1. Change `src/schema/sqlite.ts` and `src/schema/postgres.ts` in the same way. A test fails if they differ.

@@ -1,0 +1,130 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { notFoundBody, type ErrorResponse } from '@cleffolio/contracts';
+import type { Database, User } from '@cleffolio/db';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set by the guards. Read it with `signedInUser`. */
+    user: User | null;
+  }
+}
+
+export const sessionCookie = 'cleffolio_session';
+
+const minute = 60_000;
+const hour = 60 * minute;
+/** With "Keep me signed in": how long a session lasts without use. */
+const idleLimit = 30 * 24 * hour;
+/** Without it: how long after signing in the session ends, if the browser hasn't closed by then. */
+const fixedLimit = 12 * hour;
+/** How much use goes unrecorded, so that a page with many requests doesn't write for each of them. */
+const recordUseEvery = minute;
+
+const fromNow = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
+
+/** A fast hash is enough, because a token is random and far too long to guess. */
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** The user that a guard let through. */
+export function signedInUser({ user }: FastifyRequest): User {
+  if (!user) throw new Error('The route has no guard');
+  return user;
+}
+
+export type Sessions = ReturnType<typeof createSessions>;
+
+export function createSessions(database: Database, { allowHttp }: { allowHttp: boolean }) {
+  const cookieOptions = {
+    path: '/',
+    httpOnly: true,
+    // Not `strict`, which would leave the cookie out when a sign-in provider sends the user back.
+    sameSite: 'lax',
+    secure: !allowHttp,
+  } as const;
+
+  function sendCookie(reply: FastifyReply, token: string, staysSignedIn: boolean): void {
+    // Without `maxAge`, the cookie ends with the browser.
+    const lifetime = staysSignedIn && { maxAge: idleLimit / 1000 };
+    reply.setCookie(sessionCookie, token, { ...cookieOptions, ...lifetime });
+  }
+
+  async function end(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    const token = request.cookies[sessionCookie];
+    if (token) await database.sessions.delete(hashToken(token));
+    reply.clearCookie(sessionCookie, cookieOptions);
+  }
+
+  /** The user whose session this is, if it hasn't ended. Counts as using it. */
+  async function findUser(request: FastifyRequest, reply: FastifyReply): Promise<User | undefined> {
+    const token = request.cookies[sessionCookie];
+    if (!token) return undefined;
+    const tokenHash = hashToken(token);
+    const session = await database.sessions.find(tokenHash);
+    const user = session && (await database.users.find(session.userId));
+    if (!user || user.status === 'disabled') return undefined;
+
+    const unused = idleLimit - (Date.parse(session.expiresAt) - Date.now());
+    if (session.staysSignedIn && unused >= recordUseEvery) {
+      await database.sessions.extend(tokenHash, fromNow(idleLimit));
+      // The browser counts the 30 days as well.
+      sendCookie(reply, token, true);
+    }
+    return user;
+  }
+
+  /** Lets in anyone who is signed in, even while they wait for approval. Few routes should. */
+  async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    request.user = (await findUser(request, reply)) ?? null;
+    if (request.user) return;
+    const body: ErrorResponse = { code: 'unauthenticated', message: 'Nobody is signed in' };
+    await reply.code(401).send(body);
+  }
+
+  async function requireSignedIn(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await requireSession(request, reply);
+    if (request.user?.status !== 'pending') return;
+    const body: ErrorResponse = {
+      code: 'account_pending',
+      message: 'An admin has not approved this account yet',
+    };
+    await reply.code(403).send(body);
+  }
+
+  async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await requireSignedIn(request, reply);
+    if (reply.sent || signedInUser(request).role === 'admin') return;
+    await reply.code(404).send(notFoundBody);
+  }
+
+  return {
+    /** Signs the user in, in place of anyone who was signed in here before. */
+    async start(
+      request: FastifyRequest,
+      reply: FastifyReply,
+      userId: string,
+      staysSignedIn: boolean,
+    ): Promise<void> {
+      await end(request, reply);
+      await database.sessions.deleteExpired();
+      const token = randomBytes(32).toString('base64url');
+      await database.sessions.create({
+        tokenHash: hashToken(token),
+        userId,
+        staysSignedIn,
+        expiresAt: fromNow(staysSignedIn ? idleLimit : fixedLimit),
+      });
+      sendCookie(reply, token, staysSignedIn);
+    },
+
+    end,
+
+    /**
+     * Guards, to use as a route's `onRequest`. That comes before the request is validated, so someone
+     * who isn't let in can't learn anything from a 400.
+     */
+    requireSession,
+    requireSignedIn,
+    requireAdmin,
+  };
+}

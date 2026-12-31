@@ -55,11 +55,15 @@ async function readUsers(config: DatabaseConfig): Promise<ExistingUser[]> {
 }
 
 /**
- * Adds the sample users that aren't there yet, and returns their usernames. If the database has any
- * other user, it may be one that people use, so it is left as it is, without even being updated.
+ * Adds the sample users that aren't there yet, and returns their usernames. All of them get a new
+ * password, including the ones already there, so that one password works for everyone. If the
+ * database has any other user, it may be one that people use, so it is left as it is, without even
+ * being updated.
  */
 export async function seedUsers(
   config: DatabaseConfig,
+  /** Hashes the password they get. Called for each of them, so that no two share a salt. */
+  hashPassword: () => Promise<string>,
 ): Promise<{ ok: true; added: string[] } | { ok: false; error: 'has_real_users' }> {
   const existing = await readUsers(config);
   const isSample = ({ username, email }: ExistingUser) =>
@@ -70,10 +74,17 @@ export async function seedUsers(
   try {
     const added: string[] = [];
     for (const sample of sampleUsers) {
-      if (existing.some(({ username }) => username === sample.username)) continue;
-      const result = await database.users.create(sample);
+      const passwordHash = await hashPassword();
+      const user = await database.users.findByUsername(sample.username);
+      const result = user
+        ? await database.users.update(user.id, { passwordHash })
+        : await database.users.create({ ...sample, passwordHash });
       if (!result.ok) throw new Error(`Can't add ${sample.username}: ${result.error}`);
-      added.push(sample.username);
+      if (user) {
+        await database.sessions.deleteForUser(user.id);
+      } else {
+        added.push(sample.username);
+      }
     }
     return { ok: true, added };
   } finally {

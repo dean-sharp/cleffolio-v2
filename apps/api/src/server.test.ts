@@ -6,7 +6,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createOpenApi, openApiFile } from './openapi.ts';
-import { createFolder, createTestServer } from './testing/server.ts';
+import { createFolder, createTestServer, sameOrigin } from './testing/server.ts';
 
 test('/api/meta says which versions there are', async () => {
   const { server } = await createTestServer();
@@ -79,6 +79,11 @@ test('Swagger UI is at /api/docs, and loads nothing from other sites', async () 
     '/api/meta',
     '/api/health/live',
     '/api/health/ready',
+    '/api/v1/auth/options',
+    '/api/v1/auth/setup',
+    '/api/v1/auth/sign-in',
+    '/api/v1/auth/sign-out',
+    '/api/v1/me',
   ]);
 });
 
@@ -99,12 +104,13 @@ function addTestRoute(server: FastifyInstance): void {
     handler: (request) => ({ ...request.body, ownerEmail: 'someone@example.com' }),
   });
 }
-const json = { 'content-type': 'application/json' };
+const json = { ...sameOrigin, 'content-type': 'application/json' };
 
 test('requests and responses follow the route’s schemas', async () => {
   const { server } = await createTestServer();
   addTestRoute(server);
-  const post = (url: string, payload: object) => server.inject({ method: 'POST', url, payload });
+  const post = (url: string, payload: object) =>
+    server.inject({ method: 'POST', url, headers: sameOrigin, payload });
 
   expect((await post('/api/v1/test/1', { title: 'Scales' })).json()).toEqual({ title: 'Scales' });
   for (const [response, where] of [
@@ -119,7 +125,12 @@ test('requests and responses follow the route’s schemas', async () => {
 test.each([
   { name: 'malformed JSON', headers: json, payload: '{"title":', status: 400 },
   { name: 'a large body', headers: json, payload: `"${'x'.repeat(100)}"`, status: 413 },
-  { name: 'another format', headers: { 'content-type': 'text/csv' }, payload: 'a', status: 415 },
+  {
+    name: 'another format',
+    headers: { ...sameOrigin, 'content-type': 'text/csv' },
+    payload: 'a',
+    status: 415,
+  },
 ])('$name gets the agreed error', async ({ headers, payload, status }) => {
   const { server } = await createTestServer();
   addTestRoute(server);
