@@ -113,10 +113,6 @@ export function createRepositories(db: Queries, { users, identities, sessions, s
 
       findByUsername,
 
-      list(): Promise<User[]> {
-        return run(db.select().from(users).orderBy(users.username));
-      },
-
       update(
         id: string,
         changes: Partial<NewUser>,

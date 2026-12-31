@@ -21,7 +21,7 @@ Music for tests, demos and trying the app by hand. All of it may be redistribute
 The words in the PDF are set in Newsreader and the music symbols in Leipzig. Parts of both fonts are embedded in it. Both have the SIL Open Font License, which allows that.
 
 ## Broken files
-The app must refuse each of these with a clear message, and carry on working.
+The app must handle each of these safely, and carry on working. The specs and the issues for uploading say which ones it refuses.
 
 | File | What is wrong | Source | Licence |
 |---|---|---|---|

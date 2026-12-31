@@ -1,42 +1,48 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { Database } from './repositories.ts';
+import { writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test } from 'vitest';
+import { DatabaseStartupError } from './errors.ts';
+import type { NewUser } from './repositories.ts';
 import { seedUsers } from './seed.ts';
-import { testDatabases, type TestDatabase } from './testing/databases.ts';
+import { createSqlite, testDatabases, type TestDatabase } from './testing/databases.ts';
 
 const everyone = ['sample-admin', 'sample-anna', 'sample-ben'];
 
-describe.each(testDatabases)('$name', ({ skip, create }) => {
+describe.each(testDatabases)('$name', ({ name, skip, create }) => {
   describe.skipIf(skip)('sample users', () => {
     let testDatabase: TestDatabase;
-    let db: Database;
 
     beforeEach(async () => {
       testDatabase = await create();
-      db = await testDatabase.open();
     });
     afterEach(async () => {
-      await db.close();
       await testDatabase.remove();
     });
 
-    test('an admin and two users are added to an empty database', async () => {
-      expect(await seedUsers(db)).toEqual({ ok: true, added: everyone });
-      const users = await db.users.list();
-      expect(users.map(({ username, role, status }) => [username, role, status])).toEqual([
-        ['sample-admin', 'admin', 'active'],
-        ['sample-anna', 'user', 'active'],
-        ['sample-ben', 'user', 'active'],
+    const readUsers = () => testDatabase.query('SELECT * FROM users ORDER BY username');
+
+    async function addUser(user: Pick<NewUser, 'username' | 'email'>): Promise<void> {
+      const db = await testDatabase.open();
+      await db.users.create({ ...user, role: 'admin', status: 'active' });
+      await db.close();
+    }
+
+    test('an admin and two users are added to a new database', async () => {
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: true, added: everyone });
+      expect(await readUsers()).toMatchObject([
+        { username: 'sample-admin', role: 'admin', status: 'active' },
+        { username: 'sample-anna', role: 'user', status: 'active' },
+        { username: 'sample-ben', role: 'user', status: 'active' },
       ]);
     });
 
     test('running it again only adds the ones that are missing', async () => {
-      await seedUsers(db);
-      const before = await db.users.list();
-      expect(await seedUsers(db)).toEqual({ ok: true, added: [] });
-      expect(await db.users.list()).toEqual(before);
+      await seedUsers(testDatabase.config);
+      const before = await readUsers();
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: true, added: [] });
+      expect(await readUsers()).toEqual(before);
 
-      await db.users.delete(before[1]?.id ?? '');
-      expect(await seedUsers(db)).toEqual({ ok: true, added: ['sample-anna'] });
+      await testDatabase.query("DELETE FROM users WHERE username = 'sample-anna'");
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: true, added: ['sample-anna'] });
     });
 
     test.each([
@@ -44,18 +50,37 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       ['someone with a sample username', { username: 'sample-anna', email: 'a@b.example' }],
       ['someone with a sample username and no email', { username: 'sample-anna' }],
     ])('a database with %s is left as it was', async (_who, person) => {
-      await db.users.create({ ...person, role: 'admin', status: 'active' });
-      const before = await db.users.list();
-      expect(await seedUsers(db)).toEqual({ ok: false, error: 'has_real_users' });
-      expect(await db.users.list()).toEqual(before);
+      await addUser(person);
+      const before = await readUsers();
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: false, error: 'has_real_users' });
+      expect(await readUsers()).toEqual(before);
     });
 
     test('a real user beside the sample ones is enough to refuse', async () => {
-      await seedUsers(db);
-      await db.users.delete((await db.users.findByUsername('sample-ben'))?.id ?? '');
-      await db.users.create({ username: 'zoe', role: 'user', status: 'pending' });
-      expect(await seedUsers(db)).toEqual({ ok: false, error: 'has_real_users' });
-      expect(await db.users.findByUsername('sample-ben')).toBeUndefined();
+      await seedUsers(testDatabase.config);
+      await testDatabase.query("DELETE FROM users WHERE username = 'sample-ben'");
+      await addUser({ username: 'zoe' });
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: false, error: 'has_real_users' });
+      expect(await readUsers()).toHaveLength(3);
+    });
+
+    test('a database with a real user isn’t updated either', async () => {
+      await addUser({ username: 'zoe' });
+      // As it would be if the app's newest migration hadn't been applied yet.
+      const migrations =
+        name === 'sqlite' ? '__drizzle_migrations' : 'drizzle.__drizzle_migrations';
+      await testDatabase.query(`DELETE FROM ${migrations}`);
+
+      expect(await seedUsers(testDatabase.config)).toEqual({ ok: false, error: 'has_real_users' });
+      expect(await testDatabase.query(`SELECT * FROM ${migrations}`)).toEqual([]);
     });
   });
+});
+
+test('a file that isn’t a database is explained', async () => {
+  const testDatabase = createSqlite();
+  onTestFinished(() => testDatabase.remove());
+  await (await testDatabase.open()).close();
+  writeFileSync(testDatabase.file, 'not a database'.repeat(100));
+  await expect(seedUsers(testDatabase.config)).rejects.toThrow(DatabaseStartupError);
 });

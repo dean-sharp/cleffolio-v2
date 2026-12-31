@@ -48,6 +48,11 @@ test.each(files)('%s has the content its name says, unless that is what is wrong
   expect(read(file).toString('latin1', 0, signature.length)).toBe(signature);
 });
 
+test('no Guitar Pro 5 file claims rights that its licence gives away', () => {
+  const claims = files.filter((file) => file.endsWith('.gp5') && read(file).includes('All Rights'));
+  expect(claims).toEqual([]);
+});
+
 test('the scan has no text or fonts, unlike the other PDF', () => {
   expect(read('music/prelude-in-c.pdf').includes('/Font')).toBe(true);
   expect(read('music/prelude-in-c-scan.pdf').includes('/Font')).toBe(false);

@@ -20,7 +20,7 @@ test('it uses the API’s database, and refuses once that has a real user', asyn
   expect(await seed(env)).toMatchObject({ ok: true });
 
   const database = await openDatabase(readConfig(env).database);
-  expect(await database.users.list()).toHaveLength(3);
+  expect(await database.users.findByUsername('sample-admin')).toBeDefined();
   await database.users.create({ username: 'zoe', role: 'user', status: 'active' });
   await database.close();
   expect(await seed(env)).toMatchObject({ ok: false });
