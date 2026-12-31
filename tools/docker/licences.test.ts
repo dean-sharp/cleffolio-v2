@@ -50,6 +50,12 @@ test('a package without a text is refused', () => {
   expect(() => collect({ 'README.md': '' })).toThrow('No licence text in @a/b@1.2.3');
 });
 
+test('a package with a text only for something inside it is refused', () => {
+  expect(() => collect({ 'dist/font/Font-OFL.txt': 'font licence' })).toThrow(
+    'No licence text in @a/b@1.2.3',
+  );
+});
+
 test('an added text for a version that isn’t used is refused', () => {
   write('added/@a__b@1.2.2.txt', 'old licence');
   expect(() => collect({ LICENSE: 'own licence' })).toThrow('@a__b@1.2.2.txt');

@@ -9,7 +9,10 @@ RUN pnpm fetch
 
 FROM packages AS build
 COPY . .
-RUN pnpm install --offline --frozen-lockfile
+# alphaTab's newer sounds have a licence that CLAUDE.md doesn't allow. Nothing uses them, so they are
+# removed: here for the web app and the list of licences, and below for the API.
+RUN pnpm install --offline --frozen-lockfile \
+  && rm node_modules/.pnpm/@coderline+alphatab@*/node_modules/@coderline/alphatab/dist/soundfont/default*
 RUN pnpm build
 RUN pnpm exec node tools/docker/licences.ts /THIRD-PARTY-LICENCES.txt
 # The Node.js that package.json pins, which pnpm has downloaded.
@@ -20,7 +23,8 @@ RUN node="$(dirname "$(dirname "$(readlink -f node_modules/.bin/node)")")" \
 FROM packages AS api
 COPY . .
 RUN rm -rf node_modules \
-  && pnpm install --offline --frozen-lockfile --prod --filter "@cleffolio/api..."
+  && pnpm install --offline --frozen-lockfile --prod --filter "@cleffolio/api..." \
+  && rm node_modules/.pnpm/@coderline+alphatab@*/node_modules/@coderline/alphatab/dist/soundfont/default*
 
 # Debian has no package for Bravura. Without it, music symbols in thumbnails come out as garbage.
 # The same version as in .devcontainer/Dockerfile.

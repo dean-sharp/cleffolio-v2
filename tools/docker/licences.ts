@@ -46,6 +46,8 @@ function textsIn(folder: string): string[] {
     .map((file) => readFileSync(file, 'utf8').trim());
 }
 
+const hasOwnText = (folder: string) => readdirSync(folder).some((file) => licenceFile.test(file));
+
 /** One text with the licence of every package. Throws if a package has none. */
 export function collectLicences(packages: Package[], addedFolder = addedTexts): string {
   const unused = new Set(readdirSync(addedFolder).filter((file) => file.endsWith('.txt')));
@@ -55,9 +57,12 @@ export function collectLicences(packages: Package[], addedFolder = addedTexts): 
     const title = titleOf(item);
     const texts = textsIn(item.folder);
     const added = `${title.replace('/', '__')}.txt`;
-    if (unused.delete(added))
+    if (unused.delete(added)) {
       texts.push(readFileSync(path.join(addedFolder, added), 'utf8').trim());
-    if (texts.length === 0) missing.push(title);
+    } else if (!hasOwnText(item.folder)) {
+      // A text deeper inside can be for something else, such as a font.
+      missing.push(title);
+    }
     return [`${'='.repeat(80)}\n${title}\nLicence: ${item.licence}\n${'='.repeat(80)}`, ...texts];
   });
 

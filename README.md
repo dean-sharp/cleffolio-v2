@@ -29,7 +29,7 @@ The first start builds the image, which takes a few minutes. Then the app is at 
 - **Settings** are in `.env`, including how to use PostgreSQL instead of SQLite. For Traefik, follow the comments in `docker-compose.yml` as well. Run `docker compose up -d` after a change.
 - **Your data** is in a Docker volume, `cleffolio_data`, and stays when the container is removed or replaced. `docker compose down --volumes` deletes it.
 - **To update**, run `git pull`, then `docker compose up -d --build`.
-- **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, and Node.js in `/usr/local/share/doc/node`.
+- **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, Node.js in `/usr/local/share/doc/node`, and the Bravura font in `/usr/local/share/fonts/bravura`.
 
 ## Development
 The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.

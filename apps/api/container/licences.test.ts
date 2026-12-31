@@ -66,3 +66,17 @@ void test('Cleffolio, Node.js and Bravura have theirs', () => {
     assert.ok(readFileSync(file, 'utf8').includes(text), file);
   }
 });
+
+void test('alphaTab’s newer sounds, whose licence is not allowed, are left out', () => {
+  const files = readdirSync(app, { recursive: true, encoding: 'utf8' });
+  const sounds = files.filter((file) => /\.sf[23]$/.test(file)).map((file) => path.basename(file));
+  // The older ones are allowed. Finding them shows that this looks in the right place.
+  assert.ok(sounds.includes('sonivox.sf3'));
+  // The web app's build adds a hash to the name.
+  assert.deepEqual(
+    sounds.filter((file) => !file.startsWith('sonivox')),
+    [],
+  );
+  const licences = readFileSync(path.join(app, 'THIRD-PARTY-LICENCES.txt'), 'utf8');
+  assert.ok(!licences.includes('GeneralUser GS'));
+});
