@@ -34,6 +34,28 @@ export type InvalidRequest = z.infer<typeof invalidRequest>;
 /** 401: nobody is signed in. */
 export const unauthenticated = errorResponse('unauthenticated');
 
+/** 403: the change didn't come from the app itself, so another site may have caused it. */
+export const csrfFailed = errorResponse('csrf_failed');
+
+/** 403: signed in, but an admin hasn't approved the account yet. */
+export const accountPending = errorResponse('account_pending');
+
+/** 403: signed in with a temporary password, which has to be replaced first. */
+export const passwordChangeRequired = errorResponse('password_change_required');
+
+/** Every 403 of a route that only reads. */
+export const accountNotReady = z.discriminatedUnion('code', [
+  accountPending,
+  passwordChangeRequired,
+]);
+
+/** Every 403 of a route that changes something. */
+export const changeRefused = z.discriminatedUnion('code', [
+  csrfFailed,
+  accountPending,
+  passwordChangeRequired,
+]);
+
 /**
  * 404: it doesn't exist, or this user isn't allowed to have it or do this to it. The message is part
  * of the schema so that no route can word the two cases differently.
@@ -51,3 +73,14 @@ export const unsupportedMediaType = errorResponse('unsupported_media_type');
 
 /** 500: something went wrong in the server. The details are only in the log. */
 export const internalError = errorResponse('internal_error');
+
+/**
+ * What any route that changes something can send, whatever it does. Fastify reads the body of such a
+ * request even when the route takes none.
+ */
+export const changeErrors = {
+  400: invalidRequest,
+  413: bodyTooLarge,
+  415: unsupportedMediaType,
+  500: internalError,
+} as const;

@@ -6,6 +6,7 @@ import { z } from 'zod';
  */
 export const fieldLimits = {
   username: { min: 3, max: 32 },
+  displayName: { min: 1, max: 50 },
   email: { max: 254 },
   title: { min: 1, max: 200 },
   credit: { max: 200 },
@@ -70,6 +71,8 @@ export const field = {
   username: singleLine(fieldLimits.username)
     .regex(/^[A-Za-z0-9._-]*$/, 'Must contain only letters a to z, numbers, ".", "_" and "-"')
     .toLowerCase(),
+  /** The name other people see. */
+  displayName: singleLine(fieldLimits.displayName),
   email: singleLine(fieldLimits.email)
     .regex(emailAddress, 'Must be a valid email address')
     // `email` would mean ASCII only.

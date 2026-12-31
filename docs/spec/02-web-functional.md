@@ -109,7 +109,7 @@ When no users exist, the app shows a setup step. The first account, whether crea
 - Up to 128 characters. Spaces are allowed and count as symbols.
 - The same rule applies everywhere a password is set: setup, change password, temporary passwords and the recovery script.
 - The form shows which requirements are met as the user types.
-- Users can change their own password, which needs the current one and signs out their other sessions.
+- Users can change their own password, which needs the current one and signs out their other sessions. The new password can't be the same as the current one.
 - Without SMTP, an admin resets a user's password by setting a temporary one, which ends their sessions. The user must change it at next login.
 - A temporary password expires after 7 days. This includes one set by the recovery script.
 - Admin lock-out recovery: a command-line script inside the container resets an admin account's password, or promotes a user to admin. It is run with `docker exec` and documented in the README.

@@ -284,7 +284,14 @@ test('the definition gives the OpenAPI document', async () => {
       }),
     ]) as unknown,
   });
-  expect(Object.keys(operation?.responses ?? {})).toEqual(['200', '400', '401', '404', '500']);
+  expect(Object.keys(operation?.responses ?? {})).toEqual([
+    '200',
+    '400',
+    '401',
+    '403',
+    '404',
+    '500',
+  ]);
   expect(operation?.responses['200']).toMatchObject({
     content: {
       'application/json': {

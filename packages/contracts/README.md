@@ -27,6 +27,7 @@ The shape of every API request and response. Each route is defined once here, wi
 | Schema | For |
 |---|---|
 | `field.username` | Usernames. Gives back lower case |
+| `field.displayName` | Display names, which are what other people see |
 | `field.email` | Email addresses |
 | `field.title` | The title of a piece or book |
 | `field.credit` | Composer, arranger, source, and a book's author, publisher or teacher |
@@ -52,24 +53,36 @@ const piece = z.object({ title: field.title, composer: field.credit.nullable() }
 - The schemas remove spaces at each end, so use the parsed value, not the one that was sent.
 - In a form, check with the same schema and show its message. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
 - Don't set `maxlength` on an input. The browser would cut off pasted text without saying so.
-- Password rules aren't here. They are in `docs/spec/02-web-functional.md`.
+
+### Passwords
+The rule in `docs/spec/02-web-functional.md` 6 is in `src/password.ts`. Use `password` wherever one is set. Use `existingPassword` where one is checked, such as at sign-in.
+
+In a form, `passwordRequirements` has the list to show, and `checkPassword(text)` says which of them are met. Send the text exactly as typed: spaces count, and are never trimmed.
 
 ## Errors
 | Status | Schema | When |
 |---|---|---|
 | 400 | `invalidRequest` | The request can't be read, such as malformed JSON, or doesn't match the schema. `issues` says what is wrong |
 | 401 | `unauthenticated` | Nobody is signed in |
+| 403 | `accountNotReady` | Signed in, but still waiting for approval or using a temporary password. For routes that only read |
+| 403 | `changeRefused` | The same, or the request failed CSRF protection. For routes that change something |
 | 404 | `notFound` | It doesn't exist, **or this user isn't allowed** |
 | 413 | `bodyTooLarge` | The body is bigger than the server accepts. For routes with a body |
 | 415 | `unsupportedMediaType` | The body isn't in a format the route accepts. For routes with a body |
 | 500 | `internalError` | A fault in the server. The cause is logged, never sent |
 
-For a failure the caller can act on, add a code to the route, such as `409: errorResponse('email_taken')`.
+A route that changes something can always send 400, 413, 415 and 500, even if it takes no body. Spread `changeErrors` to list them.
+
+For a failure the caller can act on, add a code to the route, such as `409: errorResponse('email_taken')`. For several with one status, use `z.discriminatedUnion('code', [errorResponse('…'), errorResponse('…')])`.
+
+A wrong current password is a 409, not a 401, because a 401 tells the app that the session has ended.
+
+For a response with nothing in it, use `204: z.null()` and `reply.code(204).send(null)`.
 
 ### Not found and not allowed
 They must look identical, or the difference tells the caller that something exists.
 - Send `reply.code(404).send(notFoundBody)` for both. Any other wording fails to compile, and fails to send.
-- There is no "forbidden" error. This includes someone who can see a piece but not change it, and a user calling an admin route.
+- There is no "forbidden" error. This includes someone who can see a piece but not change it, and a user calling an admin route: both get the 404. A 403 is only ever about the caller's own account or the request itself, and is checked before anything else.
 - Check access before any check that depends on what is stored, such as a 409.
 - Don't put the reason in a header. Log it, with IDs only.
 

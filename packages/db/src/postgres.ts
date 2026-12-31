@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
@@ -33,5 +34,15 @@ export async function openPostgres(
       `Can't connect to or update the PostgreSQL database: ${toSafeError(error).message}. It has not been changed.`,
     );
   }
-  return { ...createRepositories(db, schema), close: () => pool.end() };
+  const repositories = createRepositories(db, schema, (statements) =>
+    db.transaction(async (transaction) => {
+      // Two statements at the same moment wouldn't see each other's changes. This lets others read,
+      // but not write.
+      await transaction.execute(sql`lock table ${schema.users} in share row exclusive mode`);
+      const results: unknown[] = [];
+      for (const statement of statements(transaction)) results.push(await statement);
+      return results as never;
+    }),
+  );
+  return { ...repositories, close: () => pool.end() };
 }

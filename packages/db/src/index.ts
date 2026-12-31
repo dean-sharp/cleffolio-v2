@@ -6,11 +6,15 @@ export { DatabaseError, DatabaseStartupError } from './errors.ts';
 export type {
   Database,
   Identity,
+  NewIdentity,
   NewUser,
   Repositories,
   Session,
   User,
+  UserListQuery,
+  UserStatus,
   UserTaken,
+  UserWithIdentities,
 } from './repositories.ts';
 
 export type DatabaseConfig = SqliteConfig | PostgresConfig;

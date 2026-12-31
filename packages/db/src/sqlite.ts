@@ -45,9 +45,19 @@ export async function openSqlite(
 
   // The repositories are written once, against the PostgreSQL types. The two schemas are checked to
   // be the same, and the tests run on both databases, which is what makes this cast safe.
+  const db = drizzle(client) as unknown as Queries;
   const repositories = createRepositories(
-    drizzle(client) as unknown as Queries,
+    db,
     schema as unknown as Tables,
+    // Drizzle's own transaction can't wait for the repositories, so this runs the statements without
+    // waiting. `immediate` keeps out other programs, such as a script run beside the app.
+    (statements) =>
+      new Promise((resolve) => {
+        const runAll = client.transaction(() =>
+          statements(db).map((statement) => (statement as unknown as { all(): unknown }).all()),
+        );
+        resolve(runAll.immediate() as never);
+      }),
   );
   return {
     ...repositories,

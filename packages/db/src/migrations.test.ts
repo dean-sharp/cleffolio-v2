@@ -17,6 +17,7 @@ import { createSqlite, testDatabases, type TestDatabase } from './testing/databa
 import {
   migrationsFolder,
   readJournal,
+  withFirstMigrations,
   withNextMigration,
   type Dialect,
 } from './testing/migrations.ts';
@@ -73,6 +74,82 @@ describe.each(testDatabases)('$name', ({ name, skip, create }) => {
       expect(await testDatabase.query('SELECT * FROM extra')).toEqual([]);
     });
 
+    test('adding the account columns keeps the users and sessions there are', async () => {
+      await (await testDatabase.open(withFirstMigrations(name, 1))).close();
+      const created = '2026-12-30T10:00:00.000Z';
+      const expiresAt = '2999-01-01T00:00:00.000Z';
+      for (const sql of [
+        `INSERT INTO users (id, username, email, password_hash, role, status, must_change_password, created_at)
+         VALUES ('1', 'anna', 'anna@example.com', 'hash', 'admin', 'active', true, '${created}'),
+                ('2', 'zoë', NULL, NULL, 'user', 'pending', false, '${created}')`,
+        `INSERT INTO identities VALUES ('i', '2', 'https://id.example', 'zoe', '${created}')`,
+        `INSERT INTO sessions VALUES ('a', '1', '${created}', '${expiresAt}'),
+                                     ('z', '2', '${created}', '${expiresAt}')`,
+      ]) {
+        await testDatabase.query(sql);
+      }
+
+      const db = await testDatabase.open();
+      try {
+        const added = {
+          passwordChangedAt: null,
+          temporaryPasswordExpiresAt: null,
+          theme: 'device',
+        };
+        expect(await db.users.find('1')).toEqual({
+          id: '1',
+          username: 'anna',
+          displayName: 'anna',
+          email: 'anna@example.com',
+          passwordHash: 'hash',
+          role: 'admin',
+          status: 'active',
+          mustChangePassword: true,
+          createdAt: created,
+          ...added,
+        });
+        expect(await db.users.find('2')).toEqual({
+          id: '2',
+          username: 'zoë',
+          displayName: 'zoë',
+          email: null,
+          passwordHash: null,
+          role: 'user',
+          status: 'pending',
+          mustChangePassword: false,
+          createdAt: created,
+          ...added,
+        });
+        for (const [tokenHash, userId] of [
+          ['a', '1'],
+          ['z', '2'],
+        ] as const) {
+          expect(await db.sessions.find(tokenHash)).toEqual({
+            tokenHash,
+            userId,
+            staysSignedIn: false,
+            createdAt: created,
+            expiresAt,
+          });
+        }
+        expect(await db.identities.find('https://id.example', 'zoe')).toMatchObject({
+          userId: '2',
+        });
+
+        // The table was made again in SQLite. Its rules have to be there too.
+        const copy = { username: 'ANNA', role: 'user', status: 'active' } as const;
+        expect(await db.users.create(copy)).toEqual({ ok: false, error: 'username_taken' });
+        expect(
+          await db.users.create({ ...copy, username: 'ben', email: 'Anna@example.com' }),
+        ).toEqual({ ok: false, error: 'email_taken' });
+        await db.users.delete('2');
+        expect(await db.sessions.find('z')).toBeUndefined();
+        expect(await db.identities.find('https://id.example', 'zoe')).toBeUndefined();
+      } finally {
+        await db.close();
+      }
+    });
+
     test('a migration that fails throws a clear error and changes nothing', async () => {
       await (await testDatabase.open()).close();
       const broken = withNextMigration(
@@ -103,7 +180,12 @@ describe('sqlite', () => {
     const result = await db.users.create({ username: 'anna', role: 'admin', status: 'active' });
     if (!result.ok) throw new Error(result.error);
     const expiresAt = '2999-01-01T00:00:00.000Z';
-    await db.sessions.create({ tokenHash: 'a', userId: result.user.id, expiresAt });
+    await db.sessions.create({
+      tokenHash: 'a',
+      userId: result.user.id,
+      staysSignedIn: true,
+      expiresAt,
+    });
     await db.close();
   }
 
@@ -124,9 +206,9 @@ describe('sqlite', () => {
     await (await testDatabase.open(good)).close();
 
     // One, although two migrations were tried.
-    expect(backups()).toEqual(['before-migration-0001.sqlite']);
+    expect(backups()).toEqual(['before-migration-0002.sqlite']);
     const backup = new BetterSqlite3(
-      path.join(testDatabase.backupFolder, 'before-migration-0001.sqlite'),
+      path.join(testDatabase.backupFolder, 'before-migration-0002.sqlite'),
     );
     expect(backup.prepare('SELECT username FROM users').all()).toEqual([{ username: 'anna' }]);
     expect(backup.pragma('integrity_check', { simple: true })).toBe('ok');
