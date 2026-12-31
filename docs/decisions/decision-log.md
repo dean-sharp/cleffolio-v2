@@ -92,6 +92,19 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-086 | 2026-12-29 | BlueOak-1.0.0 and CC-BY-4.0 licences accepted for development tools that aren't shipped with the app | Needed by the lint tooling. The rule is in `CLAUDE.md` |
 | D-087 | 2026-12-30 | Every text field has one agreed limit, used by the API and the forms. Text that is too long is refused, never cut off silently, except details read from an uploaded file, which are shortened to fit | See "Field limits" in `docs/spec/01-domain-model.md` |
 | D-088 | 2026-12-30 | BlueOak-1.0.0 licence accepted in the shipped app as well as in development tools. CC-BY-4.0 stays allowed for development tools only | Widens D-086. Needed by the plugins that serve the web app and Swagger UI. The rule is in `CLAUDE.md` |
+| D-089 | 2026-12-31 | Sessions last 30 days from last use with "Keep me signed in" (the default); without it they end with the browser, or after 12 hours | |
+| D-090 | 2026-12-31 | 5 failed sign-ins for a username from one address, or 20 from one address, block it for 15 minutes. Accounts are never locked for everyone | |
+| D-091 | 2026-12-31 | Temporary passwords expire after 7 days | |
+| D-092 | 2026-12-31 | Users can't delete their own account; admins delete accounts, though not their own | |
+| D-093 | 2026-12-31 | Uploads are limited to 100 MB a file and 200 pages an image edition by default. Admins can change both | |
+| D-094 | 2026-12-31 | Key is picked from a fixed list; time signature is typed as two numbers and checked | |
+| D-095 | 2026-12-31 | Style is free text with autocomplete | |
+| D-096 | 2026-12-31 | The instrument list starts with the 28 in the domain model | |
+| D-097 | 2026-12-31 | In filters, several instruments match any; several tags match all | |
+| D-098 | 2026-12-31 | "Last opened" is recorded per user and seen by no one else | |
+| D-099 | 2026-12-31 | Users have a display name, separate from the username, which is what other people see | |
+| D-100 | 2026-12-31 | `ALLOW_HTTP` is off by default, but on in the basic example Docker setup so it works before HTTPS is set up | |
+| D-101 | 2026-12-31 | Linking or unlinking a sign-in provider needs the current password | |
 
 ## Pending
 Nothing at the moment.

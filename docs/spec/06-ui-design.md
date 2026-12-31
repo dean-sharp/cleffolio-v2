@@ -1,7 +1,7 @@
 # UI Design
 
 Status: Agreed 2026-12-29
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 The mockups are the images in `docs/design/`.
 
@@ -62,7 +62,9 @@ All are drawn for all three devices unless noted.
 
 Details worth noticing in the drawings:
 - A new share shows as a dismissible strip at the top of the library.
-- In admin settings, only the upload size can be changed. Sign-in and mail server settings are read-only.
+- In admin settings, only the upload size and the page limit can be changed. Sign-in and mail server settings are read-only. The page limit isn't drawn.
+- Sign-in has a "Keep me signed in" box, ticked by default. It isn't drawn.
+- Names of people are display names. The admin screens also show the username, and deleting a user means typing it. Changing your display name in settings isn't drawn.
 - The backups screen says that music files aren't included and that a backup holds everyone's titles.
 - Retired instruments are listed below the others, with "Bring back". Difficulty levels work the same way.
 
