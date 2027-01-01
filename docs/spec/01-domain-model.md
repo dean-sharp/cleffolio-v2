@@ -1,12 +1,12 @@
 # Domain Model
 
 Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29; field limits added 2026-12-30)
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Entities
 
 ### User
-- Local credentials and/or linked OIDC identities
+- Either a password or an OIDC identity, never both. See `02-web-functional.md` 6
 - displayName: the name other people see. Not unique. Starts as the name from the OIDC provider, or the username
 - username (unique ignoring case), email (optional, unique ignoring case)
 - Role: `admin` | `user`
@@ -15,7 +15,7 @@ Last updated: 2026-12-31
 ### Piece
 A musical work, such as a score or a song. Owned by exactly one user.
 - title, description
-- composer (free text, with autocomplete from values already used on pieces this user can see, so it never reveals other people's uploads)
+- composer (free text, with autocomplete from values already used on pieces this user can see, so it never reveals other people's uploads). Shown in full, sorted by surname: the part before the first comma, or else the last word
 - style/genre (free text, with autocomplete in the same way)
 - source/book (free text)
 - bookId, pages (optional): set when the piece is in one of the user's printed books. See Book.
@@ -29,10 +29,10 @@ A piece has at least one edition, or a book, or both. A piece with no editions i
 A version of a piece in one format: an original PDF, an easy arrangement, a MusicXML transcription, a GP tab, and so on.
 - name (e.g. "Original", "Easy piano arrangement")
 - format: `pdf` | `images` | `musicxml` | `guitarpro`
-- kind: `score` | `part` | `tab` | `lead-sheet`
+- kind: `score` | `part` | `tab` | `lead-sheet`, shown as "Type". Starts as `tab` for Guitar Pro and `score` for other formats, and can be changed
 - arranger (free text, with autocomplete in the same way)
 - instruments (many-to-many with Instrument)
-- key: one of a fixed list of the major and minor keys
+- key: one of a fixed list of 15 major and 15 minor keys. Modes are left empty
 - time signature: two numbers, such as `7/8`, with common ones suggested. The top is 1 to 32; the bottom is 1, 2, 4, 8, 16 or 32
 - difficulty (reference to DifficultyLevel)
 
@@ -41,6 +41,9 @@ A physical file belonging to an edition.
 - `images` editions: one or more files, ordered by page number
 - every other format: exactly one file
 - stores path, MIME type, size, hash (for integrity only, not deduplication), page order
+
+### Upload
+A file that has been uploaded and checked, but not yet saved as part of a piece. Belongs to one user. Removed when saved or discarded, and after 24 hours.
 
 ### Thumbnail
 Derived from the primary edition's first page. Cached, and regenerated when missing. See `03-viewer-playback.md`.
@@ -130,6 +133,7 @@ App-managed storage is keyed by immutable IDs, so renaming a piece or composer n
 
 ```
 /data/library/<pieceId>/<editionId>/<fileId>.<ext>
+/data/uploads/   files waiting to be saved
 /data/cache/        thumbnails and other derived files
 /data/backups/      database backups
 /data/db/           SQLite database

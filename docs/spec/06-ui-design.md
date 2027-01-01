@@ -68,6 +68,13 @@ Details worth noticing in the drawings:
 - The backups screen says that music files aren't included and that a backup holds everyone's titles.
 - Retired instruments are listed below the others, with "Bring back". Difficulty levels work the same way.
 
+Differences from the drawings:
+- Settings has no "Unlink". A provider account shows which provider it uses, with no email or password change.
+- Upload and edit have a "Type" field, which isn't drawn.
+- Upload review shows a format icon, not a thumbnail.
+- A missing composer is a hint, not something that must be fixed.
+- Composers are shown in full, though some drawings show only the surname.
+
 Not drawn: adding a piece to a book (same form as "What did you practise?"), small confirmations, and error, empty and loading states. Each task that builds a screen must cover those states.
 
 ## Tokens
