@@ -137,4 +137,12 @@ describe('the test language', () => {
     expect(t('fieldErrors.too_short', { count: 3 })).toContain('3');
     expect(t('fieldErrors.too_short', { count: 3 })).not.toMatch(/[a-z]/i);
   });
+
+  test('covers dates, whose words come from the browser', async () => {
+    await startTestLanguage();
+    expect(formatDate('2026-12-29')).toMatch(/^[^a-z]*$/i);
+    expect(formatDate('2026-12-29')).toContain('2026');
+    await i18next.changeLanguage('en-GB');
+    expect(formatDate('2026-12-29')).toBe('29 December 2026');
+  });
 });

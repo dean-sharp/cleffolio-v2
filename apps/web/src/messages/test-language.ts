@@ -1,5 +1,6 @@
 import i18next from 'i18next';
 import enGB from './en-GB.json';
+import { addMadeUpLanguage } from './formats.ts';
 
 /** The code that browsers and other tools use for English with made-up accents. */
 export const testLanguage = 'en-XA';
@@ -40,6 +41,7 @@ const disguiseAll = (messages: Messages): Messages =>
 
 export async function startTestLanguage(): Promise<void> {
   i18next.addResourceBundle(testLanguage, 'translation', disguiseAll(enGB));
+  addMadeUpLanguage(testLanguage, disguise);
   await i18next.changeLanguage(testLanguage);
 }
 

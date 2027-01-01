@@ -98,6 +98,12 @@ test('wording can’t be typed into a screen', { timeout: 30_000 }, async () => 
     `set({ label: 'Title' })`,
     `set({ username: 'Enter your username' })`,
     `(document.title = 'Library')`,
+    `() => { const label = busy ? name : 'Save'; return <p>{label}</p>; }`,
+    `() => { const action = 'Save'; return <p>{action}</p>; }`,
+    `() => { const action = 'Save'; return <X hint={action} />; }`,
+    `() => { const labels = ['Save']; return labels; }`,
+    `<p>{['Save'].map((word) => <b key={word}>{word}</b>)}</p>`,
+    `() => { const words = ['Save']; return <p>{words.map((word) => word)}</p>; }`,
   ];
   const allowed = [
     `<p>{t('common.loadingStatus')}</p>`,
@@ -106,6 +112,9 @@ test('wording can’t be typed into a screen', { timeout: 30_000 }, async () => 
     '<a href="/more">{name}</a>',
     '<path d="M4 4h4v16H4zM8 4h4v16H8z" />',
     `new Error('This is for a developer')`,
+    `<p>{['/more', '/books'].map((to) => <a key={to} href={to}>{name}</a>)}</p>`,
+    `() => { const label = t('common.loadingStatus'); return <p>{label}</p>; }`,
+    `() => { const { length: size } = 'Save'; return <p>{size}</p>; }`,
   ];
   expect(await rulesBrokenBy([...typed, ...allowed])).toEqual({
     ...each(typed, 'cleffolio/typed-wording'),
@@ -121,6 +130,8 @@ test('a message needs a name that exists and all its values', { timeout: 30_000 
     `t('browserTab.title', { pageTitle: busy ? name : undefined })`,
     `t('browserTab.title', busy ? { pageTitle: name } : {})`,
     `t('fieldErrors.too_short')`,
+    `t(['browserTab.title'])`,
+    `t(name as never)`,
     '<Trans i18nKey="browserTab.title" />',
   ];
   const right = [
@@ -136,8 +147,17 @@ test('a message needs a name that exists and all its values', { timeout: 30_000 
 });
 
 test('a screen can’t show the message of an error', { timeout: 30_000 }, async () => {
-  expect(await rulesBrokenBy(['<p>{error.message}</p>', '<p>{error.code}</p>'])).toEqual({
-    '<p>{error.message}</p>': ['no-restricted-syntax'],
-    '<p>{error.code}</p>': [],
+  const wrong = [
+    '<p>{error.message}</p>',
+    `<p>{error['message']}</p>`,
+    '() => { const { message } = error; return message; }',
+    `() => { const { 'message': text } = error; return text; }`,
+    '<p>{String(error)}</p>',
+    '<p>{error.toString()}</p>',
+  ];
+  const right = ['<p>{error.code}</p>', '<p key={String(count)}>{name}</p>'];
+  expect(await rulesBrokenBy([...wrong, ...right])).toEqual({
+    ...each(wrong, 'no-restricted-syntax'),
+    ...each(right),
   });
 });

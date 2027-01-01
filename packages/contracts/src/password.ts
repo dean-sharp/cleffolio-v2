@@ -6,9 +6,9 @@ export const passwordLimits = { min: 12, max: 128 } as const;
 const lengthOf = (text: string) => Array.from(text).length;
 
 /**
- * The rule in "Passwords" in `docs/spec/02-web-functional.md`, one requirement at a time. An app
- * has its own wording for each `id`. The messages here are for developers. `maxLength` is met by nearly every password, so a form need only show it when
- * it isn't.
+ * The rule in "Passwords" in `docs/spec/02-web-functional.md`, one requirement at a time. An app has
+ * its own wording for each `id`. The messages here are for developers. `maxLength` is met by nearly
+ * every password, so a form need only show it when it isn't.
  */
 export const passwordRequirements = [
   {

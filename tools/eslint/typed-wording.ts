@@ -1,6 +1,9 @@
-import type { Rule } from 'eslint';
+import type { Rule, Scope } from 'eslint';
 
-/** What names a part of the screen that holds words: the last word of `repeatLabel` or `aria-label`. */
+/**
+ * What names a part of the screen that holds words: the last word of `repeatLabel`, `aria-label` or
+ * `labels`.
+ */
 const wordingNames = new Set([
   'alt',
   'caption',
@@ -26,7 +29,8 @@ const isWordingName = (name: string) =>
     name
       .split(/-|(?=[A-Z])/)
       .at(-1)
-      ?.toLowerCase() ?? '',
+      ?.toLowerCase()
+      .replace(/s$/, '') ?? '',
   );
 
 /** Two words or more, the first with a capital letter. Nothing that is only for code looks like it. */
@@ -41,6 +45,10 @@ interface Parts {
   key?: Parts;
   property?: Parts;
   callee?: Parts;
+  object?: Parts;
+  elements?: (Parts | null)[];
+  init?: Parts | null;
+  id?: Parts;
   left?: Parts;
   right?: Parts;
   operator?: string;
@@ -50,26 +58,44 @@ interface Parts {
   quasis?: { value: { cooked: string } }[];
 }
 
-/** The texts that an expression can turn out to be, as far as they are typed in it. */
-function textsIn(node: Parts | null | undefined): { node: Parts; text: string }[] {
+interface Text {
+  node: Parts;
+  text: string;
+}
+
+/**
+ * The texts that an expression can turn out to be, as far as they are typed in this file. `find` gives
+ * what a variable was made with.
+ */
+function textsIn(node: Parts | null | undefined, find: (name: Parts) => Parts | undefined): Text[] {
+  const textsOf = (part: Parts | null | undefined) => textsIn(part, find);
   switch (node?.type) {
     case 'Literal':
       return typeof node.value === 'string' ? [{ node, text: node.value }] : [];
     case 'TemplateLiteral':
       return [{ node, text: node.quasis?.map(({ value }) => value.cooked).join('') ?? '' }];
+    case 'Identifier':
+      return textsOf(find(node));
+    case 'ArrayExpression':
+      return node.elements?.flatMap(textsOf) ?? [];
+    case 'CallExpression':
+      // A list that is drawn. What starts with a small letter can be an address or a code.
+      return nameOf(node.callee?.property) === 'map'
+        ? textsOf(node.callee?.object).filter(({ text }) => /^\p{Lu}/u.test(text))
+        : [];
     case 'ConditionalExpression':
-      return [...textsIn(node.consequent), ...textsIn(node.alternate)];
+      return [...textsOf(node.consequent), ...textsOf(node.alternate)];
     case 'BinaryExpression':
-      return node.operator === '+' ? [...textsIn(node.left), ...textsIn(node.right)] : [];
+      return node.operator === '+' ? [...textsOf(node.left), ...textsOf(node.right)] : [];
     case 'LogicalExpression':
-      return [...textsIn(node.left), ...textsIn(node.right)];
+      return [...textsOf(node.left), ...textsOf(node.right)];
     case 'AssignmentPattern':
-      return textsIn(node.right);
+      return textsOf(node.right);
     case 'JSXExpressionContainer':
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
     case 'TSNonNullExpression':
-      return textsIn(node.expression);
+      return textsOf(node.expression);
     default:
       return [];
   }
@@ -96,16 +122,32 @@ export const typedWording: Rule.RuleModule = {
   },
   create(context) {
     const reported = new Set<Parts>();
+    const textsFrom = (start: Parts | undefined) => {
+      // Each variable once, because one can be made from itself.
+      const seen = new Set<unknown>();
+      return textsIn(start, (name) => {
+        let scope: Scope.Scope | null = context.sourceCode.getScope(name as unknown as Rule.Node);
+        while (scope && !scope.set.has(nameOf(name))) scope = scope.upper;
+        const variable = scope?.set.get(nameOf(name));
+        if (!variable || seen.has(variable)) return undefined;
+        seen.add(variable);
+        const made = variable.defs[0]?.node as Parts | undefined;
+        // Not `const { label } = …`, where the variable is only a part of what is on the right.
+        return made?.type === 'VariableDeclarator' && made.id?.type === 'Identifier'
+          ? (made.init ?? undefined)
+          : undefined;
+      });
+    };
     const report = (node: Parts) => {
       if (reported.has(node)) return;
       reported.add(node);
       context.report({ node: node as unknown as Rule.Node, messageId: 'typed' });
     };
     const refuseWords = (value: Parts | undefined) => {
-      for (const { node, text } of textsIn(value)) if (/\p{L}/u.test(text)) report(node);
+      for (const { node, text } of textsFrom(value)) if (/\p{L}/u.test(text)) report(node);
     };
     const refuseSentence = (node: Parts) => {
-      if (textsIn(node).some(({ text }) => sentence.test(text)) && !isInError(node)) report(node);
+      if (textsFrom(node).some(({ text }) => sentence.test(text)) && !isInError(node)) report(node);
     };
 
     return {
@@ -126,6 +168,10 @@ export const typedWording: Rule.RuleModule = {
       AssignmentExpression(assignment) {
         const node = assignment as unknown as Parts;
         if (isWordingName(nameOf(node.left?.property ?? node.left))) refuseWords(node.right);
+      },
+      VariableDeclarator(declarator) {
+        const { id, init } = declarator as unknown as Parts;
+        if (isWordingName(nameOf(id))) refuseWords(init ?? undefined);
       },
       Literal: (node) => {
         refuseSentence(node as unknown as Parts);

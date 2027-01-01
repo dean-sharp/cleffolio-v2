@@ -24,6 +24,8 @@ export const messageValues: Rule.RuleModule = {
     messages: {
       missing: 'The message “{{name}}” needs a value for {{values}}.',
       unknown: 'There is no message “{{name}}” in en-GB.json.',
+      unreadable:
+        'Nothing can check the values of this message. Give `t` one name, or a choice between names.',
       trans:
         'Nothing checks the values of <Trans> yet. Add that to tools/eslint/message-values.ts first.',
     },
@@ -59,7 +61,10 @@ export const messageValues: Rule.RuleModule = {
         if (!name || !typeOf(node.callee).getProperty('$TFunctionBrand')) return;
         const has = values ? given(values) : [];
         for (const type of eachOf(typeOf(name))) {
-          if (!type.isStringLiteral()) continue;
+          if (!type.isStringLiteral()) {
+            context.report({ node: name, messageId: 'unreadable' });
+            return;
+          }
           const needs = messages.get(type.value);
           const missing = [...(needs ?? [])].filter((value) => !has.includes(value));
           if (!needs) {

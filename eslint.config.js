@@ -77,7 +77,9 @@ export default defineConfig(
         'error',
         {
           selector:
-            ':matches(MemberExpression[property.name="message"], ObjectPattern > Property[key.name="message"])',
+            // `x.message`, `x['message']` and `const { message } = x`, and an error turned into text, which
+            // has its message in it.
+            ':matches(MemberExpression:matches([property.name="message"], [property.value="message"]), ObjectPattern > Property:matches([key.name="message"], [key.value="message"]), CallExpression[callee.name="String"][arguments.0.name=/^(e|err|cause)$|error$/i], CallExpression[callee.property.name="toString"][callee.object.name=/^(e|err|cause)$|error$/i])',
           message:
             'The messages of the API and the packages are for developers. Choose the app’s own message by their code or reason.',
         },
