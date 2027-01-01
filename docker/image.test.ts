@@ -70,9 +70,18 @@ function install(t: TestContext): Installation {
 const start = ({ compose }: Installation) =>
   compose('up', '--detach', '--no-build', '--wait', '--wait-timeout', '120');
 
+/** Each request has its own connection. A kept one could lead to a container that has been removed. */
+const request = (
+  url: string,
+  {
+    headers,
+    ...options
+  }: { method?: string; headers?: Record<string, string>; body?: string } = {},
+) => fetch(`${appUrl}${url}`, { ...options, headers: { ...headers, connection: 'close' } });
+
 // As a browser would over plain HTTP, which sends no cookie that is only for HTTPS.
 const post = (url: string, body: object) =>
-  fetch(`${appUrl}/api/v1/auth/${url}`, {
+  request(`/api/v1/auth/${url}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: appUrl },
     body: JSON.stringify(body),
@@ -125,7 +134,7 @@ async function checkRecovery(
   for (const text of [reset.shown, logs]) assert.ok(!text.includes(password));
 
   const cookie = before[0]?.split(';')[0] ?? '';
-  const me = await fetch(`${appUrl}/api/v1/me`, { headers: { cookie } });
+  const me = await request('/api/v1/me', { headers: { cookie } });
   assert.equal(me.status, 401);
   assert.equal((await post('sign-in', { ...admin, keepSignedIn: true })).status, 401);
   const signedIn = await post('sign-in', { ...admin, password, keepSignedIn: true });
@@ -150,8 +159,8 @@ void test('the example files work unedited, and data survives a new container', 
   const { compose, withDatabase } = installation;
   start(installation);
 
-  assert.equal((await fetch(`${appUrl}/api/health/ready`)).status, 200);
-  assert.match(await (await fetch(appUrl)).text(), /<title>Cleffolio/);
+  assert.equal((await request('/api/health/ready')).status, 200);
+  assert.match(await (await request('/')).text(), /<title>Cleffolio/);
   assert.notEqual(compose('exec', '-T', 'app', 'id', '--user').trim(), '0');
   const container = compose('ps', '--quiet', 'app');
   const healthCheck = execFileSync(

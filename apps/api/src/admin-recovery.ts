@@ -25,6 +25,18 @@ Both also make the account active and sign that person out everywhere.`;
 // Without the name, in case someone typed a password there.
 const noSuchUser = refuse('There is no user with that username. Nothing has been changed.');
 
+/**
+ * A lost connection is a plain error, which would be taken for a bug. The message is safe to show,
+ * because the database package leaves out the values.
+ */
+async function run<T>(query: Promise<T>): Promise<T> {
+  try {
+    return await query;
+  } catch (error) {
+    throw error instanceof Error ? new DatabaseError(error.message) : error;
+  }
+}
+
 /** Asks until the password follows the rule and was typed the same twice. Undefined if they stop. */
 async function askForPassword({ input, output }: Terminal): Promise<string | undefined> {
   const prompt = openHiddenPrompt(input, output);
@@ -53,7 +65,7 @@ async function recover(
   username: string,
   terminal: Terminal,
 ): Promise<Outcome> {
-  const user = await database.users.findByUsername(username);
+  const user = await run(database.users.findByUsername(username));
   if (!user) return noSuchUser;
 
   let changes;
@@ -68,14 +80,14 @@ async function recover(
     changes = await temporaryPassword(password);
   }
 
-  const updated = await database.users.update(user.id, { ...changes, status: 'active' });
+  const updated = await run(database.users.update(user.id, { ...changes, status: 'active' }));
   if (!updated.ok) {
     // They were deleted in the app in the meantime.
     if (updated.error === 'not_found') return noSuchUser;
     throw new Error('The account could not be recovered');
   }
   // Only now. `sessions.start` relies on this order.
-  await database.sessions.deleteForUser(user.id);
+  await run(database.sessions.deleteForUser(user.id));
 
   const done =
     action === 'promote'
@@ -109,8 +121,9 @@ export async function recoverAdmin(
       return refuse(error.message);
     }
     if (error instanceof DatabaseError) {
-      // The account may have been changed before its sessions could be ended.
-      return refuse(`The database failed: ${error.message}. Run this again.`);
+      return refuse(
+        `The database failed: ${error.message}. The change may be incomplete, so run this again once the database works.`,
+      );
     }
     throw error;
   }

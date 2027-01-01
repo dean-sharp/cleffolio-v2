@@ -11,6 +11,8 @@ export function openHiddenPrompt(input: NodeJS.ReadableStream, output: NodeJS.Wr
   });
   // From here on the terminal doesn't show it either, so this has to come before the first question.
   const lines = createInterface({ input, output: nowhere, terminal: true, historySize: 0 });
+  // On Ctrl+Z, `readline` would make the terminal show what is typed again. Listening prevents that.
+  lines.on('SIGTSTP', () => undefined);
   const closed = new Promise<undefined>((resolve) => {
     lines.once('close', () => {
       resolve(undefined);

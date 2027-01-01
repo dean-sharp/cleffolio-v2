@@ -13,6 +13,7 @@ vi.mock('@cleffolio/db', { spy: true });
 const newPassword = `${password} new`;
 const day = 24 * 60 * 60_000;
 const ctrlC = '\u0003';
+const ctrlZ = '\u001a';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -35,7 +36,7 @@ async function run(args: string[], dataFolder: string, answers: string[] = []) {
   });
   const outcome = await recoverAdmin(args, { DATA_DIR: dataFolder }, { input, output });
   expect(left).toEqual([]);
-  return { ...outcome, shown };
+  return { ...outcome, shown, hidden: input.setRawMode.mock.calls.flat() as boolean[] };
 }
 
 /** The app, running, with an admin who is signed in. */
@@ -110,6 +111,23 @@ test('it asks again until the password follows the rule and is repeated', async 
   expect(await signInWith(client, newPassword)).toMatchObject([200, {}]);
 });
 
+test('Ctrl+Z doesn’t make the terminal show what is typed after it', async () => {
+  const { client, dataFolder } = await startWithAdmin();
+  // Otherwise this would pause the tests.
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+  try {
+    const answers = [`${ctrlZ}${newPassword}`, newPassword];
+    const { ok, hidden } = await run(['reset-password', 'anna'], dataFolder, answers);
+    expect(ok).toBe(true);
+    // On for both questions, and off once at the end.
+    expect(hidden).toEqual([true, false]);
+    expect(kill).not.toHaveBeenCalled();
+  } finally {
+    kill.mockRestore();
+  }
+  expect(await signInWith(client, newPassword)).toMatchObject([200, {}]);
+});
+
 test.each([{ answers: [ctrlC] }, { answers: [newPassword, ctrlC] }])(
   'stopping at question $answers.length changes nothing',
   async ({ answers }) => {
@@ -170,13 +188,37 @@ test('an unknown username, or resetting someone who isn’t an admin, changes no
   expect((await client.getMe()).statusCode).toBe(200);
 });
 
+const failed = (reason: string) =>
+  `The database failed: ${reason}. The change may be incomplete, so run this again once the database works.`;
+
 test('a database that fails is explained', async () => {
   const { dataFolder } = await startWithAdmin();
   vi.mocked(openDatabase).mockRejectedValueOnce(new DatabaseError('database is locked'));
   expect(await run(['promote', 'anna'], dataFolder)).toMatchObject({
     ok: false,
-    message: 'The database failed: database is locked. Run this again.',
+    message: failed('database is locked'),
   });
+});
+
+test('losing the connection before the sessions end is explained, and running it again works', async () => {
+  const { client, database, dataFolder } = await startWithAdmin();
+  // What PostgreSQL's driver throws, which isn't a `DatabaseError`.
+  const lost = new Error('Connection terminated unexpectedly');
+  vi.mocked(openDatabase).mockResolvedValueOnce({
+    ...database,
+    sessions: { ...database.sessions, deleteForUser: () => Promise.reject(lost) },
+    close: () => Promise.resolve(),
+  });
+  const args = ['reset-password', 'anna'];
+  const answers = [newPassword, newPassword];
+  expect(await run(args, dataFolder, answers)).toMatchObject({
+    ok: false,
+    message: failed('Connection terminated unexpectedly'),
+  });
+  expect((await client.getMe()).statusCode).toBe(200);
+
+  expect(await run(args, dataFolder, answers)).toMatchObject({ ok: true });
+  expect((await client.getMe()).statusCode).toBe(401);
 });
 
 const runScript = (args: string[], env: NodeJS.ProcessEnv = {}) =>
@@ -199,11 +241,13 @@ test.each([
   expect(stderr).not.toContain(newPassword);
 });
 
-test('without a terminal, or with a wrong setting, it stops with one clear line', () => {
+test('without a terminal, it stops with one clear line', () => {
   const piped = runScript(['reset-password', 'anna']);
   expect([piped.status, piped.stdout]).toEqual([1, '']);
   expect(piped.stderr).toMatch(/^The password has to be typed in a terminal\..*\n$/);
+});
 
+test('with a wrong setting, it stops with one clear line', () => {
   const wrong = runScript(['promote', 'anna'], { DATABASE_URL: 'nonsense' });
   expect([wrong.status, wrong.stdout]).toEqual([1, '']);
   expect(wrong.stderr).toMatch(/^DATABASE_URL must be .*\n$/);
