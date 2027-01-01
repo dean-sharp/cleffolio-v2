@@ -6,6 +6,7 @@ import {
   csrfFailed,
   errorResponse,
   internalError,
+  notFound,
   unauthenticated,
 } from './errors.ts';
 import { field, optionalField } from './fields.ts';
@@ -100,6 +101,90 @@ export const changePassword = {
         errorResponse('temporary_password_expired'),
       ]),
       429: tooManyAttempts,
+    },
+  },
+} as const;
+
+const providerUnreachable = errorResponse('provider_unreachable');
+
+const providerAddress = z.object({
+  address: z.string().describe('Where the browser has to go next, which is at the provider.'),
+});
+
+/** What became of someone who went to the provider from their settings. */
+export const providerReturn = z.enum([
+  'linked',
+  'confirmed_change_email',
+  'confirmed_set_password',
+  'provider_cancelled',
+  'provider_failed',
+  /** It took too long, or they signed out or changed their password in the meantime. */
+  'provider_expired',
+  /** The account at the provider belongs to another user. */
+  'provider_taken',
+  'provider_already_linked',
+  /** They confirmed with an account at the provider that isn't the one linked to them. */
+  'provider_other_account',
+  /** The provider let them through without asking them to sign in again. */
+  'provider_not_recent',
+]);
+export type ProviderReturn = z.infer<typeof providerReturn>;
+
+/** Where the web app finds it, in the query of the settings page. */
+export const providerReturnParameter = 'providerReturn';
+
+const comesBack = `They come back to the settings page, with \`${providerReturnParameter}\` in its query.`;
+
+export const linkProvider = {
+  method: 'POST',
+  url: '/api/v1/me/provider/link',
+  schema: {
+    operationId: 'linkProvider',
+    summary: 'Start linking the sign-in provider',
+    description: `Gives the address to send the browser to. ${comesBack} A 404 means that no provider is set up.`,
+    tags: ['me'],
+    body: z.object({ currentPassword }),
+    response: {
+      ...changeErrors,
+      200: providerAddress,
+      401: unauthenticated,
+      403: changeRefused,
+      404: notFound,
+      409: z.discriminatedUnion('code', [
+        wrongPassword,
+        errorResponse('provider_already_linked'),
+        providerUnreachable,
+      ]),
+      429: tooManyAttempts,
+    },
+  },
+} as const;
+
+/** What a user without a password can confirm by signing in through the provider again. */
+export const confirmPurpose = z.enum(['change_email', 'set_password']);
+export type ConfirmPurpose = z.infer<typeof confirmPurpose>;
+
+export const confirmWithProvider = {
+  method: 'POST',
+  url: '/api/v1/me/provider/confirm',
+  schema: {
+    operationId: 'confirmWithProvider',
+    summary: 'Start signing in through the provider again, in place of giving a password',
+    description: `For a user without a password. Gives the address to send the browser to. ${comesBack} For 5 minutes afterwards, this session can change the email address or set a first password. A 404 means that no provider is set up.`,
+    tags: ['me'],
+    body: z.object({
+      purpose: confirmPurpose.describe('What the settings page should go on with afterwards.'),
+    }),
+    response: {
+      ...changeErrors,
+      200: providerAddress,
+      401: unauthenticated,
+      403: changeRefused,
+      404: notFound,
+      409: z.discriminatedUnion('code', [
+        errorResponse('provider_not_linked'),
+        providerUnreachable,
+      ]),
     },
   },
 } as const;

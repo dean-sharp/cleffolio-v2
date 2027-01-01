@@ -295,6 +295,26 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(await db.users.find(ben.id)).toEqual(ben);
     });
 
+    test('a first password is set only while there is none', async () => {
+      const temporary = { mustChangePassword: true, temporaryPasswordExpiresAt: later };
+      const { id } = await createUser();
+      const ben = await createUser({ username: 'ben' });
+      const other = await testDatabase.open();
+      try {
+        const results = await Promise.all([
+          db.users.replacePassword(id, null, 'one'),
+          other.users.replacePassword(id, null, 'two'),
+        ]);
+        expect(results.filter((user) => user !== undefined)).toHaveLength(1);
+      } finally {
+        await other.close();
+      }
+
+      await db.users.update(ben.id, { passwordHash: 'reset', ...temporary });
+      expect(await db.users.replacePassword(ben.id, null, 'own')).toBeUndefined();
+      expect(await db.users.find(ben.id)).toMatchObject({ passwordHash: 'reset', ...temporary });
+    });
+
     test('a user without a password has no date for it', async () => {
       expect((await createUser()).passwordChangedAt).toBeNull();
     });
@@ -506,6 +526,43 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       await db.identities.delete(identity?.id ?? '');
       expect(await db.identities.listForUser(anna.id)).toEqual([]);
       expect(await db.identities.listForUser(ben.id)).toHaveLength(1);
+    });
+
+    test('an identity is linked to a user who has none, and to nobody else’s', async () => {
+      const anna = await createUser({ passwordHash: 'anna' });
+      const ben = await createUser({ username: 'ben', passwordHash: 'ben' });
+      const identity = { issuer: 'https://id.example', subject: 'one' };
+      const another = { ...identity, subject: 'two' };
+      const link = (user: User, hash: string, values = identity) =>
+        db.identities.link(user.id, hash, values);
+
+      expect(await link(anna, 'old')).toEqual({ ok: false, error: 'password_changed' });
+      expect(await db.identities.listForUser(anna.id)).toEqual([]);
+      expect(await link(anna, 'anna')).toEqual({ ok: true });
+      expect(await db.identities.listForUser(anna.id)).toMatchObject([identity]);
+      expect(await link(anna, 'anna', another)).toEqual({ ok: false, error: 'already_linked' });
+      expect(await link(ben, 'ben')).toEqual({ ok: false, error: 'identity_taken' });
+      expect(await db.identities.listForUser(ben.id)).toEqual([]);
+    });
+
+    test('of two identities linked to a user at the same moment, one is refused', async () => {
+      const { id } = await createUser({ passwordHash: 'hash' });
+      const other = await testDatabase.open();
+      try {
+        const results = await Promise.all(
+          [db, other].map((database, index) =>
+            database.identities.link(id, 'hash', {
+              issuer: 'https://id.example',
+              subject: String(index),
+            }),
+          ),
+        );
+        expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+        expect(results).toContainEqual({ ok: false, error: 'already_linked' });
+        expect(await db.identities.listForUser(id)).toHaveLength(1);
+      } finally {
+        await other.close();
+      }
     });
 
     test('only a session that stays signed in can be extended', async () => {

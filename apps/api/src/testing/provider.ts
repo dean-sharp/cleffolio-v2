@@ -7,6 +7,8 @@ export interface TestPerson {
   email_verified?: boolean;
   name?: string;
   preferred_username?: string;
+  /** When they last signed in there, in seconds. Left out by providers that don't say. */
+  auth_time?: number;
 }
 
 /** Ways to answer wrongly, to see that the app notices. */

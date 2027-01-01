@@ -114,6 +114,27 @@ test.each<[string, object]>([
     },
   ],
   [
+    'POST /api/v1/me/provider/link',
+    {
+      ...change,
+      ...ready,
+      404: 'not_found',
+      409: 'wrong_password provider_already_linked provider_unreachable',
+      429: 'too_many_attempts',
+      ...fault,
+    },
+  ],
+  [
+    'POST /api/v1/me/provider/confirm',
+    {
+      ...change,
+      ...ready,
+      404: 'not_found',
+      409: 'provider_not_linked provider_unreachable',
+      ...fault,
+    },
+  ],
+  [
     'POST /api/v1/me/provider/unlink',
     {
       ...change,
@@ -144,7 +165,7 @@ test.each<[string, object]>([
 ])('%s lists every error it can send', (name, errors) => {
   const route = routes.find(({ method, url }) => `${method} ${url}` === name);
   expect(route && errorsOf(route)).toEqual(errors);
-  expect(routes).toHaveLength(20);
+  expect(routes).toHaveLength(22);
 });
 
 test('no response has a place for a password, a hash or a token', () => {

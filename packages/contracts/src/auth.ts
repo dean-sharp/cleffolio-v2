@@ -140,7 +140,7 @@ export const finishProviderSignIn = {
   schema: {
     operationId: 'finishProviderSignIn',
     summary: 'Come back from the sign-in provider',
-    description: `Only the provider sends people here. They go on to the page they asked for. If they could not be signed in, its query has \`${providerProblemParameter}\`: ${providerSignInProblem.options.map((problem) => `\`${problem}\``).join(', ')}.`,
+    description: `Only the provider sends people here. They go on to the page they asked for. Someone who came from their settings goes back there, as \`linkProvider\` and \`confirmWithProvider\` explain. If they could not be signed in, its query has \`${providerProblemParameter}\`: ${providerSignInProblem.options.map((problem) => `\`${problem}\``).join(', ')}.`,
     tags: ['auth'],
     response: {
       302: z.null().describe('To the app.'),

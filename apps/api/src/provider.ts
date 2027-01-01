@@ -73,8 +73,12 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
   }
 
   return {
-    /** The provider's address to send someone to, and what to remember until they are back. */
-    async start(): Promise<Challenge & { address: string }> {
+    /**
+     * The provider's address to send someone to, and what to remember until they are back. With
+     * `maxAge`, in seconds, the provider is asked to have them sign in again if they last did so
+     * longer ago than that. Not every provider does, so check `signedInAt` afterwards.
+     */
+    async start(maxAge?: number): Promise<Challenge & { address: string }> {
       const configuration = await discover();
       const state = randomState();
       const nonce = randomNonce();
@@ -86,6 +90,7 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
         nonce,
         code_challenge: await calculatePKCECodeChallenge(codeVerifier),
         code_challenge_method: 'S256',
+        ...(maxAge !== undefined && { max_age: String(maxAge) }),
       });
       return { address: address.href, state, nonce, codeVerifier };
     },
@@ -110,6 +115,8 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
       return {
         issuer: claims.iss,
         subject: claims.sub,
+        /** When they last proved to the provider who they are. Undefined if it doesn't say. */
+        signedInAt: claims.auth_time === undefined ? undefined : claims.auth_time * 1000,
         async describe(): Promise<ProviderPerson> {
           // Many providers leave these out of the ID token, as the standard allows.
           const more: Claims = configuration.serverMetadata().userinfo_endpoint

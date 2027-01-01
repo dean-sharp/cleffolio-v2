@@ -1,8 +1,5 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { type Problem, ProblemNotice } from '../account/problems.tsx';
-import { useSession } from '../account/session.ts';
 import { Button } from '../components/Button.tsx';
 import { EmptyState, ErrorState } from '../components/states.tsx';
 import { Page } from '../shell/Page.tsx';
@@ -41,24 +38,6 @@ export function BooksPage() {
   return (
     <Page title={t('books.pageTitle')} inMore>
       <EmptyState title={t('books.emptyTitle')}>{t('books.emptyText')}</EmptyState>
-    </Page>
-  );
-}
-
-export function SettingsPage() {
-  const { t } = useTranslation();
-  const { signOut } = useSession();
-  const [problem, setProblem] = useState<Problem>();
-  return (
-    <Page
-      title={t('settings.pageTitle')}
-      inMore
-      action={
-        <Button onClick={() => void signOut().then(setProblem)}>{t('common.signOutButton')}</Button>
-      }
-    >
-      {problem && <ProblemNotice problem={problem} />}
-      <EmptyState title={t('settings.emptyTitle')}>{t('settings.emptyText')}</EmptyState>
     </Page>
   );
 }

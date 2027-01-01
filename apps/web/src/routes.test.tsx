@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import {
   findProviderProblem,
   SessionContext,
-  withoutProviderProblem,
+  withoutParameter,
   type Session,
 } from './account/session.ts';
 import './messages/index.ts';
@@ -114,5 +114,5 @@ test.each([
   ['', undefined, ''],
 ])('the sign-in problem in “%s” is %s, and the rest is left alone', (search, problem, rest) => {
   expect(findProviderProblem(search)).toBe(problem);
-  expect(withoutProviderProblem(search)).toBe(rest);
+  expect(withoutParameter(search, 'signInProblem')).toBe(rest);
 });

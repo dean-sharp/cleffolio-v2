@@ -1,6 +1,18 @@
-import { providerSignInProblem, type CurrentUser } from '@cleffolio/contracts';
+import {
+  providerProblemParameter,
+  providerSignInProblem,
+  type CurrentUser,
+} from '@cleffolio/contracts';
 import { signOut as sendSignOut } from '@cleffolio/api-client';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ask } from '../api.ts';
@@ -15,7 +27,7 @@ import {
   type Session,
   type SessionState,
   type SignInReason,
-  withoutProviderProblem,
+  withoutParameter,
 } from './session.ts';
 import { SetUpPage } from './SetUpPage.tsx';
 import { SignInPage } from './SignInPage.tsx';
@@ -64,7 +76,7 @@ export function AccountGate() {
 
   // Otherwise the message would come back with a bookmark, or when the page is loaded again.
   useEffect(() => {
-    const rest = withoutProviderProblem(search);
+    const rest = withoutParameter(search, providerProblemParameter);
     if (rest !== search) void navigate({ pathname, search: rest, hash }, { replace: true });
   }, [navigate, pathname, search, hash]);
 
@@ -101,9 +113,20 @@ export function AccountGate() {
     hasSeenOtherScreen.current = !isInApp;
   }, [state.step, isInApp]);
 
+  // The screens for nobody in particular match the device.
+  const theme = state.step === 'signed-in' ? state.user.theme : 'device';
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   const updateUser = useCallback((user: CurrentUser) => {
     latest.current += 1;
-    setState({ step: 'signed-in', user });
+    // Not after signing out, which a slow answer would undo.
+    setState((current) =>
+      current.step === 'signed-in' && current.user.id === user.id
+        ? { step: 'signed-in', user }
+        : current,
+    );
   }, []);
 
   const dismissRefusedSignIn = useCallback(() => {

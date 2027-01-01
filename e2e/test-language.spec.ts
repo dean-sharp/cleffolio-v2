@@ -66,7 +66,7 @@ interface Screen {
 }
 
 const pages: Screen[] = [
-  ...['/', '/household', '/practice', '/books', '/settings', '/no-such-page'].map((path) => ({
+  ...['/', '/household', '/practice', '/books', '/no-such-page'].map((path) => ({
     name: path,
     path,
     me: someone,
@@ -97,6 +97,16 @@ const pages: Screen[] = [
       await page.locator('.page-action button').click();
     },
     shows: '[role=alert]',
+  },
+  {
+    name: 'a failed sign-out from More',
+    path: '/more',
+    me: someone,
+    then: async (page) => {
+      await answer(page, 'auth/sign-out');
+      await page.locator('.more-end button').click();
+    },
+    shows: '.more-end [role=alert]',
   },
 ];
 
@@ -263,6 +273,248 @@ const others: Screen[] = [
     shows: code ? '.field-error' : '.requirements',
   })),
 ];
+
+const withProvider = { ...someone, signInMethods: ['provider'] };
+const withBoth = { ...someone, signInMethods: ['password', 'provider'] };
+const withoutEmail = { ...someone, email: null };
+const changedAt = '2026-12-29T12:00:00.000Z';
+
+const rowButton = (page: Page, row: number) =>
+  page.locator('.settings .list-row').nth(row).locator('button');
+const dialogButton = (page: Page) => page.locator('dialog .dialog-actions button').last();
+const fieldsOf = (page: Page) => page.locator('dialog .field-control');
+
+/** The dialogs by what they change, with what fills them in and where it is sent. */
+const changes = {
+  name: { row: 0, path: 'me', texts: ['ж'] },
+  email: { row: 1, path: 'me/email', texts: ['ж@例子.公司', password] },
+  password: { row: 2, path: 'me/password', texts: [password, password, password] },
+  link: { row: 3, path: 'me/provider/link', texts: [password] },
+  unlink: { row: 3, path: 'me/provider/unlink', texts: [password] },
+};
+type Change = keyof typeof changes;
+
+async function openChange(page: Page, change: Change): Promise<void> {
+  await rowButton(page, changes[change].row).click();
+  await expect(page.locator('dialog')).toBeVisible();
+}
+
+async function sendChange(page: Page, change: Change): Promise<void> {
+  await openChange(page, change);
+  for (const [index, text] of changes[change].texts.entries()) {
+    await fieldsOf(page).nth(index).fill(text);
+  }
+  await dialogButton(page).click();
+}
+
+const personFor = (change: Change) => (change === 'unlink' ? withBoth : someone);
+
+const settingsScreens: Screen[] = [
+  { name: 'settings', shows: '.list-row' },
+  {
+    name: 'settings with a date',
+    me: { ...withBoth, passwordChangedAt: changedAt },
+    shows: '.list',
+  },
+  { name: 'settings without a password', me: withProvider, shows: '.list-row:nth-child(4)' },
+  { name: 'settings without an email', me: withoutEmail, shows: '.list-row' },
+  {
+    name: 'settings without the provider',
+    before: (page) => answer(page, 'auth/options'),
+    shows: '.list-row:nth-child(4) button',
+  },
+  {
+    name: 'a theme that wasn’t saved',
+    then: async (page) => {
+      await page.route('**/api/v1/me', (route) => route.abort());
+      await page.locator('.segment').last().click();
+    },
+    shows: '.settings-display [role=alert]',
+  },
+  ...(Object.keys(changes) as Change[]).flatMap((change): Screen[] => [
+    {
+      name: `change: ${change}`,
+      me: personFor(change),
+      then: (page) => openChange(page, change),
+      shows: 'dialog',
+    },
+    {
+      name: `change under way: ${change}`,
+      me: personFor(change),
+      then: async (page) => {
+        await hold(page, changes[change].path);
+        await sendChange(page, change);
+        await expect(page.locator('dialog .dialog-actions button').first()).toBeDisabled();
+      },
+      shows: 'dialog',
+    },
+  ]),
+  {
+    name: 'add an email',
+    me: withoutEmail,
+    then: (page) => openChange(page, 'email'),
+    shows: 'dialog',
+  },
+  ...['', 'x'.repeat(51)].map((text) => ({
+    name: text ? 'a name that is too long' : 'an empty name',
+    then: async (page: Page) => {
+      await openChange(page, 'name');
+      await fieldsOf(page).fill(text);
+      await dialogButton(page).click();
+      // What was typed has to stay, but isn't wording of the app.
+      await fieldsOf(page).fill('ж');
+    },
+    shows: 'dialog .field-error',
+  })),
+  {
+    name: 'an email that isn’t one',
+    then: async (page) => {
+      await openChange(page, 'email');
+      await fieldsOf(page).first().fill('ж');
+      await fieldsOf(page).last().fill(password);
+      await dialogButton(page).click();
+    },
+    shows: 'dialog .field-error',
+  },
+  ...(
+    [
+      ['name', 'internal_error'],
+      ['email', 'wrong_password'],
+      ['email', 'email_taken'],
+      ['email', 'too_many_attempts'],
+      ['password', 'wrong_password'],
+      ['password', 'password_unchanged'],
+      ['link', 'wrong_password'],
+      ['link', 'provider_already_linked'],
+      ['link', 'provider_unreachable'],
+      ['unlink', 'wrong_password'],
+      ['unlink', 'provider_not_linked'],
+      ['unlink', 'last_sign_in_method'],
+    ] as const
+  ).map(([change, code]) => {
+    const isAtField = ['wrong_password', 'email_taken', 'password_unchanged'].includes(code);
+    const statuses: Partial<Record<string, number>> = {
+      internal_error: 500,
+      too_many_attempts: 429,
+    };
+    return {
+      name: `${change}: ${code}`,
+      me: personFor(change),
+      then: async (page: Page) => {
+        await answer(page, changes[change].path, statuses[code] ?? 409, error(code));
+        if (change === 'name') {
+          // The same address as asking who is signed in.
+          await page.route('**/api/v1/me', (route) =>
+            route.fulfill({ status: 500, json: error(code) }),
+          );
+        }
+        await sendChange(page, change);
+      },
+      shows: isAtField ? 'dialog .field-error' : 'dialog [role=alert]',
+    };
+  }),
+  ...(['email', 'password'] as const).flatMap((change): Screen[] => {
+    const purpose = change === 'email' ? 'change_email' : 'set_password';
+    const path = `/settings?providerReturn=confirmed_${purpose}`;
+    const fill = async (page: Page) => {
+      for (const [index, text] of changes[change].texts.slice(0, -1).entries()) {
+        await fieldsOf(page).nth(index).fill(text);
+      }
+      await dialogButton(page).click();
+    };
+    return [
+      {
+        name: `sign in again: ${change}`,
+        me: withProvider,
+        then: (page) => openChange(page, change),
+        shows: 'dialog',
+      },
+      { name: `signed in again: ${change}`, path, me: withProvider, shows: 'dialog .field' },
+      {
+        name: `under way without a password: ${change}`,
+        path,
+        me: withProvider,
+        then: async (page) => {
+          await hold(page, changes[change].path);
+          await fill(page);
+        },
+        shows: 'dialog .dialog-actions :disabled',
+      },
+      {
+        name: `${change}: sign_in_again`,
+        path,
+        me: withProvider,
+        then: async (page) => {
+          await answer(page, changes[change].path, 409, error('sign_in_again'));
+          await fill(page);
+        },
+        shows: 'dialog [role=alert]',
+      },
+    ];
+  }),
+  ...[409, undefined].map((status) => ({
+    name: status ? 'sign in again: provider_not_linked' : 'going to sign in again',
+    me: withProvider,
+    then: async (page: Page) => {
+      if (status) await answer(page, 'me/provider/confirm', status, error('provider_not_linked'));
+      else await hold(page, 'me/provider/confirm');
+      await openChange(page, 'email');
+      await dialogButton(page).click();
+    },
+    shows: status ? 'dialog [role=alert]' : 'dialog .dialog-actions :disabled',
+  })),
+  ...(['name', 'email', 'password', 'unlink'] as const).map((change) => ({
+    name: `done: ${change}`,
+    me: personFor(change),
+    then: async (page: Page) => {
+      await answer(page, changes[change].path, 200, someone);
+      await sendChange(page, change);
+    },
+    shows: '.settings-notice [role=status]',
+  })),
+  {
+    name: 'done: removing an email',
+    then: async (page) => {
+      await answer(page, 'me/email', 200, withoutEmail);
+      await openChange(page, 'email');
+      await fieldsOf(page).first().fill('');
+      await fieldsOf(page).last().fill(password);
+      await dialogButton(page).click();
+    },
+    shows: '.settings-notice [role=status]',
+  },
+  {
+    name: 'done: a first password',
+    path: '/settings?providerReturn=confirmed_set_password',
+    me: withProvider,
+    then: async (page) => {
+      await answer(page, 'me/password', 200, withBoth);
+      for (const field of [0, 1]) await fieldsOf(page).nth(field).fill(password);
+      await dialogButton(page).click();
+    },
+    shows: '.settings-notice [role=status]',
+  },
+  {
+    name: 'done: linking',
+    path: '/settings?providerReturn=linked',
+    me: withBoth,
+    shows: '.settings-notice [role=status]',
+  },
+  ...[
+    'provider_cancelled',
+    'provider_failed',
+    'provider_expired',
+    'provider_taken',
+    'provider_already_linked',
+    'provider_other_account',
+    'provider_not_recent',
+  ].map((result) => ({
+    name: `back with ${result}`,
+    path: `/settings?providerReturn=${result}`,
+    shows: '.settings-notice [role=alert]',
+  })),
+];
+const settings = settingsScreens.map((screen) => ({ path: '/settings', me: someone, ...screen }));
 
 const other = (number: number, values: object) => ({
   ...someone,
@@ -570,14 +822,15 @@ const users = userScreens.map((screen) => ({
     await screen.before?.(page);
   },
 }));
-// Too many for one test, and several tests run side by side.
-const usersPerTest = 11;
-const usersInParts = Object.fromEntries(
-  Array.from({ length: Math.ceil(users.length / usersPerTest) }, (_, part) => [
-    `users, part ${String(part + 1)}`,
-    users.slice(part * usersPerTest, (part + 1) * usersPerTest),
-  ]),
-);
+/** In parts, because several tests run side by side, and these are too many for one. */
+function inParts(name: string, screens: Screen[], size = 11): Record<string, Screen[]> {
+  return Object.fromEntries(
+    Array.from({ length: Math.ceil(screens.length / size) }, (_, part) => [
+      `${name}, part ${String(part + 1)}`,
+      screens.slice(part * size, (part + 1) * size),
+    ]),
+  );
+}
 
 async function open(page: Page, screen: Screen): Promise<void> {
   const { path = '/', me, options = signInOptions } = screen;
@@ -700,7 +953,8 @@ for (const { name: layout, use } of layouts) {
       notices,
       signIn,
       others,
-      ...usersInParts,
+      ...inParts('settings', settings),
+      ...inParts('users', users),
     })) {
       test(`no English is left, and longer words fit: ${group}`, async ({ page }, testInfo) => {
         test.setTimeout(90_000);

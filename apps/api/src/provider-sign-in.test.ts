@@ -1,69 +1,19 @@
 import type { ProviderSignInProblem } from '@cleffolio/contracts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { ProviderConfig } from './config.ts';
 import { pageOfApp, startedCookie } from './provider-sign-in.ts';
 import { createSessions } from './sessions.ts';
 import { addUser, cookieOf, createClient, start } from './testing/client.ts';
-import { createTestProvider, type Faults, type TestPerson } from './testing/provider.ts';
+import type { Faults, TestPerson } from './testing/provider.ts';
+import {
+  anna,
+  appUrl,
+  ben,
+  startWithProvider,
+  type ProviderOptions,
+} from './testing/with-provider.ts';
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
-const appUrl = 'https://cleffolio.test';
-
-const config: ProviderConfig = {
-  issuer: new URL('https://provider.test'),
-  clientId: 'cleffolio',
-  clientSecret: 'a secret: 100%',
-  name: 'Our house',
-  allowlist: { emails: ['anna@example.com'], domains: ['allowed.example'] },
-  appUrl,
-};
-
-const anna: TestPerson = {
-  sub: 'subject-anna',
-  email: 'Anna@example.com',
-  email_verified: true,
-  name: 'Anna Berg',
-  preferred_username: 'anna',
-};
-const ben: TestPerson = {
-  sub: 'subject-ben',
-  email: 'ben@other.example',
-  email_verified: true,
-  name: 'Ben',
-  preferred_username: 'ben',
-};
-
-type ProviderOptions = Partial<Parameters<typeof createTestProvider>[0]>;
-
-/** The app and a provider, which gets every request that would otherwise leave this computer. */
-async function startWithProvider(options: ProviderOptions = {}) {
-  const provider = createTestProvider({
-    ...config,
-    issuer: config.issuer.href,
-    ...options,
-  });
-  const fetched = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation((input, init) => provider.handle(new Request(input, init)));
-  const started = await start({ provider: config });
-  const { client } = started;
-
-  const leave = async (query = 'keepSignedIn=true') => {
-    const response = await client.get(`/api/v1/auth/provider?${query}`);
-    expect(response.statusCode).toBe(302);
-    return response.headers.location ?? '';
-  };
-  const comeBack = async (address: string) => {
-    const response = await client.get(address.replace(appUrl, ''));
-    expect(response.statusCode).toBe(302);
-    return response;
-  };
-  const signIn = async (person: TestPerson, faults?: Faults, query?: string) =>
-    comeBack(provider.approve(await leave(query), person, faults));
-  return { ...started, provider, fetched, leave, comeBack, signIn };
-}
-
 /** With an admin, so that the next person isn't the first. */
 async function startWithAdmin(options?: ProviderOptions) {
   const started = await startWithProvider(options);

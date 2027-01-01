@@ -26,6 +26,11 @@ const fromNow = (milliseconds: number) => new Date(Date.now() + milliseconds).to
 /** A fast hash is enough, because a token is random and far too long to guess. */
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
+export const unauthenticatedBody = {
+  code: 'unauthenticated',
+  message: 'Nobody is signed in',
+} as const;
+
 /** The user that a guard let through. */
 export function signedInUser({ user }: FastifyRequest): User {
   if (!user) throw new Error('The route has no guard');
@@ -80,8 +85,7 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
   async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     request.user = (await findUser(request, reply)) ?? null;
     if (request.user) return;
-    const body: ErrorResponse = { code: 'unauthenticated', message: 'Nobody is signed in' };
-    await reply.code(401).send(body);
+    await reply.code(401).send(unauthenticatedBody);
   }
 
   /** Also lets in someone with a temporary password. Only for the route that replaces it. */
@@ -151,6 +155,11 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
     },
 
     end,
+
+    findUser,
+
+    /** Tells one session from another, without being any use for signing in. */
+    keyOf: ({ cookies }: FastifyRequest): string => hashToken(cookies[sessionCookie] ?? ''),
 
     /** Ends all of the user's sessions except the one that made this request. */
     async endOthers(request: FastifyRequest, userId: string): Promise<void> {

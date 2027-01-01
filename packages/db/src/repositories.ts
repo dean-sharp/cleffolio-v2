@@ -1,5 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lte, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DatabaseError, toSafeError } from './errors.ts';
 import type * as postgresSchema from './schema/postgres.ts';
@@ -344,19 +357,27 @@ export function createRepositories(
       },
 
       /**
-       * Replaces a password that was checked, unless it has been changed since. Of several calls with
-       * the same `currentHash` at the same moment, only one gives the user back.
+       * Replaces a password that was checked, unless it has been changed since. A `currentHash` of
+       * null sets a first password, unless the user has one by now. Of several calls with the same
+       * `currentHash` at the same moment, only one gives the user back.
        */
       async replacePassword(
         id: string,
-        currentHash: string,
+        currentHash: string | null,
         passwordHash: string,
       ): Promise<User | undefined> {
         const [user] = await run(
           db
             .update(users)
             .set(withPasswordDates({ passwordHash }))
-            .where(and(eq(users.id, id), eq(users.passwordHash, currentHash)))
+            .where(
+              and(
+                eq(users.id, id),
+                currentHash === null
+                  ? isNull(users.passwordHash)
+                  : eq(users.passwordHash, currentHash),
+              ),
+            )
             .returning(),
         );
         return user;
@@ -390,6 +411,42 @@ export function createRepositories(
         const insert = async () => {
           await run(db.insert(identities).values(identity));
           return { ok: true as const, identity };
+        };
+        return orFailure(insert(), identityTaken);
+      },
+
+      /**
+       * Gives an identity to a user who has none, unless their password has changed since it was
+       * checked. Of several calls for the same user at the same moment, only one succeeds.
+       */
+      async link(
+        userId: string,
+        currentHash: string,
+        { issuer, subject }: NewIdentity,
+      ): Promise<{ ok: true } | Failure<'identity_taken' | 'already_linked' | 'password_changed'>> {
+        const insert = async () => {
+          const [linked] = await run(
+            withUsersLocked((locked) => [
+              locked
+                .insert(identities)
+                .select(
+                  sql`select ${randomUUID()}, ${userId}, ${issuer}, ${subject}, ${now()}
+                    where exists (
+                      select 1 from ${users}
+                      where ${users.id} = ${userId} and ${users.passwordHash} = ${currentHash}
+                    ) and not exists (
+                      select 1 from ${identities} where ${identities.userId} = ${userId}
+                    )`,
+                )
+                .returning({ id: identities.id }),
+            ]),
+          );
+          if (linked.length > 0) return { ok: true as const };
+          const [existing] = await run(
+            db.select().from(identities).where(eq(identities.userId, userId)).limit(1),
+          );
+          const error = existing ? ('already_linked' as const) : ('password_changed' as const);
+          return { ok: false as const, error };
         };
         return orFailure(insert(), identityTaken);
       },

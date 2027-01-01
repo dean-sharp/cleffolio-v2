@@ -64,7 +64,6 @@
     "noSavedSearchesText": "Searches you save will appear here",
     "booksLink": "Books",
     "booksLinkDetail": "Printed books and lesson sheets",
-    "youHeading": "You",
     "settingsLink": "Settings",
     "settingsLinkDetail": "Display, practice, tags and account",
     "adminLink": "Admin",
@@ -72,8 +71,96 @@
   },
   "settings": {
     "pageTitle": "Settings",
-    "emptyTitle": "No settings yet",
-    "emptyText": "There is nothing to change at the moment."
+    "displayHeading": "Display",
+    "themeLabel": "Theme",
+    "themeDevice": "Match device",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "accountHeading": "Account",
+    "changeButton": "Change",
+    "nameTitle": "Name",
+    "changeNameButtonLabel": "Change name",
+    "emailTitle": "Email",
+    "noEmailDetail": "None",
+    "changeEmailButtonLabel": "Change email",
+    "passwordTitle": "Password",
+    "passwordSetDetail": "Set",
+    "passwordChangedDetail": "Changed {{date}}",
+    "noPasswordDetail": "You don’t have one yet",
+    "changePasswordButtonLabel": "Change password",
+    "setPasswordButton": "Set",
+    "setPasswordButtonLabel": "Set a password",
+    "providerLinkedDetail": "Linked",
+    "providerOnlyDetail": "Linked. It’s your only way to sign in, so set a password if you want to unlink it.",
+    "providerNotLinkedDetail": "Not linked",
+    "providerLoadErrorDetail": "Couldn’t find out if there is a provider to link",
+    "linkButton": "Link",
+    "linkButtonLabel": "Link {{providerName}}",
+    "unlinkButton": "Unlink",
+    "unlinkButtonLabel": "Unlink {{providerName}}"
+  },
+  "settingsDoneNotices": {
+    "name_changed": "Your name has been changed",
+    "email_changed": "Your email has been changed",
+    "email_removed": "Your email has been removed",
+    "password_changed": "Your password has been changed, and you’ve been signed out everywhere else",
+    "password_set": "You now have a password, and you’ve been signed out everywhere else",
+    "provider_linked": "Your account is linked, so you can sign in either way",
+    "provider_unlinked": "The link has been removed. From now on, sign in with your password."
+  },
+  "currentPassword": {
+    "confirmLabel": "Your password",
+    "confirmHint": "So we know it’s you",
+    "wrongError": "This isn’t your current password"
+  },
+  "changeName": {
+    "dialogTitle": "Change name",
+    "nameLabel": "Name",
+    "nameHint": "This is what other people see. You still sign in with your username.",
+    "submitButton": "Change name",
+    "submitButtonWhileBusy": "Changing name…"
+  },
+  "changeEmail": {
+    "dialogTitle": "Change email",
+    "introText": "Your email is now {{email}}. Changing it doesn’t change how you sign in.",
+    "introWithoutEmailText": "You don’t have an email address here yet. Adding one doesn’t change how you sign in.",
+    "emailLabel": "New email",
+    "emailHint": "Leave it empty to remove your email",
+    "emailTakenError": "Another account already uses this email. Choose a different one.",
+    "submitButton": "Change email",
+    "submitButtonWhileBusy": "Changing email…"
+  },
+  "changePassword": {
+    "dialogTitle": "Change password",
+    "currentPasswordLabel": "Current password",
+    "newPasswordLabel": "New password",
+    "newPasswordUnchangedError": "Choose one that is different from your current password",
+    "repeatNewPasswordLabel": "Repeat new password",
+    "submitButton": "Change password",
+    "submitButtonWhileBusy": "Changing password…"
+  },
+  "setPassword": {
+    "dialogTitle": "Set a password",
+    "introText": "You can then sign in with your username, {{username}}, as well as with {{providerName}}.",
+    "submitButton": "Set password",
+    "submitButtonWhileBusy": "Setting password…"
+  },
+  "signInAgain": {
+    "introText": "First sign in with {{providerName}} again, so we know it’s you. You then have 5 minutes to make the change.",
+    "submitButton": "Continue with {{providerName}}",
+    "submitButtonWhileBusy": "One moment…"
+  },
+  "linkProvider": {
+    "dialogTitle": "Link {{providerName}}",
+    "introText": "You’ll go to {{providerName}} to sign in. After that, you can use it to sign in to Cleffolio, as well as your password.",
+    "submitButton": "Continue with {{providerName}}",
+    "submitButtonWhileBusy": "One moment…"
+  },
+  "unlinkProvider": {
+    "dialogTitle": "Unlink {{providerName}}",
+    "introText": "You will no longer be able to sign in with {{providerName}}. Use your username, {{username}}, and your password instead.",
+    "submitButton": "Unlink",
+    "submitButtonWhileBusy": "Unlinking…"
   },
   "admin": {
     "pageTitle": "Admin"
@@ -334,6 +421,34 @@
     "account_disabled": {
       "title": "Your account is turned off",
       "text": "Ask your admin to turn it on again."
+    },
+    "sign_in_again": {
+      "title": "You need to sign in again",
+      "text": "It’s been more than 5 minutes since you last confirmed it’s you."
+    },
+    "provider_not_linked": {
+      "title": "No sign-in provider is linked",
+      "text": "It may have been unlinked in another window."
+    },
+    "provider_already_linked": {
+      "title": "A sign-in provider is linked already",
+      "text": "You can only have one. Unlink it first if you want to use a different account."
+    },
+    "last_sign_in_method": {
+      "title": "This is your only way to sign in",
+      "text": "Set a password first. Then you can unlink the provider."
+    },
+    "provider_taken": {
+      "title": "That account belongs to someone else here",
+      "text": "It already signs in to another Cleffolio account. If that one is yours too, ask your admin to delete it, then try again."
+    },
+    "provider_other_account": {
+      "title": "That isn’t the account linked to yours",
+      "text": "Nothing has changed. Try again, and choose the account you usually sign in with."
+    },
+    "provider_not_recent": {
+      "title": "The provider didn’t ask you to sign in again",
+      "text": "Sign out at the provider, then try again from here."
     },
     "other": {
       "title": "Something went wrong",
