@@ -6,6 +6,8 @@ const paths = {
   forward: 'm9 5 7 7-7 7',
   back: 'm15 5-7 7 7 7',
   close: 'm6.5 6.5 11 11m0-11-11 11',
+  done: 'm5.5 12.5 4.5 4.5 9-10',
+  needed: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
   attention: 'M12 4 2.5 20h19zM12 10v4.5M12 17v.5',
 };
 

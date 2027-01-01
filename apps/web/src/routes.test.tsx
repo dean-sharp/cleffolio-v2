@@ -1,12 +1,42 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, test, vi } from 'vitest';
-import { routes } from './routes.tsx';
+import { SessionContext, type Session } from './account/session.ts';
+import { appRoutes, routes } from './routes.tsx';
+
+const session: Session = {
+  user: {
+    id: '00000000-0000-4000-8000-000000000001',
+    username: 'anna',
+    displayName: 'Anna',
+    email: null,
+    role: 'user',
+    status: 'active',
+    signInMethods: ['password'],
+    theme: 'device',
+    mustChangePassword: false,
+    passwordChangedAt: null,
+  },
+  refresh: () => Promise.resolve({ step: 'loading' }),
+  updateUser: () => undefined,
+  signOut: () => Promise.resolve(undefined),
+};
 
 function show(path: string): string {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return renderToStaticMarkup(<RouterProvider router={router} />);
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  return renderToStaticMarkup(
+    <SessionContext value={session}>
+      <RouterProvider router={router} />
+    </SessionContext>,
+  );
 }
+
+test('nothing of the app shows before the server has said who is signed in', () => {
+  const router = createMemoryRouter(routes, { initialEntries: ['/practice'] });
+  const html = renderToStaticMarkup(<RouterProvider router={router} />);
+  expect(html).toContain('Loading…');
+  expect(html).not.toContain('Practice');
+});
 
 test.each([
   ['/', 'My library'],
@@ -18,11 +48,11 @@ test.each([
   ['/admin', 'Admin'],
   ['/no-such-page', 'Page not found'],
 ])('%s shows the page called %s', (path, title) => {
-  expect(show(path)).toContain(`<h1>${title}</h1>`);
+  expect(show(path)).toContain(`<h1 id="page-title">${title}</h1>`);
 });
 
 test('a page that breaks says so and leaves the menu in place', async () => {
-  const [shell] = routes;
+  const [shell] = appRoutes;
   const [pages] = shell?.children ?? [];
   const breaks = {
     path: '/',

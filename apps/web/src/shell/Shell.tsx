@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { pageTitleId } from './Page.tsx';
 import { BottomMenu, SideMenu } from './Menus.tsx';
 
 export function Shell() {
@@ -20,7 +21,7 @@ export function Shell() {
         Skip to content
       </a>
       <SideMenu />
-      <main ref={main} id="main" className="shell-main" tabIndex={-1}>
+      <main ref={main} id="main" className="shell-main" tabIndex={-1} aria-labelledby={pageTitleId}>
         <Outlet />
       </main>
       <BottomMenu />

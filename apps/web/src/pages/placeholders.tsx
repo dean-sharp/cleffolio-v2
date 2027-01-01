@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { type Problem, ProblemNotice } from '../account/problems.tsx';
+import { useSession } from '../account/session.ts';
 import { Button } from '../components/Button.tsx';
 import { EmptyState, ErrorState } from '../components/states.tsx';
 import { Page } from '../shell/Page.tsx';
@@ -42,8 +45,15 @@ export function BooksPage() {
 }
 
 export function SettingsPage() {
+  const { signOut } = useSession();
+  const [problem, setProblem] = useState<Problem>();
   return (
-    <Page title="Settings" inMore>
+    <Page
+      title="Settings"
+      inMore
+      action={<Button onClick={() => void signOut().then(setProblem)}>Sign out</Button>}
+    >
+      {problem && <ProblemNotice problem={problem} />}
       <EmptyState title="No settings yet">There is nothing to change at the moment.</EmptyState>
     </Page>
   );

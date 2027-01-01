@@ -1,0 +1,94 @@
+/* The screens before the app itself: setup, sign-in, waiting and replacing a temporary password. */
+.entry {
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 400px);
+  min-height: 100dvh;
+  padding: 24px 16px;
+}
+
+/* On a phone the form is as wide as the screen. */
+@media (width < 600px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Gets focus when it replaces another screen, but isn't a control. */
+.entry:focus {
+  outline: none;
+}
+
+.entry-content,
+.entry-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.entry-name {
+  font: 500 2.5rem/1.2 var(--font-title);
+}
+
+.entry-heading {
+  display: grid;
+  gap: 8px;
+}
+
+.entry-heading h1 {
+  font-size: 1.6875rem;
+}
+
+.entry-heading p,
+.entry-or,
+.entry-help {
+  color: var(--text-secondary);
+}
+
+.entry-help {
+  font-size: 0.875rem;
+}
+
+.entry-heading p {
+  overflow-wrap: anywhere;
+}
+
+.entry .button {
+  min-height: 48px;
+}
+
+.entry-or {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.entry-or::before,
+.entry-or::after {
+  flex: 1;
+  border-top: 1px solid var(--line);
+  content: '';
+}
+
+.requirements {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.requirements li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.requirements .is-met {
+  color: var(--text);
+}
+
+.requirements .detail {
+  margin-left: auto;
+}
