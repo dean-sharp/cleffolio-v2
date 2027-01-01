@@ -164,6 +164,12 @@ export function addAdminUserRoutes(
     onRequest,
     handler: async (request, reply) => {
       const { userId } = request.params;
+      // Changing your own password needs the current one, which this route doesn't ask for.
+      if (userId === signedInUser(request).id) {
+        return reply
+          .code(409)
+          .send({ code: 'own_account', message: 'Change your own password in settings' });
+      }
       const changes = await temporaryPassword(request.body.temporaryPassword);
       const updated = await database.users.update(userId, changes);
       if (!updated.ok) {

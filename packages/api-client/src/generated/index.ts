@@ -2824,6 +2824,23 @@ export type ResetUserPassword404 = {
 /**
  * Identifies the error. Stays the same between releases.
  */
+export type ResetUserPassword409Code = typeof ResetUserPassword409Code[keyof typeof ResetUserPassword409Code];
+
+
+export const ResetUserPassword409Code = {
+  own_account: 'own_account',
+} as const;
+
+export type ResetUserPassword409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
 export type ResetUserPassword413Code = typeof ResetUserPassword413Code[keyof typeof ResetUserPassword413Code];
 
 
@@ -4282,6 +4299,11 @@ export type resetUserPasswordResponse404 = {
   status: 404
 }
 
+export type resetUserPasswordResponse409 = {
+  data: ResetUserPassword409
+  status: 409
+}
+
 export type resetUserPasswordResponse413 = {
   data: ResetUserPassword413
   status: 413
@@ -4300,7 +4322,7 @@ export type resetUserPasswordResponse500 = {
 export type resetUserPasswordResponseSuccess = (resetUserPasswordResponse200) & {
   headers: Headers;
 };
-export type resetUserPasswordResponseError = (resetUserPasswordResponse400 | resetUserPasswordResponse401 | resetUserPasswordResponse403 | resetUserPasswordResponse404 | resetUserPasswordResponse413 | resetUserPasswordResponse415 | resetUserPasswordResponse500) & {
+export type resetUserPasswordResponseError = (resetUserPasswordResponse400 | resetUserPasswordResponse401 | resetUserPasswordResponse403 | resetUserPasswordResponse404 | resetUserPasswordResponse409 | resetUserPasswordResponse413 | resetUserPasswordResponse415 | resetUserPasswordResponse500) & {
   headers: Headers;
 };
 
@@ -4315,7 +4337,7 @@ export const getResetUserPasswordUrl = (userId: string,) => {
 }
 
 /**
- * The password expires after 7 days, and has to be changed at the next sign-in.
+ * The password expires after 7 days, and has to be changed at the next sign-in. An admin changes their own with `changePassword`, which needs the current one.
  * @summary Give a user a temporary password, and end their sessions
  */
 export const resetUserPassword = async (userId: string,

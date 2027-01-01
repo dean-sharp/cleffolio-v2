@@ -291,6 +291,15 @@ describe('resetting a password', () => {
     expect(weak.statusCode).toBe(400);
   });
 
+  test('is refused for your own account, even with another admin', async () => {
+    const { admin, adminId, database } = await startWithAdmin({ role: 'admin' });
+    const before = await database.users.find(adminId);
+    const response = await admin.post(`${users}/${adminId}/reset-password`, { temporaryPassword });
+    expect(answer(response)).toMatchObject(refusedWith('own_account'));
+    expect(await database.users.find(adminId)).toEqual(before);
+    expect((await admin.getMe()).statusCode).toBe(200);
+  });
+
   test('wins over its user changing it at that moment', async () => {
     const { server, admin, anna, database, id } = await startWithAdmin();
     const elsewhere = createClient(server);

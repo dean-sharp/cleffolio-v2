@@ -5561,7 +5561,7 @@
         "tags": [
           "admin"
         ],
-        "description": "The password expires after 7 days, and has to be changed at the next sign-in.",
+        "description": "The password expires after 7 days, and has to be changed at the next sign-in. An admin changes their own with `changePassword`, which needs the current one.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5876,6 +5876,34 @@
                       "enum": [
                         "Not found"
                       ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "Identifies the error. Stays the same between releases.",
+                      "enum": [
+                        "own_account"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Explains the error to a person. The wording may change."
                     }
                   },
                   "required": [
