@@ -6,6 +6,8 @@
     "title": "{{pageTitle}} · Cleffolio"
   },
   "common": {
+    "cancelButton": "Cancel",
+    "closeButton": "Close",
     "dismissNoticeButtonLabel": "Dismiss: {{noticeTitle}}",
     "loadingStatus": "Loading…",
     "signOutButton": "Sign out",
@@ -74,9 +76,126 @@
     "emptyText": "There is nothing to change at the moment."
   },
   "admin": {
-    "pageTitle": "Admin",
-    "emptyTitle": "Nothing to manage yet",
-    "emptyText": "Users and backups will appear here."
+    "pageTitle": "Admin"
+  },
+  "users": {
+    "heading": "Users",
+    "addButton": "Add user",
+    "loadErrorTitle": "The users couldn’t be loaded",
+    "nameColumn": "Name",
+    "roleColumn": "Role",
+    "signsInWithColumn": "Signs in with",
+    "manageColumn": "Manage",
+    "manageButton": "Manage",
+    "manageButtonLabel": "Manage {{displayName}}",
+    "disabledStatus": "Disabled",
+    "signsInWithPassword": "Password",
+    "signsInWithProvider": "{{providerName}}",
+    "signsInWithBoth": "Password and {{providerName}}",
+    "unnamedProviderName": "Single sign-on",
+    "pendingListLabel": "Waiting for approval",
+    "pendingTitle": "{{displayName}} is waiting for approval",
+    "pendingText": "Signed in with {{providerName}} as {{email}}, which isn’t on the allowlist.",
+    "pendingWithoutEmailText": "Signed in with {{providerName}}, which didn’t give a verified email address.",
+    "pendingUserDetail": "Username: {{username}}. Role: User.",
+    "pendingAdminDetail": "Username: {{username}}. Role: Admin.",
+    "approveButton": "Approve",
+    "approveButtonWhileBusy": "Approving…",
+    "approveButtonLabel": "Approve {{displayName}}",
+    "declineButton": "Decline",
+    "declineButtonLabel": "Decline {{displayName}}",
+    "approvedTitle": "{{displayName}} can now use Cleffolio",
+    "declinedTitle": "{{displayName}} was declined",
+    "deletedTitle": "{{displayName}} has been deleted",
+    "addedTitle": "{{displayName}} has been added",
+    "addedText": "Give them their username, {{username}}, and the temporary password. It works for 7 days.",
+    "passwordResetTitle": "{{displayName}} has a temporary password",
+    "passwordResetText": "Give it to them, with their username, {{username}}. It works for 7 days."
+  },
+  "userRole": {
+    "label": "Role",
+    "user": "User",
+    "admin": "Admin"
+  },
+  "temporaryPassword": {
+    "label": "Temporary password"
+  },
+  "addUser": {
+    "dialogTitle": "Add a user",
+    "usernameLabel": "Username",
+    "usernameTakenError": "Another user has this username",
+    "emailLabel": "Email",
+    "emailPlaceholder": "Optional",
+    "emailTakenError": "Another user has this email address",
+    "temporaryPasswordHint": "They choose their own when they first sign in",
+    "submitButton": "Add user",
+    "submitButtonWhileBusy": "Adding user…"
+  },
+  "manageUser": {
+    "usernameText": "Username: {{username}}",
+    "roleDetail": "Admins manage users, lists and backups",
+    "passwordTitle": "Password",
+    "passwordDetail": "Sets a temporary one to change at next sign-in",
+    "ownPasswordDetail": "Only another admin can reset yours",
+    "resetButton": "Reset",
+    "resetButtonLabel": "Reset password",
+    "accessTitle": "Access",
+    "activeDetail": "Can sign in",
+    "disabledDetail": "Disabled, so can’t sign in",
+    "disableButton": "Disable",
+    "disableButtonWhileBusy": "Disabling…",
+    "enableButton": "Enable",
+    "enableButtonWhileBusy": "Enabling…",
+    "ownDeletionText": "You can’t delete your own account. Another admin has to do it.",
+    "deleteHeading": "Delete {{displayName}}",
+    "deleteText": "This permanently removes their account and all their music, along with their tags, shares, saved searches, books and practice history. It can’t be undone.",
+    "confirmUsernameLabel": "Type {{username}} to confirm",
+    "deleteButton": "Delete user",
+    "deleteButtonWhileBusy": "Deleting user…"
+  },
+  "resetPassword": {
+    "dialogTitle": "Reset the password of {{displayName}}",
+    "explanationText": "This signs them out everywhere. Their old password stops working straight away.",
+    "providerOnlyText": "{{displayName}} only signs in with {{providerName}} so far. This gives them a local password as well, and signs them out everywhere. However they sign in next, they must replace it with their own password before they can carry on, so they need the temporary one from you.",
+    "temporaryPasswordHint": "They choose their own when they next sign in",
+    "submitButton": "Reset password",
+    "submitButtonWhileBusy": "Resetting password…"
+  },
+  "declineUser": {
+    "dialogTitle": "Decline {{displayName}}?",
+    "explanationText": "This permanently deletes the account that is waiting. If they sign in again, they will be back here waiting for approval.",
+    "confirmButton": "Decline",
+    "confirmButtonWhileBusy": "Declining…"
+  },
+  "stopBeingAdmin": {
+    "dialogTitle": "Stop being an admin?",
+    "explanationText": "You will lose these pages straight away. Only another admin can make you an admin again.",
+    "confirmButton": "Stop being an admin",
+    "confirmButtonWhileBusy": "Changing role…"
+  },
+  "disableSelf": {
+    "dialogTitle": "Disable your own account?",
+    "explanationText": "You will be signed out straight away. Only another admin can enable your account again.",
+    "confirmButton": "Disable my account",
+    "confirmButtonWhileBusy": "Disabling…"
+  },
+  "userProblemNotices": {
+    "last_admin": {
+      "title": "This is the last active admin",
+      "text": "Cleffolio always needs one. Make someone else an admin first, then try again."
+    },
+    "own_account": {
+      "title": "You can’t do this to your own account",
+      "text": "Another admin can do it for you."
+    },
+    "already_changed": {
+      "title": "This user has changed in the meantime",
+      "text": "Another admin may have been quicker. You now see how things are."
+    },
+    "user_gone": {
+      "title": "This user no longer exists",
+      "text": "Another admin may have deleted or declined them."
+    }
   },
   "notFound": {
     "pageTitle": "Page not found",

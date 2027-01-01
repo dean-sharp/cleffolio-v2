@@ -20,6 +20,38 @@ export const noPassword: NewPassword = { text: '', repeated: '' };
 export const isReady = ({ text, repeated }: NewPassword) =>
   text === repeated && Object.values(checkPassword(text)).every(Boolean);
 
+/** What a password still needs, and what it has already. */
+export function PasswordRequirements({ id: listId, text }: { id: string; text: string }) {
+  const { t } = useTranslation();
+  const met = checkPassword(text);
+  const wording: Record<PasswordRequirement, string> = {
+    minLength: t('newPassword.requirementList.minLength', { count: passwordLimits.min }),
+    maxLength: t('newPassword.requirementList.maxLength', { count: passwordLimits.max }),
+    capitalLetter: t('newPassword.requirementList.capitalLetter'),
+    smallLetter: t('newPassword.requirementList.smallLetter'),
+    number: t('newPassword.requirementList.number'),
+    symbol: t('newPassword.requirementList.symbol'),
+  };
+  return (
+    <ul id={listId} className="requirements" aria-live="polite">
+      {passwordRequirements
+        // Nearly every password meets this one, so it only shows when it is broken.
+        .filter(({ id }) => id !== 'maxLength' || !met.maxLength)
+        .map(({ id }) => (
+          <li key={id} className={met[id] ? 'is-met' : undefined} aria-atomic="true">
+            <Icon name={met[id] ? 'done' : 'needed'} />
+            <span>{wording[id]}</span>{' '}
+            <span className="detail">
+              {met[id]
+                ? t('newPassword.requirementMetStatus')
+                : t('newPassword.requirementNotMetStatus')}
+            </span>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
 /** A new password, typed twice, with what it still needs. */
 export function NewPasswordFields({
   label,
@@ -40,19 +72,9 @@ export function NewPasswordFields({
   const listId = useId();
   const [hasLeftRepeat, setHasLeftRepeat] = useState(false);
   const { text, repeated } = value;
-  const met = checkPassword(text);
   // Someone still typing the same thing hasn't made a mistake.
   const isDifferent =
     repeated !== '' && repeated !== text && (hasLeftRepeat || !text.startsWith(repeated));
-
-  const wording: Record<PasswordRequirement, string> = {
-    minLength: t('newPassword.requirementList.minLength', { count: passwordLimits.min }),
-    maxLength: t('newPassword.requirementList.maxLength', { count: passwordLimits.max }),
-    capitalLetter: t('newPassword.requirementList.capitalLetter'),
-    smallLetter: t('newPassword.requirementList.smallLetter'),
-    number: t('newPassword.requirementList.number'),
-    symbol: t('newPassword.requirementList.symbol'),
-  };
 
   return (
     <>
@@ -68,22 +90,7 @@ export function NewPasswordFields({
           onChange({ text: event.target.value, repeated });
         }}
       />
-      <ul id={listId} className="requirements" aria-live="polite">
-        {passwordRequirements
-          // Nearly every password meets this one, so it only shows when it is broken.
-          .filter(({ id }) => id !== 'maxLength' || !met.maxLength)
-          .map(({ id }) => (
-            <li key={id} className={met[id] ? 'is-met' : undefined} aria-atomic="true">
-              <Icon name={met[id] ? 'done' : 'needed'} />
-              <span>{wording[id]}</span>{' '}
-              <span className="detail">
-                {met[id]
-                  ? t('newPassword.requirementMetStatus')
-                  : t('newPassword.requirementNotMetStatus')}
-              </span>
-            </li>
-          ))}
-      </ul>
+      <PasswordRequirements id={listId} text={text} />
       <Field
         label={repeatLabel}
         type="password"

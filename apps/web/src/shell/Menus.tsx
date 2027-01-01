@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
+import { useSession } from '../account/session.ts';
 import { Icon } from '../components/Icon.tsx';
 import { Logo } from '../components/Logo.tsx';
 
@@ -30,6 +31,7 @@ function MenuLink({
 export function SideMenu() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { user } = useSession();
   return (
     <nav className="menu side-menu" aria-label={t('menu.screenReaderLabel')}>
       <div className="side-menu-logo">
@@ -44,7 +46,7 @@ export function SideMenu() {
       <p className="side-menu-heading detail">{t('sideMenu.savedSearchesHeading')}</p>
       <p className="side-menu-empty detail">{t('sideMenu.noSavedSearchesText')}</p>
       <div className="side-menu-end">
-        <MenuLink to="/admin">{t('sideMenu.adminLink')}</MenuLink>
+        {user.role === 'admin' && <MenuLink to="/admin">{t('sideMenu.adminLink')}</MenuLink>}
         <MenuLink to="/settings">{t('sideMenu.settingsLink')}</MenuLink>
       </div>
     </nav>

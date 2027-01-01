@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
+import { useSession } from '../account/session.ts';
 import { ListRow } from '../components/ListRow.tsx';
 import { Page } from '../shell/Page.tsx';
 
 export function MorePage() {
   const { t } = useTranslation();
+  const { user } = useSession();
   return (
     <Page title={t('more.pageTitle')}>
       <section className="page-section">
@@ -23,7 +25,9 @@ export function MorePage() {
             detail={t('more.settingsLinkDetail')}
             to="/settings"
           />
-          <ListRow title={t('more.adminLink')} detail={t('more.adminLinkDetail')} to="/admin" />
+          {user.role === 'admin' && (
+            <ListRow title={t('more.adminLink')} detail={t('more.adminLinkDetail')} to="/admin" />
+          )}
         </ul>
       </section>
     </Page>

@@ -1,0 +1,86 @@
+import { checkPassword, type AdminUser } from '@cleffolio/contracts';
+import { resetUserPassword } from '@cleffolio/api-client';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ask } from '../api.ts';
+import { Button } from '../components/Button.tsx';
+import { Dialog } from '../components/Dialog.tsx';
+import { TemporaryPasswordField } from './TemporaryPasswordField.tsx';
+import { useExplain, type UserProblem, UserProblemNotice } from './user-problems.tsx';
+
+export function ResetPasswordDialog({
+  user,
+  providerName,
+  onReset,
+  onClose,
+}: {
+  user: AdminUser;
+  providerName: string;
+  onReset: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const explain = useExplain();
+  const formId = useId();
+  const [password, setPassword] = useState('');
+  const [problem, setProblem] = useState<UserProblem>();
+  const [isBusy, setIsBusy] = useState(false);
+  const { displayName } = user;
+
+  const submit = async () => {
+    if (isBusy) return;
+    setProblem(undefined);
+    setIsBusy(true);
+    const response = await ask((request) =>
+      resetUserPassword(user.id, { temporaryPassword: password }, request),
+    );
+    if (response.status === 200) {
+      onReset();
+      return;
+    }
+    setProblem(await explain(response));
+    setIsBusy(false);
+  };
+
+  return (
+    <Dialog
+      title={t('resetPassword.dialogTitle', { displayName })}
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>{t('common.cancelButton')}</Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={!Object.values(checkPassword(password)).every(Boolean)}
+          >
+            {isBusy ? t('resetPassword.submitButtonWhileBusy') : t('resetPassword.submitButton')}
+          </Button>
+        </>
+      }
+    >
+      {problem && <UserProblemNotice problem={problem} />}
+      <p>
+        {user.signInMethods.includes('password')
+          ? t('resetPassword.explanationText')
+          : t('resetPassword.providerOnlyText', { displayName, providerName })}
+      </p>
+      <form
+        id={formId}
+        className="dialog-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <TemporaryPasswordField
+          hint={t('resetPassword.temporaryPasswordHint')}
+          value={password}
+          onChange={setPassword}
+        />
+      </form>
+    </Dialog>
+  );
+}

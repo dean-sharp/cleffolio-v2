@@ -2,6 +2,8 @@ import { useId } from 'react';
 
 interface SegmentedControlProps<Value extends string> {
   label: string;
+  /** For when the same words are beside it already. They are still read out. */
+  hideLabel?: boolean;
   options: readonly { value: Value; label: string }[];
   value: Value;
   onChange: (value: Value) => void;
@@ -10,6 +12,7 @@ interface SegmentedControlProps<Value extends string> {
 /** Radio buttons underneath, so the arrow keys move between the options. */
 export function SegmentedControl<Value extends string>({
   label,
+  hideLabel = false,
   options,
   value,
   onChange,
@@ -17,7 +20,7 @@ export function SegmentedControl<Value extends string>({
   const name = useId();
   return (
     <fieldset className="segments">
-      <legend>{label}</legend>
+      <legend className={hideLabel ? 'visually-hidden' : undefined}>{label}</legend>
       <div className="segments-options">
         {options.map((option) => (
           <label key={option.value} className="segment">

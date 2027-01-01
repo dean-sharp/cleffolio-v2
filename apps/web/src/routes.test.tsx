@@ -30,10 +30,12 @@ const session: Session = {
   signOut: () => Promise.resolve(undefined),
 };
 
-function show(path: string): string {
+const admin: Session = { ...session, user: { ...session.user, role: 'admin' } };
+
+function show(path: string, as = session): string {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   return renderToStaticMarkup(
-    <SessionContext value={session}>
+    <SessionContext value={as}>
       <RouterProvider router={router} />
     </SessionContext>,
   );
@@ -53,10 +55,21 @@ test.each([
   ['/books', 'Books'],
   ['/more', 'More'],
   ['/settings', 'Settings'],
-  ['/admin', 'Admin'],
+  ['/admin', 'Page not found'],
   ['/no-such-page', 'Page not found'],
 ])('%s shows the page called %s', (path, title) => {
   expect(show(path)).toContain(`<h1 id="page-title">${title}</h1>`);
+});
+
+test('only an admin gets the Admin page and the links to it', () => {
+  expect(show('/admin', admin)).toContain('<h1 id="page-title">Admin</h1>');
+  for (const path of ['/', '/more']) {
+    expect(show(path, admin)).toContain('href="/admin"');
+    expect(show(path)).not.toContain('href="/admin"');
+  }
+  // Word for word what any other wrong address shows.
+  const withoutLinks = (html: string) => html.replaceAll(/<nav.*?<\/nav>/g, '');
+  expect(withoutLinks(show('/admin'))).toBe(withoutLinks(show('/no-such-page')));
 });
 
 test('a page that breaks says so and leaves the menu in place', async () => {
