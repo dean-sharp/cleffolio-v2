@@ -1,8 +1,8 @@
 import type { RouteObject } from 'react-router';
 import { AccountGate } from './account/AccountGate.tsx';
+import { AdminPage } from './admin/AdminUsersPage.tsx';
 import { MorePage } from './pages/MorePage.tsx';
 import {
-  AdminPage,
   BooksPage,
   BrokenPage,
   HouseholdPage,

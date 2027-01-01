@@ -20,6 +20,7 @@ const someone = {
 };
 const pending = { ...someone, status: 'pending' };
 const temporary = { ...someone, mustChangePassword: true };
+const admin = { ...someone, id: '00000000-0000-4000-8000-000000000002', role: 'admin' };
 const signInOptions = { needsSetup: false, requiresHttps: true, provider: { name: '我们家' } };
 const setUpOptions = { ...signInOptions, needsSetup: true };
 const password = 'aB3 aB3 aB3 ';
@@ -65,10 +66,15 @@ interface Screen {
 }
 
 const pages: Screen[] = [
-  ...['/', '/household', '/practice', '/books', '/settings', '/admin', '/no-such-page'].map(
-    (path) => ({ name: path, path, me: someone, shows: '.state h2' }),
-  ),
+  ...['/', '/household', '/practice', '/books', '/settings', '/no-such-page'].map((path) => ({
+    name: path,
+    path,
+    me: someone,
+    shows: '.state h2',
+  })),
   { name: '/more', path: '/more', me: someone, shows: '.page-section' },
+  { name: '/more for an admin', path: '/more', me: admin, shows: 'a[href="/admin"]:visible' },
+  { name: '/admin for anyone else', path: '/admin', me: someone, shows: '.state h2' },
   {
     name: 'a page that breaks',
     path: '/more',
@@ -258,6 +264,321 @@ const others: Screen[] = [
   })),
 ];
 
+const other = (number: number, values: object) => ({
+  ...someone,
+  id: `00000000-0000-4000-8000-00000000001${String(number)}`,
+  createdAt: '2026-12-29T12:00:00.000Z',
+  ...values,
+});
+const [byPassword, byProvider, disabled, waiting, waitingWithoutEmail] = [
+  other(0, {}),
+  other(1, { signInMethods: ['provider'], role: 'admin' }),
+  other(2, { signInMethods: ['password', 'provider'], status: 'disabled' }),
+  other(3, { signInMethods: ['provider'], status: 'pending' }),
+  other(4, { signInMethods: ['provider'], status: 'pending', role: 'admin', email: null }),
+];
+const everyone = [
+  { ...admin, createdAt: '2026-12-29T12:00:00.000Z' },
+  byPassword,
+  byProvider,
+  disabled,
+  waiting,
+  waitingWithoutEmail,
+];
+
+const answerUsers = (page: Page, items: object[] = everyone) =>
+  answer(page, 'admin/users?*', 200, { items, total: items.length });
+
+/** Opens "Manage" for a user, by their place in the table. */
+async function manage(page: Page, user: { id: string }): Promise<void> {
+  const shown = everyone.filter((one) => !('status' in one) || one.status !== 'pending');
+  await page
+    .locator('.user-manage button')
+    .nth(shown.findIndex(({ id }) => id === user.id))
+    .click();
+  await expect(page.locator('dialog .list')).toBeVisible();
+}
+
+const accessButton = (page: Page) => page.locator('dialog .list-row').nth(2).locator('button');
+const resetButton = (page: Page) => page.locator('dialog .list-row').nth(1).locator('button');
+const submitButton = (page: Page) => page.locator('dialog .dialog-actions button').last();
+
+async function openAdding(page: Page): Promise<void> {
+  await page.locator('.page-action button').click();
+  await expect(page.locator('dialog')).toBeVisible();
+}
+
+async function fillNewUser(page: Page, name: string, email: string, text = password) {
+  const fields = page.locator('dialog .field-control');
+  await fields.nth(0).fill(name);
+  await fields.nth(1).fill(email);
+  await fields.nth(2).fill(text);
+}
+
+async function add(page: Page): Promise<void> {
+  await openAdding(page);
+  await fillNewUser(page, 'anna', '');
+  await submitButton(page).click();
+}
+
+async function reset(page: Page, user = byPassword): Promise<void> {
+  await manage(page, user);
+  await resetButton(page).click();
+  await page.locator('dialog .field-control').fill(password);
+}
+
+async function confirmDeletion(page: Page): Promise<void> {
+  await manage(page, byPassword);
+  await page.locator('dialog .field-control').fill(byPassword.username);
+  await submitButton(page).click();
+}
+
+const actionOn = (user: { id: string }, action = '') => `admin/users/${user.id}${action}`;
+
+const userScreens: Screen[] = [
+  { name: 'users', shows: '.pending-user' },
+  {
+    name: 'users without a provider',
+    options: { ...signInOptions, provider: null },
+    shows: '.pending-user',
+  },
+  { name: 'loading the users', before: (page) => hold(page, 'admin/users?*'), shows: '.spinner' },
+  {
+    name: 'no users without a server',
+    before: (page) => answer(page, 'admin/users?*'),
+    shows: '.state-error',
+  },
+  { name: 'add a user', then: openAdding, shows: 'dialog .requirements' },
+  {
+    name: 'add a user with mistakes',
+    then: async (page) => {
+      await openAdding(page);
+      await fillNewUser(page, 'a!', 'anna');
+      await submitButton(page).click();
+    },
+    shows: 'dialog .field-error',
+  },
+  {
+    name: 'add a user with a long password',
+    then: async (page) => {
+      await openAdding(page);
+      await fillNewUser(page, 'anna', '', 'x'.repeat(129));
+    },
+    shows: 'dialog .requirements',
+  },
+  ...['username_taken', 'email_taken', 'internal_error'].map((code) => ({
+    name: `add a user: ${code}`,
+    then: async (page: Page) => {
+      await answer(page, 'admin/users', code === 'internal_error' ? 500 : 409, error(code));
+      await add(page);
+    },
+    shows: code === 'internal_error' ? 'dialog [role=alert]' : 'dialog .field-error',
+  })),
+  {
+    name: 'adding a user',
+    then: async (page) => {
+      await hold(page, 'admin/users');
+      await add(page);
+    },
+    shows: 'dialog',
+  },
+  {
+    name: 'a user was added',
+    then: async (page) => {
+      await answer(page, 'admin/users', 201, byPassword);
+      await add(page);
+    },
+    shows: '.users [role=status]',
+  },
+  { name: 'manage a user', then: (page) => manage(page, byPassword), shows: 'dialog' },
+  { name: 'manage a disabled user', then: (page) => manage(page, disabled), shows: 'dialog' },
+  { name: 'manage yourself', then: (page) => manage(page, admin), shows: 'dialog' },
+  ...['last_admin', 'own_account', 'not_active', 'internal_error'].map((code) => ({
+    name: `disable a user: ${code}`,
+    then: async (page: Page) => {
+      const status = code === 'internal_error' ? 500 : 409;
+      await answer(page, actionOn(byPassword, '/disable'), status, error(code));
+      await manage(page, byPassword);
+      await accessButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  })),
+  ...[byPassword, disabled].map((user) => ({
+    name: user === disabled ? 'enabling a user' : 'disabling a user',
+    then: async (page: Page) => {
+      await hold(page, actionOn(user, user === disabled ? '/enable' : '/disable'));
+      await manage(page, user);
+      await accessButton(page).click();
+    },
+    shows: 'dialog',
+  })),
+  {
+    name: 'changing a role',
+    then: async (page) => {
+      await hold(page, actionOn(byPassword));
+      await manage(page, byPassword);
+      await page.locator('dialog .segment').last().click();
+    },
+    shows: 'dialog :disabled',
+  },
+  {
+    name: 'a user who was gone before a reset',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword, '/reset-password'), 404, error('not_found'));
+      await reset(page);
+      await answerUsers(page, [...everyone.filter((user) => user !== byPassword)]);
+      await submitButton(page).click();
+    },
+    shows: '.users [role=alert]',
+  },
+  {
+    name: 'a user who is gone',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword, '/disable'), 404, error('not_found'));
+      await manage(page, byPassword);
+      await answerUsers(page, [...everyone.filter((user) => user !== byPassword)]);
+      await accessButton(page).click();
+    },
+    shows: '.users [role=alert]',
+  },
+  ...['leave the role', 'disable yourself'].flatMap((name, index) =>
+    [false, true].map((isBusy) => ({
+      name: isBusy ? `${name}, under way` : name,
+      then: async (page: Page) => {
+        await hold(page, actionOn(admin, index === 0 ? '' : '/disable'));
+        await manage(page, admin);
+        if (index === 0) await page.locator('dialog .segment').first().click();
+        else await accessButton(page).click();
+        await expect(page.locator('dialog .list')).toHaveCount(0);
+        if (isBusy) await submitButton(page).click();
+      },
+      shows: 'dialog',
+    })),
+  ),
+  ...['leave the role', 'disable yourself'].map((name, index) => ({
+    name: `${name}: last_admin`,
+    then: async (page: Page) => {
+      await answer(page, actionOn(admin, index === 0 ? '' : '/disable'), 409, error('last_admin'));
+      await manage(page, admin);
+      if (index === 0) await page.locator('dialog .segment').first().click();
+      else await accessButton(page).click();
+      await expect(page.locator('dialog .list')).toHaveCount(0);
+      await submitButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  })),
+  ...['not_pending', 'internal_error'].map((code) => ({
+    name: `decline a user: ${code}`,
+    then: async (page: Page) => {
+      const status = code === 'internal_error' ? 500 : 409;
+      await answer(page, actionOn(waiting, '/decline'), status, error(code));
+      await page.locator('.pending-user button').first().click();
+      await submitButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  })),
+  {
+    name: 'approve a user: internal_error',
+    then: async (page) => {
+      await answer(page, actionOn(waiting, '/approve'), 500, error('internal_error'));
+      await page.locator('.pending-user button').nth(1).click();
+    },
+    shows: '.users [role=alert]',
+  },
+  ...[byPassword, byProvider].map((user) => ({
+    name: user === byProvider ? 'reset for a provider-only user' : 'reset a password',
+    then: (page: Page) => reset(page, user),
+    shows: 'dialog .requirements',
+  })),
+  {
+    name: 'a reset that failed',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword, '/reset-password'));
+      await reset(page);
+      await submitButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  },
+  {
+    name: 'resetting a password',
+    then: async (page) => {
+      await hold(page, actionOn(byPassword, '/reset-password'));
+      await reset(page);
+      await submitButton(page).click();
+    },
+    shows: 'dialog .requirements',
+  },
+  {
+    name: 'a password was reset',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword, '/reset-password'), 200, byPassword);
+      await reset(page);
+      await submitButton(page).click();
+    },
+    shows: '.users [role=status]',
+  },
+  {
+    name: 'deleting a user',
+    then: async (page) => {
+      await hold(page, actionOn(byPassword));
+      await confirmDeletion(page);
+    },
+    shows: 'dialog',
+  },
+  {
+    name: 'a user was deleted',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword), 204);
+      await confirmDeletion(page);
+    },
+    shows: '.users [role=status]',
+  },
+  ...[false, true].map((isBusy) => ({
+    name: isBusy ? 'declining a user' : 'decline a user',
+    then: async (page: Page) => {
+      await hold(page, actionOn(waiting, '/decline'));
+      await page.locator('.pending-user button').first().click();
+      if (isBusy) await submitButton(page).click();
+    },
+    shows: 'dialog',
+  })),
+  {
+    name: 'a user was declined',
+    then: async (page) => {
+      await answer(page, actionOn(waiting, '/decline'), 204);
+      await page.locator('.pending-user button').first().click();
+      await submitButton(page).click();
+    },
+    shows: '.users [role=status]',
+  },
+  ...['approving a user', 'a user was approved'].map((name, index) => ({
+    name,
+    then: async (page: Page) => {
+      if (index === 0) await hold(page, actionOn(waiting, '/approve'));
+      else await answer(page, actionOn(waiting, '/approve'), 200, waiting);
+      await page.locator('.pending-user button').nth(1).click();
+    },
+    shows: index === 0 ? '.pending-user' : '.users [role=status]',
+  })),
+];
+const users = userScreens.map((screen) => ({
+  path: '/admin',
+  me: admin,
+  ...screen,
+  before: async (page: Page) => {
+    await answerUsers(page);
+    await screen.before?.(page);
+  },
+}));
+// Too many for one test, and several tests run side by side.
+const usersPerTest = 11;
+const usersInParts = Object.fromEntries(
+  Array.from({ length: Math.ceil(users.length / usersPerTest) }, (_, part) => [
+    `users, part ${String(part + 1)}`,
+    users.slice(part * usersPerTest, (part + 1) * usersPerTest),
+  ]),
+);
+
 async function open(page: Page, screen: Screen): Promise<void> {
   const { path = '/', me, options = signInOptions } = screen;
   await answer(page, 'me', me ? 200 : 401, me ?? error('unauthenticated'));
@@ -302,10 +623,16 @@ const findMisplaced = (page: Page) =>
   page.evaluate(() => {
     const problems: string[] = [];
     const items: { name: string; element: Element; boxes: DOMRect[] }[] = [];
+    /** What is only for screen readers is clipped away, as `.visually-hidden` does. */
+    const isClipped = (element: Element | null): boolean =>
+      element !== null &&
+      (getComputedStyle(element).clipPath === 'inset(50%)' || isClipped(element.parentElement));
     const isShown = (element: Element) =>
-      element.checkVisibility() && !element.closest('.visually-hidden, .skip-link');
+      element.checkVisibility() && !element.closest('.skip-link') && !isClipped(element);
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    // An open dialog is meant to cover the page, which has a screen of its own in this test.
+    const shown = document.querySelector('dialog:modal') ?? document.body;
+    const walker = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const { currentNode: node } = walker;
       const element = node.parentElement;
@@ -329,8 +656,9 @@ const findMisplaced = (page: Page) =>
       }
     }
 
-    for (const element of document.querySelectorAll('svg, input')) {
-      if (isShown(element)) {
+    for (const element of shown.querySelectorAll('svg, input')) {
+      // Not a radio button that covers its label unseen, as in SegmentedControl.
+      if (isShown(element) && getComputedStyle(element).opacity !== '0') {
         items.push({ name: element.tagName, element, boxes: [element.getBoundingClientRect()] });
       }
     }
@@ -350,7 +678,7 @@ const findMisplaced = (page: Page) =>
       }
     }
 
-    for (const input of document.querySelectorAll<HTMLInputElement>('input[placeholder]')) {
+    for (const input of shown.querySelectorAll<HTMLInputElement>('input[placeholder]')) {
       const style = getComputedStyle(input);
       const pen = document.createElement('canvas').getContext('2d');
       if (!pen) throw new Error('Text can’t be measured');
@@ -367,7 +695,13 @@ for (const { name: layout, use } of layouts) {
   test.describe(layout, () => {
     test.use(use);
 
-    for (const [group, screens] of Object.entries({ pages, notices, signIn, others })) {
+    for (const [group, screens] of Object.entries({
+      pages,
+      notices,
+      signIn,
+      others,
+      ...usersInParts,
+    })) {
       test(`no English is left, and longer words fit: ${group}`, async ({ page }, testInfo) => {
         test.setTimeout(90_000);
         for (const screen of screens) {
