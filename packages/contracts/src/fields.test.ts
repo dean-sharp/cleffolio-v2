@@ -8,10 +8,13 @@ import {
 } from 'fastify-type-provider-zod';
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
-import { field, fieldLimits, optionalField } from './fields.ts';
+import { field, fieldLimits, fieldProblemOf, optionalField } from './fields.ts';
 
 const messages = (schema: z.ZodType, value: unknown) =>
   schema.safeParse(value).error?.issues.map((issue) => issue.message) ?? [];
+
+const problems = (schema: z.ZodType, value: unknown) =>
+  schema.safeParse(value).error?.issues.map(fieldProblemOf);
 
 const singleLine = {
   displayName: field.displayName,
@@ -149,6 +152,32 @@ test('a rating is a whole number from 1 to 5', () => {
   expect(messages(field.rating, 6)).toEqual(['Must be 5 or less']);
   expect(messages(field.rating, 4.5)).toEqual(['Must be a whole number']);
   expect(field.rating.safeParse('5').success).toBe(false);
+});
+
+test.each([
+  [field.title, ' ', { reason: 'empty' }],
+  [field.title, '\u200b', { reason: 'empty' }],
+  [field.username, 'ab', { reason: 'too_short', limit: 3 }],
+  [field.notes, 'x'.repeat(5001), { reason: 'too_long', limit: 5000 }],
+  [field.title, 'a\nb', { reason: 'has_line_breaks' }],
+  [field.notes, 'a\0b', { reason: 'has_control_characters' }],
+  [field.username, 'zoë', { reason: 'not_username_characters' }],
+  [field.email, 'anna', { reason: 'not_an_email_address' }],
+  [optionalField(field.email), 'anna', { reason: 'not_an_email_address' }],
+  [field.practiceSeconds, 60.5, { reason: 'not_whole_seconds' }],
+  [field.practiceSeconds, 59, { reason: 'practice_too_short', limit: 1 }],
+  [field.practiceSeconds, 86_401, { reason: 'practice_too_long', limit: 24 }],
+  [field.rating, 4.5, { reason: 'not_a_whole_rating' }],
+  [field.rating, 0, { reason: 'rating_too_low', limit: 1 }],
+  [field.rating, 6, { reason: 'rating_too_high', limit: 5 }],
+])('a broken rule has a reason for an app to word itself (%#)', (schema, value, problem) => {
+  expect(problems(schema, value)).toEqual([problem]);
+});
+
+test('an issue that isn’t about a field’s rule has no reason', () => {
+  expect(problems(field.title, 5)).toEqual([undefined]);
+  const other = z.string().refine(() => false, { params: { reason: 'made_up' } });
+  expect(problems(other, '')).toEqual([undefined]);
 });
 
 describe('an optional field', () => {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { IconButton } from './Button.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -11,6 +12,7 @@ interface NoticeProps {
 }
 
 export function Notice({ tone = 'info', title, children, onDismiss }: NoticeProps) {
+  const { t } = useTranslation();
   return (
     <div className={`notice notice-${tone}`} role={tone === 'attention' ? 'alert' : 'status'}>
       {tone === 'attention' && <Icon name="attention" />}
@@ -18,7 +20,13 @@ export function Notice({ tone = 'info', title, children, onDismiss }: NoticeProp
         <strong>{title}</strong>
         {children && <div>{children}</div>}
       </div>
-      {onDismiss && <IconButton icon="close" label={`Dismiss: ${title}`} onClick={onDismiss} />}
+      {onDismiss && (
+        <IconButton
+          icon="close"
+          label={t('common.dismissNoticeButtonLabel', { noticeTitle: title })}
+          onClick={onDismiss}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,11 @@
-import { checkPassword, passwordRequirements } from '@cleffolio/contracts';
+import {
+  checkPassword,
+  passwordLimits,
+  passwordRequirements,
+  type PasswordRequirement,
+} from '@cleffolio/contracts';
 import { type Ref, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Field } from '../components/Field.tsx';
 import { Icon } from '../components/Icon.tsx';
 
@@ -30,6 +36,7 @@ export function NewPasswordFields({
   error?: string | undefined;
   ref?: Ref<HTMLInputElement>;
 }) {
+  const { t } = useTranslation();
   const listId = useId();
   const [hasLeftRepeat, setHasLeftRepeat] = useState(false);
   const { text, repeated } = value;
@@ -37,6 +44,15 @@ export function NewPasswordFields({
   // Someone still typing the same thing hasn't made a mistake.
   const isDifferent =
     repeated !== '' && repeated !== text && (hasLeftRepeat || !text.startsWith(repeated));
+
+  const wording: Record<PasswordRequirement, string> = {
+    minLength: t('newPassword.requirementList.minLength', { count: passwordLimits.min }),
+    maxLength: t('newPassword.requirementList.maxLength', { count: passwordLimits.max }),
+    capitalLetter: t('newPassword.requirementList.capitalLetter'),
+    smallLetter: t('newPassword.requirementList.smallLetter'),
+    number: t('newPassword.requirementList.number'),
+    symbol: t('newPassword.requirementList.symbol'),
+  };
 
   return (
     <>
@@ -56,11 +72,15 @@ export function NewPasswordFields({
         {passwordRequirements
           // Nearly every password meets this one, so it only shows when it is broken.
           .filter(({ id }) => id !== 'maxLength' || !met.maxLength)
-          .map(({ id, label: requirement }) => (
+          .map(({ id }) => (
             <li key={id} className={met[id] ? 'is-met' : undefined} aria-atomic="true">
               <Icon name={met[id] ? 'done' : 'needed'} />
-              <span>{requirement}</span>{' '}
-              <span className="detail">{met[id] ? 'Done' : 'Needed'}</span>
+              <span>{wording[id]}</span>{' '}
+              <span className="detail">
+                {met[id]
+                  ? t('newPassword.requirementMetStatus')
+                  : t('newPassword.requirementNotMetStatus')}
+              </span>
             </li>
           ))}
       </ul>
@@ -68,7 +88,7 @@ export function NewPasswordFields({
         label={repeatLabel}
         type="password"
         autoComplete="new-password"
-        error={isDifferent ? 'The two passwords are different' : undefined}
+        error={isDifferent ? t('newPassword.repeatedDifferentlyError') : undefined}
         value={repeated}
         onChange={(event) => {
           onChange({ text, repeated: event.target.value });

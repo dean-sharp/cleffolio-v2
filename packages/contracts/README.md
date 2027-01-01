@@ -51,13 +51,13 @@ const piece = z.object({ title: field.title, composer: field.credit.nullable() }
 - In a **response**, use `.nullable()` instead, and always send the field. `optionalField` only works in requests: a response that uses it fails with a 500.
 - Text counts as empty when nothing in it can be seen: only spaces, line breaks or zero-width characters.
 - The schemas remove spaces at each end, so use the parsed value, not the one that was sent.
-- In a form, check with the same schema and show its message. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
+- In a form, check with the same schema. `fieldProblemOf(issue)` says which rule was broken, as a reason and its limit. Show the app's own message for that reason, never the schema's, which is for developers. A new rule needs a reason in `src/fields.ts` and a message in `apps/web/src/messages/en-GB.json`. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
 - Don't set `maxlength` on an input. The browser would cut off pasted text without saying so.
 
 ### Passwords
 The rule in `docs/spec/02-web-functional.md` 6 is in `src/password.ts`. Use `password` wherever one is set. Use `existingPassword` where one is checked, such as at sign-in.
 
-In a form, `passwordRequirements` has the list to show, and `checkPassword(text)` says which of them are met. Send the text exactly as typed: spaces count, and are never trimmed.
+In a form, `passwordRequirements` has the list to show, and `checkPassword(text)` says which of them are met. The app has its own wording for the `id` of each. Send the text exactly as typed: spaces count, and are never trimmed.
 
 ## Errors
 | Status | Schema | When |

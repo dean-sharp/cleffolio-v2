@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 
@@ -15,15 +16,20 @@ interface PageProps {
 }
 
 export function Page({ title, inMore = false, action, children }: PageProps) {
+  const { t } = useTranslation();
   useEffect(() => {
-    document.title = `${title} · Cleffolio`;
-  }, [title]);
+    document.title = t('browserTab.title', { pageTitle: title });
+  }, [t, title]);
 
   return (
     <>
       <header className="page-header">
         {inMore && (
-          <Link to="/more" className="button button-icon page-back" aria-label="Back to More">
+          <Link
+            to="/more"
+            className="button button-icon page-back"
+            aria-label={t('shell.backToMoreLinkLabel')}
+          >
             <Icon name="back" />
           </Link>
         )}

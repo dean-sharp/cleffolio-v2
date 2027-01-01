@@ -1,6 +1,7 @@
 import type { SignInOptions } from '@cleffolio/contracts';
 import { getStartProviderSignInUrl } from '@cleffolio/api-client';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { Logo } from '../components/Logo.tsx';
 import { LoadingState } from '../components/states.tsx';
@@ -16,12 +17,13 @@ export function EntryPage({
   intro: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const main = useRef<HTMLElement>(null);
   const titleId = useId();
 
   useEffect(() => {
-    document.title = `${title} · Cleffolio`;
-  }, [title]);
+    document.title = t('browserTab.title', { pageTitle: title });
+  }, [t, title]);
 
   // One of these screens can replace another, which would leave focus nowhere.
   useEffect(() => {
@@ -44,13 +46,14 @@ export function EntryPage({
 
 /** While the server is asked who is signed in. Doesn't take focus, because it is soon replaced. */
 export function LoadingPage() {
+  const { t } = useTranslation();
   useEffect(() => {
-    document.title = 'Loading · Cleffolio';
-  }, []);
+    document.title = t('browserTab.title', { pageTitle: t('loading.pageTitle') });
+  }, [t]);
 
   return (
     <main className="entry">
-      <h1 className="visually-hidden">Loading</h1>
+      <h1 className="visually-hidden">{t('loading.pageTitle')}</h1>
       <LoadingState />
     </main>
   );
@@ -65,16 +68,11 @@ export const isHttpsMissing = ({ requiresHttps }: SignInOptions) =>
 
 /** Takes the place of the form, so that nobody sends a password that others could read. */
 export function HttpsNeeded() {
+  const { t } = useTranslation();
   return (
-    <Notice tone="attention" title="A secure connection is needed">
-      <p>
-        This address starts with http://, so others on the network could read your password. Open
-        Cleffolio at its https:// address instead.
-      </p>
-      <p>
-        If it doesn’t have one, whoever looks after Cleffolio can set up HTTPS or, on a network they
-        trust, turn on ALLOW_HTTP.
-      </p>
+    <Notice tone="attention" title={t('entry.httpsNeededTitle')}>
+      <p>{t('entry.httpsNeededProblemText')}</p>
+      <p>{t('entry.httpsNeededSolutionText')}</p>
     </Notice>
   );
 }
@@ -87,11 +85,12 @@ export function ProviderSignIn({
   provider: SignInOptions['provider'];
   keepSignedIn: boolean;
 }) {
+  const { t } = useTranslation();
   const { pathname, search, hash } = useLocation();
   if (!provider) return null;
   return (
     <>
-      <p className="entry-or">or</p>
+      <p className="entry-or">{t('entry.orDivider')}</p>
       {/* A link, because the browser itself has to go to the provider. */}
       <a
         className="button button-secondary"
@@ -100,7 +99,7 @@ export function ProviderSignIn({
           returnTo: `${pathname}${search}${hash}`,
         })}
       >
-        Continue with {provider.name}
+        {t('entry.continueWithProviderButton', { providerName: provider.name })}
       </a>
     </>
   );

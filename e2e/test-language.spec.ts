@@ -1,0 +1,429 @@
+import { type Page, expect, test } from '@playwright/test';
+import { capture, layouts, overflowOf } from './support/layouts.ts';
+
+// On the development server, because the built app doesn't have the test language.
+test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 10_000 });
+test.describe.configure({ mode: 'parallel' });
+
+/** What people typed has no plain letters here, so any that are found are wording of the app. */
+const someone = {
+  id: '00000000-0000-4000-8000-000000000001',
+  username: '用户',
+  displayName: 'Дарья',
+  email: '用户@例子.公司',
+  role: 'user',
+  status: 'active',
+  signInMethods: ['password'],
+  theme: 'device',
+  mustChangePassword: false,
+  passwordChangedAt: null,
+};
+const pending = { ...someone, status: 'pending' };
+const temporary = { ...someone, mustChangePassword: true };
+const signInOptions = { needsSetup: false, requiresHttps: true, provider: { name: '我们家' } };
+const setUpOptions = { ...signInOptions, needsSetup: true };
+const password = 'aB3 aB3 aB3 ';
+
+const error = (code: string) => ({ code, message: 'Not for the screen' });
+
+/** Answers in place of the server. Without an answer, the request fails. */
+async function answer(page: Page, path: string, status?: number, json?: object): Promise<void> {
+  await page.unroute(`**/api/v1/${path}`);
+  await page.route(`**/api/v1/${path}`, (route) =>
+    status === undefined ? route.abort() : route.fulfill({ status, json: json ?? {} }),
+  );
+}
+
+/** Leaves a request without an answer, for what shows in the meantime. */
+const hold = (page: Page, path: string) => page.route(`**/api/v1/${path}`, () => undefined);
+
+const button = (page: Page) => page.locator('button.button-primary');
+const inputs = (page: Page, type: string) => page.locator(`input[type=${type}]:visible`);
+const username = (page: Page) => page.locator('input[autocomplete=username]:visible');
+
+async function fillPasswords(page: Page, ...texts: string[]): Promise<void> {
+  for (const [index, text] of texts.entries()) await inputs(page, 'password').nth(index).fill(text);
+}
+
+async function trySignIn(page: Page): Promise<void> {
+  await username(page).fill('anna');
+  await fillPasswords(page, password);
+  await button(page).click();
+}
+
+interface Screen {
+  name: string;
+  path?: string;
+  /** Who is signed in. Nobody, unless given. */
+  me?: object;
+  options?: object;
+  before?: (page: Page) => Promise<unknown>;
+  /** What to do to get from the page to the screen. */
+  then?: (page: Page) => Promise<unknown>;
+  /** Something that only this screen has. */
+  shows: string;
+}
+
+const pages: Screen[] = [
+  ...['/', '/household', '/practice', '/books', '/settings', '/admin', '/no-such-page'].map(
+    (path) => ({ name: path, path, me: someone, shows: '.state h2' }),
+  ),
+  { name: '/more', path: '/more', me: someone, shows: '.page-section' },
+  {
+    name: 'a page that breaks',
+    path: '/more',
+    me: someone,
+    before: (page) =>
+      page.route('**/src/pages/MorePage.tsx*', (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          body: 'export function MorePage() { throw new Error("Broken on purpose"); }',
+        }),
+      ),
+    shows: '.state-error',
+  },
+  {
+    name: 'a failed sign-out',
+    path: '/settings',
+    me: someone,
+    then: async (page) => {
+      await answer(page, 'auth/sign-out');
+      await page.locator('.page-action button').click();
+    },
+    shows: '[role=alert]',
+  },
+];
+
+const providerProblems = [
+  'provider_cancelled',
+  'provider_unreachable',
+  'provider_failed',
+  'provider_expired',
+  'email_in_use',
+  'account_disabled',
+];
+
+const notices: Screen[] = providerProblems.flatMap((problem) => {
+  const path = `/?signInProblem=${problem}`;
+  return [
+    { name: `${problem}, signed out`, path, shows: '[role=alert]' },
+    { name: `${problem}, signed in`, path, me: someone, shows: '.refused-sign-in' },
+  ];
+});
+
+const signIn: Screen[] = [
+  { name: 'sign-in', shows: '.entry-help' },
+  {
+    name: 'loading',
+    before: (page) => hold(page, 'me'),
+    shows: '.spinner',
+  },
+  { name: 'no server', before: (page) => answer(page, 'me'), shows: '.entry-heading' },
+  {
+    name: 'no secure connection',
+    before: (page) =>
+      page.addInitScript(() => {
+        Object.defineProperty(window, 'isSecureContext', { value: false });
+      }),
+    shows: '[role=alert]',
+  },
+  { name: 'no username', then: (page) => button(page).click(), shows: '.field-error' },
+  {
+    name: 'no password',
+    then: async (page) => {
+      await username(page).fill('anna');
+      await button(page).click();
+    },
+    shows: '.field-error',
+  },
+  {
+    name: 'signing in',
+    then: async (page) => {
+      await hold(page, 'auth/sign-in');
+      await trySignIn(page);
+    },
+    shows: '.entry-help',
+  },
+  ...[
+    { code: 'wrong_credentials', status: 401 },
+    { code: 'temporary_password_expired', status: 401 },
+    { code: 'too_many_attempts', status: 429 },
+    { code: 'internal_error', status: 500 },
+  ].map(({ code, status }) => ({
+    name: code,
+    then: async (page: Page) => {
+      await answer(page, 'auth/sign-in', status, error(code));
+      await trySignIn(page);
+    },
+    shows: '[role=alert]',
+  })),
+  {
+    name: 'a refused cookie',
+    then: async (page) => {
+      await answer(page, 'auth/sign-in', 200, someone);
+      await trySignIn(page);
+    },
+    shows: '[role=alert]',
+  },
+  {
+    name: 'a session that ended',
+    me: someone,
+    then: async (page) => {
+      await answer(page, 'me', 401, error('unauthenticated'));
+      await page.locator('a[href="/household"]:visible').click();
+    },
+    shows: '[role=status]',
+  },
+];
+
+const others: Screen[] = [
+  { name: 'setup', options: setUpOptions, shows: '.requirements' },
+  {
+    name: 'setup with mistakes',
+    options: setUpOptions,
+    then: async (page) => {
+      await fillPasswords(page, password, password);
+      await username(page).fill('a!');
+      await inputs(page, 'email').fill('anna');
+      await button(page).click();
+    },
+    shows: '.field-error',
+  },
+  {
+    name: 'setup with a long password, typed differently',
+    options: setUpOptions,
+    then: async (page) => {
+      await fillPasswords(page, 'x'.repeat(129), 'y');
+      await inputs(page, 'password').last().blur();
+    },
+    shows: '.field-error',
+  },
+  {
+    name: 'setting up',
+    options: setUpOptions,
+    then: async (page) => {
+      await hold(page, 'auth/setup');
+      await fillPasswords(page, password, password);
+      await username(page).fill('anna');
+      await button(page).click();
+    },
+    shows: '.requirements',
+  },
+  {
+    name: 'already set up',
+    options: setUpOptions,
+    then: async (page) => {
+      await page.route('**/api/v1/auth/setup', async (route) => {
+        // Not before, or the setup screen could already be gone.
+        await answer(page, 'auth/options', 200, signInOptions);
+        await route.fulfill({ status: 409, json: error('already_set_up') });
+      });
+      await fillPasswords(page, password, password);
+      await username(page).fill('anna');
+      await button(page).click();
+    },
+    shows: '[role=status]',
+  },
+  { name: 'waiting', me: pending, shows: '.entry-heading' },
+  { name: 'still waiting', me: pending, then: (page) => button(page).click(), shows: '.notice' },
+  {
+    name: 'checking',
+    me: pending,
+    then: async (page) => {
+      await hold(page, 'me');
+      await button(page).click();
+    },
+    shows: '.entry-heading',
+  },
+  { name: 'a temporary password', me: temporary, shows: '.requirements' },
+  {
+    name: 'no temporary password',
+    me: temporary,
+    then: async (page) => {
+      await fillPasswords(page, '', password, password);
+      await button(page).click();
+    },
+    shows: '.field-error',
+  },
+  ...['wrong_password', 'password_unchanged', undefined].map((code) => ({
+    name: code ?? 'changing the password',
+    me: temporary,
+    then: async (page: Page) => {
+      if (code) await answer(page, 'me/password', 409, error(code));
+      else await hold(page, 'me/password');
+      await fillPasswords(page, password, password, password);
+      await button(page).click();
+    },
+    shows: code ? '.field-error' : '.requirements',
+  })),
+];
+
+async function open(page: Page, screen: Screen): Promise<void> {
+  const { path = '/', me, options = signInOptions } = screen;
+  await answer(page, 'me', me ? 200 : 401, me ?? error('unauthenticated'));
+  await answer(page, 'auth/options', 200, options);
+  await screen.before?.(page);
+  await page.goto(`${path}${path.includes('?') ? '&' : '?'}testLanguage=on`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
+  if (screen.then) {
+    // Not the heading for screen readers, which is there while the page is loading.
+    await expect(page.locator('main h1:not(.visually-hidden)')).toBeVisible();
+    await screen.then(page);
+  }
+  await expect(page.locator(screen.shows).first()).toBeVisible();
+}
+
+/** Everything that is shown or read out, if it has a plain letter in it. */
+async function findEnglish(page: Page): Promise<string[]> {
+  const texts = await page.evaluate(() => {
+    const found = [document.title];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.parentElement?.closest('script, style')) {
+        found.push(walker.currentNode.textContent ?? '');
+      }
+    }
+    for (const element of document.body.querySelectorAll('*')) {
+      for (const { name, value } of element.attributes) {
+        if (
+          /^(alt|title|placeholder|aria-(label|description|roledescription|valuetext))$/.test(name)
+        )
+          found.push(value);
+      }
+    }
+    return found;
+  });
+  expect(texts.length).toBeGreaterThan(2);
+  return texts.filter((text) => /[a-z]/i.test(text.replaceAll('Cleffolio', '')));
+}
+
+/** Text that sticks out of what it is in, or that is on top of something else. */
+const findMisplaced = (page: Page) =>
+  page.evaluate(() => {
+    const problems: string[] = [];
+    const items: { name: string; element: Element; boxes: DOMRect[] }[] = [];
+    const isShown = (element: Element) =>
+      element.checkVisibility() && !element.closest('.visually-hidden, .skip-link');
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const { currentNode: node } = walker;
+      const element = node.parentElement;
+      if (!element || !node.textContent?.trim() || !isShown(element)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      items.push({ name: node.textContent, element, boxes: [...range.getClientRects()] });
+    }
+    for (const { name, element, boxes } of items) {
+      for (const box of boxes) {
+        for (let around: Element | null = element; around; around = around.parentElement) {
+          if (getComputedStyle(around).display === 'inline') continue;
+          const { left, right, top, bottom } = around.getBoundingClientRect();
+          const sideways = Math.max(left - box.left, box.right - right);
+          // The box of a letter is a little higher than its line.
+          const upright = Math.max(top - box.top, box.bottom - bottom) - 5;
+          if (Math.max(sideways, upright) > 1) problems.push(`“${name}” leaves ${around.tagName}`);
+          // What is further down in something that scrolls can still be reached.
+          if (/auto|scroll/.test(getComputedStyle(around).overflowY)) break;
+        }
+      }
+    }
+
+    for (const element of document.querySelectorAll('svg, input')) {
+      if (isShown(element)) {
+        items.push({ name: element.tagName, element, boxes: [element.getBoundingClientRect()] });
+      }
+    }
+    // The page scrolls behind the bottom menu.
+    const isInMenu = (element: Element) => element.closest('.bottom-menu') !== null;
+    for (const [index, one] of items.entries()) {
+      for (const other of items.slice(index + 1)) {
+        if (isInMenu(one.element) !== isInMenu(other.element)) continue;
+        const overlap = one.boxes.some((a) =>
+          other.boxes.some(
+            (b) =>
+              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 5,
+          ),
+        );
+        if (overlap) problems.push(`“${one.name}” is on top of “${other.name}”`);
+      }
+    }
+
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[placeholder]')) {
+      const style = getComputedStyle(input);
+      const pen = document.createElement('canvas').getContext('2d');
+      if (!pen) throw new Error('Text can’t be measured');
+      pen.font = style.font;
+      const room = input.clientWidth - Number.parseFloat(style.paddingLeft) * 2;
+      if (pen.measureText(input.placeholder).width > room) {
+        problems.push(`“${input.placeholder}” is cut off`);
+      }
+    }
+    return problems;
+  });
+
+for (const { name: layout, use } of layouts) {
+  test.describe(layout, () => {
+    test.use(use);
+
+    for (const [group, screens] of Object.entries({ pages, notices, signIn, others })) {
+      test(`no English is left, and longer words fit: ${group}`, async ({ page }, testInfo) => {
+        test.setTimeout(90_000);
+        for (const screen of screens) {
+          await test.step(screen.name, async () => {
+            // A page of its own, so that nothing is left of the last screen.
+            const fresh = await page.context().newPage();
+            await open(fresh, screen);
+            await fresh.evaluate(() => document.fonts.ready);
+            await capture(fresh, testInfo, `${screen.name}-${layout}`, { fullPage: true });
+            expect.soft(await findEnglish(fresh), screen.name).toEqual([]);
+            expect.soft(await findMisplaced(fresh), screen.name).toEqual([]);
+            expect
+              .soft(await overflowOf(fresh.locator('html')), screen.name)
+              .toBeLessThanOrEqual(0);
+            await fresh.close();
+          });
+        }
+      });
+    }
+  });
+}
+
+test('the checks find English, and text that is cut off or covered', async ({ page }) => {
+  await open(page, { name: 'sign-in', shows: '.entry-help' });
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<p title="Plain"></p>
+      <p style="width: 40px; overflow: hidden; white-space: nowrap">ŴŴŴŴŴŴŴŴŴŴ</p>
+      <p style="height: 10px">ÉÉÉÉÉ ÉÉÉÉÉ</p>
+      <p>ÅÅÅÅÅ</p><p style="margin-top: -1.4em">ÖÖÖÖÖ</p>
+      <input placeholder="ÛÛÛÛÛÛÛÛÛÛ" style="width: 40px">`,
+    );
+  });
+  expect(await findEnglish(page)).toEqual(['Plain']);
+  const misplaced = (await findMisplaced(page)).join('\n');
+  for (const text of [
+    '“ŴŴŴŴŴŴŴŴŴŴ” leaves P',
+    '“ÉÉÉÉÉ ÉÉÉÉÉ” leaves P',
+    '“ÛÛÛÛÛÛÛÛÛÛ” is cut off',
+  ]) {
+    expect(misplaced).toContain(text);
+  }
+  expect(misplaced).toContain('“ÅÅÅÅÅ” is on top of “ÖÖÖÖÖ”');
+});
+
+test('the test language stays on in its tab until it is turned off', async ({ page }) => {
+  await answer(page, 'me', 200, someone);
+  const html = page.locator('html');
+  await page.goto('/');
+  await expect(html).toHaveAttribute('lang', 'en-GB');
+  await page.goto('/?testLanguage=on');
+  await expect(html).toHaveAttribute('lang', 'en-XA');
+  await page.goto('/books');
+  await expect(html).toHaveAttribute('lang', 'en-XA');
+  await page.goto('/books?testLanguage=off');
+  await expect(html).toHaveAttribute('lang', 'en-GB');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Books');
+});

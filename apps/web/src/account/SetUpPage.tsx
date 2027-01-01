@@ -1,9 +1,11 @@
-import { setUp as setUpRoute, type SignInOptions } from '@cleffolio/contracts';
+import { fieldProblemOf, setUp as setUpRoute, type SignInOptions } from '@cleffolio/contracts';
 import { setUp } from '@cleffolio/api-client';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ask, codeOf } from '../api.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
+import { describeFieldProblem } from '../messages/field-problems.ts';
 import { EntryPage, HttpsNeeded, isHttpsMissing, ProviderSignIn } from './EntryPage.tsx';
 import { isReady, NewPasswordFields, noPassword } from './NewPasswordFields.tsx';
 import { type Problem, ProblemNotice, problemOf } from './problems.tsx';
@@ -20,6 +22,7 @@ export function SetUpPage({
   /** Looks up who is signed in now. The reason is for when that turns out to be nobody. */
   onDone: (reason: SignInReason) => Promise<unknown>;
 }) {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(noPassword);
@@ -34,7 +37,11 @@ export function SetUpPage({
     setProblem(undefined);
     const body = { username, email, password: password.text };
     const { error } = setUpRoute.schema.body.safeParse(body);
-    const errorOf = (name: string) => error?.issues.find(({ path }) => path[0] === name)?.message;
+    const errorOf = (name: string) => {
+      const issue = error?.issues.find(({ path }) => path[0] === name);
+      const broken = issue && fieldProblemOf(issue);
+      return broken && describeFieldProblem(t, broken);
+    };
     const found = { username: errorOf('username'), email: errorOf('email') };
     setErrors({
       ...(found.username && { username: found.username }),
@@ -53,10 +60,7 @@ export function SetUpPage({
   };
 
   return (
-    <EntryPage
-      title="Set up your library"
-      intro="Create the first account. It will be the admin, who adds everyone else."
-    >
+    <EntryPage title={t('setUp.pageTitle')} intro={t('setUp.introText')}>
       {isHttpsMissing(options) ? (
         <HttpsNeeded />
       ) : (
@@ -76,7 +80,7 @@ export function SetUpPage({
           >
             <Field
               ref={usernameInput}
-              label="Username"
+              label={t('setUp.usernameLabel')}
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
@@ -89,10 +93,10 @@ export function SetUpPage({
             />
             <Field
               ref={emailInput}
-              label="Email"
+              label={t('setUp.emailLabel')}
               type="email"
               autoComplete="email"
-              placeholder="Optional"
+              placeholder={t('setUp.emailPlaceholder')}
               error={errors.email}
               value={email}
               onChange={(event) => {
@@ -100,13 +104,13 @@ export function SetUpPage({
               }}
             />
             <NewPasswordFields
-              label="Password"
-              repeatLabel="Repeat password"
+              label={t('setUp.passwordLabel')}
+              repeatLabel={t('setUp.repeatPasswordLabel')}
               value={password}
               onChange={setPassword}
             />
             <Button type="submit" variant="primary" disabled={!isReady(password)}>
-              {isBusy ? 'Creating account…' : 'Create admin account'}
+              {isBusy ? t('setUp.submitButtonWhileBusy') : t('setUp.submitButton')}
             </Button>
           </form>
           {/* As with a password, whoever sets the app up stays signed in. */}

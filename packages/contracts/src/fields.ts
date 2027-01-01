@@ -26,38 +26,121 @@ export const fieldLimits = {
  */
 const isVisible = (text: string) => /[^\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
 
-/** `min` is 1 unless given, because `optionalField` handles text that may be left empty. */
-function trimmedText(
-  allowed: RegExp,
-  notAllowed: string,
-  { min = 1, max }: { min?: number; max: number },
-) {
-  return (
-    z
-      .string()
-      // Before trimming, which would quietly remove a line break at either end.
-      .regex(allowed, notAllowed)
-      .trim()
-      .min(min, min === 1 ? 'Must not be empty' : `Must be at least ${String(min)} characters`)
-      .max(max, `Must be ${max.toLocaleString('en-GB')} characters or fewer`)
-      // `min` has already refused text with nothing in it.
-      .refine((text) => text === '' || isVisible(text), 'Must not be empty')
-  );
+/** What a rule's limit counts depends on the reason: characters, minutes, hours or stars. */
+const limitReasons = [
+  'too_short',
+  'too_long',
+  'practice_too_short',
+  'practice_too_long',
+  'rating_too_low',
+  'rating_too_high',
+] as const;
+const otherReasons = [
+  'empty',
+  'has_line_breaks',
+  'has_control_characters',
+  'not_username_characters',
+  'not_an_email_address',
+  'not_whole_seconds',
+  'not_a_whole_rating',
+] as const;
+
+/**
+ * Which rule a value breaks. An app has its own message for each reason, in the language it is in. The
+ * messages of the schemas are for developers.
+ */
+export type FieldProblem =
+  | { reason: (typeof limitReasons)[number]; limit: number }
+  | { reason: (typeof otherReasons)[number] };
+
+/** The rule that an issue from one of the schemas below is about. Undefined for any other issue. */
+export function fieldProblemOf(issue: z.core.$ZodIssue): FieldProblem | undefined {
+  if (issue.code !== 'custom') return undefined;
+  const { reason, limit }: { reason?: unknown; limit?: unknown } = issue.params ?? {};
+  const limited = limitReasons.find((known) => known === reason);
+  if (limited && typeof limit === 'number') return { reason: limited, limit };
+  const other = otherReasons.find((known) => known === reason);
+  return other && { reason: other };
 }
 
-const singleLine = (limits: { min?: number; max: number }) =>
-  trimmedText(
-    /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u,
-    'Must not contain line breaks or control characters',
-    limits,
-  );
+/** What `refine` needs to say which rule was broken. */
+const broken = (params: FieldProblem, error: string) => ({ params, error });
 
-const multiLine = (limits: { min?: number; max: number }) =>
-  trimmedText(
-    /^[\P{Cc}\n\r\t]*$/u,
-    'Must not contain control characters other than line breaks and tabs',
-    limits,
-  );
+const lengthOf = (text: string) => Array.from(text).length;
+
+/** Text that may only match a pattern. */
+interface Pattern {
+  allowed: RegExp;
+  problem: FieldProblem;
+  message: string;
+}
+
+/**
+ * `min` is 1 unless given, because `optionalField` handles text that may be left empty. The rules are
+ * refinements, because Zod's own checks can't name a reason, so the limits are given again for OpenAPI.
+ */
+function trimmedText(
+  lines: Pattern,
+  { min = 1, max }: { min?: number; max: number },
+  pattern?: Pattern,
+) {
+  const empty = broken({ reason: 'empty' }, 'Must not be empty');
+  const tooShort =
+    min === 1
+      ? empty
+      : broken({ reason: 'too_short', limit: min }, `Must be at least ${String(min)} characters`);
+  const text = z
+    .string()
+    // Before trimming, which would quietly remove a line break at either end.
+    .refine((value) => lines.allowed.test(value), broken(lines.problem, lines.message))
+    .trim()
+    .refine((value) => lengthOf(value) >= min, tooShort)
+    .refine(
+      (value) => lengthOf(value) <= max,
+      broken(
+        { reason: 'too_long', limit: max },
+        `Must be ${max.toLocaleString('en-GB')} characters or fewer`,
+      ),
+    )
+    // `min` has already refused text with nothing in it.
+    .refine((value) => value === '' || isVisible(value), empty);
+  const limits = { minLength: min, maxLength: max };
+  if (!pattern) return text.meta({ ...limits, pattern: lines.allowed.source });
+  return text
+    .refine((value) => pattern.allowed.test(value), broken(pattern.problem, pattern.message))
+    .meta({
+      ...limits,
+      allOf: [{ pattern: lines.allowed.source }, { pattern: pattern.allowed.source }],
+    });
+}
+
+const oneLine: Pattern = {
+  allowed: /^[^\p{Cc}\p{Zl}\p{Zp}]*$/u,
+  problem: { reason: 'has_line_breaks' },
+  message: 'Must not contain line breaks or control characters',
+};
+
+const manyLines: Pattern = {
+  allowed: /^[\P{Cc}\n\r\t]*$/u,
+  problem: { reason: 'has_control_characters' },
+  message: 'Must not contain control characters other than line breaks and tabs',
+};
+
+const singleLine = (limits: { min?: number; max: number }, pattern?: Pattern) =>
+  trimmedText(oneLine, limits, pattern);
+
+/** A whole number, with limits that OpenAPI is told about. */
+function wholeNumber(
+  { min, max }: { min: number; max: number },
+  rules: Record<'whole' | 'min' | 'max', ReturnType<typeof broken>>,
+) {
+  return z
+    .number()
+    .refine(Number.isInteger, rules.whole)
+    .refine((value) => value >= min, rules.min)
+    .refine((value) => value <= max, rules.max)
+    .meta({ type: 'integer', minimum: min, maximum: max });
+}
 
 // Zod's own pattern refuses accented letters and other scripts. This one takes them on both sides of
 // the @, and needs a dot in the domain. It refuses invisible characters, which could make two
@@ -68,13 +151,18 @@ const emailAddress =
 /** One schema for each kind of field. Wrap one in `optionalField` when it may be left empty. */
 export const field = {
   /** Given back in lower case, because upper and lower case are treated as the same. */
-  username: singleLine(fieldLimits.username)
-    .regex(/^[A-Za-z0-9._-]*$/, 'Must contain only letters a to z, numbers, ".", "_" and "-"')
-    .toLowerCase(),
+  username: singleLine(fieldLimits.username, {
+    allowed: /^[A-Za-z0-9._-]*$/,
+    problem: { reason: 'not_username_characters' },
+    message: 'Must contain only letters a to z, numbers, ".", "_" and "-"',
+  }).toLowerCase(),
   /** The name other people see. */
   displayName: singleLine(fieldLimits.displayName),
-  email: singleLine(fieldLimits.email)
-    .regex(emailAddress, 'Must be a valid email address')
+  email: singleLine(fieldLimits.email, {
+    allowed: emailAddress,
+    problem: { reason: 'not_an_email_address' },
+    message: 'Must be a valid email address',
+  })
     // `email` would mean ASCII only.
     .meta({ format: 'idn-email' }),
   /** The title of a piece or book. */
@@ -90,19 +178,31 @@ export const field = {
   /** Pages as the user writes them, such as `22–25`. */
   pages: singleLine(fieldLimits.pages),
   /** A description or notes. */
-  notes: multiLine(fieldLimits.notes),
+  notes: trimmedText(manyLines, fieldLimits.notes),
   /** How long someone practised, in whole seconds. */
-  practiceSeconds: z
-    .number()
-    .int('Must be a whole number of seconds')
-    .min(fieldLimits.practiceSeconds.min, 'Must be at least 1 minute')
-    .max(fieldLimits.practiceSeconds.max, 'Must be 24 hours or less'),
+  practiceSeconds: wholeNumber(fieldLimits.practiceSeconds, {
+    whole: broken({ reason: 'not_whole_seconds' }, 'Must be a whole number of seconds'),
+    min: broken(
+      { reason: 'practice_too_short', limit: fieldLimits.practiceSeconds.min / 60 },
+      'Must be at least 1 minute',
+    ),
+    max: broken(
+      { reason: 'practice_too_long', limit: fieldLimits.practiceSeconds.max / 3600 },
+      'Must be 24 hours or less',
+    ),
+  }),
   /** A star rating. */
-  rating: z
-    .number()
-    .int('Must be a whole number')
-    .min(fieldLimits.rating.min, `Must be at least ${String(fieldLimits.rating.min)}`)
-    .max(fieldLimits.rating.max, `Must be ${String(fieldLimits.rating.max)} or less`),
+  rating: wholeNumber(fieldLimits.rating, {
+    whole: broken({ reason: 'not_a_whole_rating' }, 'Must be a whole number'),
+    min: broken(
+      { reason: 'rating_too_low', limit: fieldLimits.rating.min },
+      `Must be at least ${String(fieldLimits.rating.min)}`,
+    ),
+    max: broken(
+      { reason: 'rating_too_high', limit: fieldLimits.rating.max },
+      `Must be ${String(fieldLimits.rating.max)} or less`,
+    ),
+  }),
 };
 
 /**

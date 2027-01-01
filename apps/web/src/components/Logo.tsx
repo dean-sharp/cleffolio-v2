@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 /** One forte sign, which is on both pages of the book. */
 const FORTE =
   'M69.799 0C51.342 0 43.171 14.262 36.409 37.752L25.839 74.497C21.141 90.94 18.121 96.309 11.409 96.309C10.235 96.309 9.564 95.973 9.564 95.302C9.564 94.295 10.738 94.128 12.248 93.121C14.262 91.779 15.101 90.101 15.101 87.416C15.101 83.389 12.248 80.872 8.221 80.872C3.02 80.872 0 84.396 0 89.597C0 96.141 5.034 100 12.081 100C24.832 100 32.718 91.443 41.946 72.483C46.812 62.483 50.839 52.013 54.53 37.752C59.228 19.631 63.255 3.859 71.98 3.859C73.658 3.859 74.832 4.362 74.832 5.285C74.832 6.376 73.49 6.208 71.644 7.047C69.631 7.97 68.456 10.235 68.456 13.255C68.456 17.953 71.812 20.302 76.007 20.302C80.369 20.302 84.228 17.45 84.228 11.242C84.228 4.362 79.195 0 69.799 0ZM67.869 30.201L25.755 30.201C24.319 30.201 23.154 31.366 23.154 32.802C23.154 34.238 24.319 35.403 25.755 35.403L67.869 35.403C69.305 35.403 70.47 34.238 70.47 32.802C70.47 31.366 69.305 30.201 67.869 30.201Z';
@@ -33,10 +35,16 @@ const name = {
  * big as 40 px text.
  */
 export function Logo({ size }: { size: keyof typeof icons }) {
+  const { t } = useTranslation();
   const icon = icons[size];
   return (
     // The lockup without its margins, so that the icon starts exactly at the left edge.
-    <svg className={`logo logo-${size}`} viewBox="2 4 343.4 78" role="img" aria-label="Cleffolio">
+    <svg
+      className={`logo logo-${size}`}
+      viewBox="2 4 343.4 78"
+      role="img"
+      aria-label={t('logo.screenReaderLabel')}
+    >
       <g transform="translate(2 4) scale(.78)">
         <rect width="100" height="100" rx="22" fill="var(--logo-blue)" />
         <path d={icon.leftPage} fill="var(--logo-left-page)" />
