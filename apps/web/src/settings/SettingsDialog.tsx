@@ -26,7 +26,7 @@ export function SettingsDialog({
   problem: Problem | undefined;
   onSubmit: () => void;
   onClose: () => void;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const { t } = useTranslation();
   const formId = useId();

@@ -29,23 +29,15 @@ async function openSettings(page: Page, values: Parameters<typeof addPerson>[0] 
   return person;
 }
 
-async function approve(page: Page, subject: string): Promise<void> {
-  await expect(titleOf(page)).toHaveText('Test provider');
-  await page.getByLabel('Subject').fill(subject);
-  await page.getByLabel('Email').fill(`${subject}@${allowedDomain}`);
-  await page.getByRole('button', { name: 'Approve' }).click();
-}
-
 const newSubject = () => `settings-${randomUUID().slice(0, 8)}`;
 
-/** Signs in someone who has no password. */
-async function openWithoutPassword(page: Page): Promise<string> {
-  const subject = newSubject();
-  await page.goto('/settings');
+async function signInThroughProvider(page: Page, subject: string, email: string): Promise<void> {
   await page.getByRole('link', { name: `Continue with ${providerName}` }).click();
-  await approve(page, subject);
+  await expect(titleOf(page)).toHaveText('Test provider');
+  await page.getByLabel('Subject').fill(subject);
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Approve' }).click();
   await expect(titleOf(page)).toHaveText('Settings');
-  return subject;
 }
 
 test('the theme is kept in the account, and applies wherever it is signed in', async ({
@@ -198,144 +190,24 @@ test('a changed password signs out the other sessions', async ({ page, browser }
   await elsewhere.close();
 });
 
-test('the provider is linked, used to sign in, and unlinked', async ({ page }) => {
-  const subject = newSubject();
-  const person = await openSettings(page, { displayName: 'Anna Berg' });
-  await expect(rowOf(page, providerName)).toContainText('Not linked');
-  await button(page, `Link ${providerName}`).click();
-  const password = page.getByLabel('Your password');
-  await password.fill('wrong');
-  await submit(page, `Continue with ${providerName}`).click();
-  await expect(password).toHaveAccessibleDescription(/This isn’t your current password/);
-  await password.fill(person.password);
-  await submit(page, `Continue with ${providerName}`).click();
-  await approve(page, subject);
-  await expect(page).toHaveURL('/settings');
-  await expect(page.getByRole('status')).toContainText('Your account is linked');
-  await expect(rowOf(page, providerName)).toContainText('Linked');
-  await page.reload();
-  await expect(rowOf(page, providerName)).toContainText('Linked');
-  await expect(page.getByRole('status')).toHaveCount(0);
-
-  await button(page, 'Sign out').click();
-  await page.getByRole('link', { name: `Continue with ${providerName}` }).click();
-  await approve(page, subject);
-  await expect(titleOf(page)).toHaveText('My library');
-  await page.goto('/settings');
-  await expect(rowOf(page, 'Name')).toContainText('Anna Berg');
-
-  await button(page, `Unlink ${providerName}`).click();
-  await password.fill(person.password);
-  await submit(page, 'Unlink').click();
-  await expect(page.getByRole('status')).toContainText('The link has been removed');
-  await expect(rowOf(page, providerName)).toContainText('Not linked');
-});
-
-test('a provider account of someone else can’t be linked, and cancelling changes nothing', async ({
+test('someone who signs in through the provider sees which, and can only change their name', async ({
   page,
 }) => {
-  const subject = await openWithoutPassword(page);
+  const subject = newSubject();
+  await page.goto('/settings');
+  await signInThroughProvider(page, subject, `${subject}@${allowedDomain}`);
+  await expect(rowOf(page, providerName)).toContainText('You sign in with this');
+  await expect(rowOf(page, 'Email')).toContainText(`${subject}@${allowedDomain}`);
+  await expect(rowOf(page, 'Password')).toHaveCount(0);
+  await expect(page.getByRole('listitem').getByRole('button')).toHaveCount(1);
+  await expect(button(page, 'Change name')).toBeVisible();
+
+  // A new address at the provider arrives with the next sign-in.
   await button(page, 'Sign out').click();
   await expect(titleOf(page)).toHaveText('Sign in');
-  const person = await openSettings(page);
-  const goToProvider = async () => {
-    await button(page, `Link ${providerName}`).click();
-    await page.getByLabel('Your password').fill(person.password);
-    await submit(page, `Continue with ${providerName}`).click();
-  };
-  await goToProvider();
-  await approve(page, subject);
-  await expect(page.getByRole('alert')).toContainText('belongs to someone else');
-  await goToProvider();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('alert')).toContainText('Signing in was cancelled');
-  await expect(rowOf(page, providerName)).toContainText('Not linked');
-
-  // With the browser's own button, the dialog can be used again.
-  await goToProvider();
-  await expect(titleOf(page)).toHaveText('Test provider');
-  await page.goBack();
-  await expect(titleOf(page)).toHaveText('Settings');
-  await page.keyboard.press('Escape');
-  await expect(dialogOf(page)).toHaveCount(0);
-});
-
-test('someone without a password signs in again to change their email and set one', async ({
-  page,
-}) => {
-  const subject = await openWithoutPassword(page);
-  await expect(rowOf(page, providerName)).toContainText('your only way to sign in');
-  await expect(page.getByRole('button', { name: /^Unlink/ })).toHaveCount(0);
-
-  const signInAgain = submit(page, `Continue with ${providerName}`);
-  await button(page, 'Change email').click();
-  await signInAgain.click();
-  await approve(page, newSubject());
-  await expect(page.getByRole('alert')).toContainText('isn’t the account linked to yours');
-
-  await button(page, 'Change email').click();
-  await signInAgain.click();
-  await approve(page, subject);
-  await expect(page).toHaveURL('/settings');
-  const next = `${newSubject()}@example.com`;
-  await expect(page.getByLabel('Your password')).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'New email' }).fill(next);
-  await submit(page, 'Change email').click();
-  await expect(rowOf(page, 'Email')).toContainText(next);
-
-  await button(page, 'Set a password').click();
-  await signInAgain.click();
-  await approve(page, subject);
-  const own = newPassword();
-  await expect(page.getByLabel('Current password')).toHaveCount(0);
-  await page.getByLabel('New password', { exact: true }).fill(own);
-  await page.getByLabel('Repeat new password').fill(own);
-  await submit(page, 'Set password').click();
-  await expect(page.getByRole('status')).toContainText('You now have a password');
-  await expect(rowOf(page, providerName).getByRole('button', { name: /^Unlink/ })).toBeVisible();
-
-  await button(page, 'Sign out').click();
-  await signIn(page, subject, own);
-  await expect(titleOf(page)).toHaveText('My library');
-});
-
-test('a confirmation the server doesn’t know of leads back to signing in again', async ({
-  page,
-}) => {
-  await openWithoutPassword(page);
-  await page.goto('/settings?providerReturn=confirmed_change_email');
-  await page.getByRole('textbox', { name: 'New email' }).fill('new@example.com');
-  await submit(page, 'Change email').click();
-  await expect(dialogOf(page).getByRole('alert')).toContainText('You need to sign in again');
-  await expect(submit(page, `Continue with ${providerName}`)).toBeVisible();
-});
-
-test('what changed in another tab is explained', async ({ page }) => {
-  const person = await openSettings(page);
-  const identity = { issuer: 'https://provider.example', subject: newSubject() };
-  await withDatabase((database) => database.identities.create({ userId: person.id, ...identity }));
-  await page.reload();
-  const openUnlink = async () => {
-    await button(page, `Unlink ${providerName}`).click();
-    await page.getByLabel('Your password').fill(person.password);
-  };
-  await openUnlink();
-  await withDatabase(async (database) => {
-    for (const { id } of await database.identities.listForUser(person.id)) {
-      await database.identities.delete(id);
-    }
-  });
-  await submit(page, 'Unlink').click();
-  await expect(dialogOf(page).getByRole('alert')).toContainText('No sign-in provider is linked');
-  await submit(page, 'Cancel').click();
-  await expect(rowOf(page, providerName)).toContainText('Not linked');
-
-  await withDatabase((database) => database.identities.create({ userId: person.id, ...identity }));
-  await page.reload();
-  await openUnlink();
-  await withDatabase((database) => database.users.update(person.id, { passwordHash: null }));
-  await submit(page, 'Unlink').click();
-  await expect(dialogOf(page).getByRole('alert')).toContainText('This is your only way to sign in');
+  await page.goto('/settings');
+  await signInThroughProvider(page, subject, `new-${subject}@${allowedDomain}`);
+  await expect(rowOf(page, 'Email')).toContainText(`new-${subject}@${allowedDomain}`);
 });
 
 test('a session that ended leads to sign-in', async ({ page }) => {
@@ -358,7 +230,6 @@ for (const { name, use } of layouts) {
           displayName: long,
           email: `${randomUUID()}${long}@example.com`,
         });
-        await expect(rowOf(page, providerName)).toBeVisible();
         const check = async (screen: string) => {
           await capture(page, testInfo, `${screen}-${name}-${colorScheme}`, { fullPage: true });
           expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);

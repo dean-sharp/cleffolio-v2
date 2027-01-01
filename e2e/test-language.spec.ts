@@ -275,7 +275,6 @@ const others: Screen[] = [
 ];
 
 const withProvider = { ...someone, signInMethods: ['provider'] };
-const withBoth = { ...someone, signInMethods: ['password', 'provider'] };
 const withoutEmail = { ...someone, email: null };
 const changedAt = '2026-12-29T12:00:00.000Z';
 
@@ -289,8 +288,6 @@ const changes = {
   name: { row: 0, path: 'me', texts: ['ж'] },
   email: { row: 1, path: 'me/email', texts: ['ж@例子.公司', password] },
   password: { row: 2, path: 'me/password', texts: [password, password, password] },
-  link: { row: 3, path: 'me/provider/link', texts: [password] },
-  unlink: { row: 3, path: 'me/provider/unlink', texts: [password] },
 };
 type Change = keyof typeof changes;
 
@@ -307,21 +304,20 @@ async function sendChange(page: Page, change: Change): Promise<void> {
   await dialogButton(page).click();
 }
 
-const personFor = (change: Change) => (change === 'unlink' ? withBoth : someone);
-
 const settingsScreens: Screen[] = [
   { name: 'settings', shows: '.list-row' },
   {
     name: 'settings with a date',
-    me: { ...withBoth, passwordChangedAt: changedAt },
+    me: { ...someone, passwordChangedAt: changedAt },
     shows: '.list',
   },
-  { name: 'settings without a password', me: withProvider, shows: '.list-row:nth-child(4)' },
+  { name: 'settings of a provider account', me: withProvider, shows: '.list-row:nth-child(3)' },
   { name: 'settings without an email', me: withoutEmail, shows: '.list-row' },
   {
-    name: 'settings without the provider',
+    name: 'settings without the provider’s name',
+    me: withProvider,
     before: (page) => answer(page, 'auth/options'),
-    shows: '.list-row:nth-child(4) button',
+    shows: '.list-row:nth-child(3)',
   },
   {
     name: 'a theme that wasn’t saved',
@@ -334,13 +330,11 @@ const settingsScreens: Screen[] = [
   ...(Object.keys(changes) as Change[]).flatMap((change): Screen[] => [
     {
       name: `change: ${change}`,
-      me: personFor(change),
       then: (page) => openChange(page, change),
       shows: 'dialog',
     },
     {
       name: `change under way: ${change}`,
-      me: personFor(change),
       then: async (page) => {
         await hold(page, changes[change].path);
         await sendChange(page, change);
@@ -384,12 +378,7 @@ const settingsScreens: Screen[] = [
       ['email', 'too_many_attempts'],
       ['password', 'wrong_password'],
       ['password', 'password_unchanged'],
-      ['link', 'wrong_password'],
-      ['link', 'provider_already_linked'],
-      ['link', 'provider_unreachable'],
-      ['unlink', 'wrong_password'],
-      ['unlink', 'provider_not_linked'],
-      ['unlink', 'last_sign_in_method'],
+      ['password', 'provider_account'],
     ] as const
   ).map(([change, code]) => {
     const isAtField = ['wrong_password', 'email_taken', 'password_unchanged'].includes(code);
@@ -399,7 +388,6 @@ const settingsScreens: Screen[] = [
     };
     return {
       name: `${change}: ${code}`,
-      me: personFor(change),
       then: async (page: Page) => {
         await answer(page, changes[change].path, statuses[code] ?? 409, error(code));
         if (change === 'name') {
@@ -413,59 +401,8 @@ const settingsScreens: Screen[] = [
       shows: isAtField ? 'dialog .field-error' : 'dialog [role=alert]',
     };
   }),
-  ...(['email', 'password'] as const).flatMap((change): Screen[] => {
-    const purpose = change === 'email' ? 'change_email' : 'set_password';
-    const path = `/settings?providerReturn=confirmed_${purpose}`;
-    const fill = async (page: Page) => {
-      for (const [index, text] of changes[change].texts.slice(0, -1).entries()) {
-        await fieldsOf(page).nth(index).fill(text);
-      }
-      await dialogButton(page).click();
-    };
-    return [
-      {
-        name: `sign in again: ${change}`,
-        me: withProvider,
-        then: (page) => openChange(page, change),
-        shows: 'dialog',
-      },
-      { name: `signed in again: ${change}`, path, me: withProvider, shows: 'dialog .field' },
-      {
-        name: `under way without a password: ${change}`,
-        path,
-        me: withProvider,
-        then: async (page) => {
-          await hold(page, changes[change].path);
-          await fill(page);
-        },
-        shows: 'dialog .dialog-actions :disabled',
-      },
-      {
-        name: `${change}: sign_in_again`,
-        path,
-        me: withProvider,
-        then: async (page) => {
-          await answer(page, changes[change].path, 409, error('sign_in_again'));
-          await fill(page);
-        },
-        shows: 'dialog [role=alert]',
-      },
-    ];
-  }),
-  ...[409, undefined].map((status) => ({
-    name: status ? 'sign in again: provider_not_linked' : 'going to sign in again',
-    me: withProvider,
-    then: async (page: Page) => {
-      if (status) await answer(page, 'me/provider/confirm', status, error('provider_not_linked'));
-      else await hold(page, 'me/provider/confirm');
-      await openChange(page, 'email');
-      await dialogButton(page).click();
-    },
-    shows: status ? 'dialog [role=alert]' : 'dialog .dialog-actions :disabled',
-  })),
-  ...(['name', 'email', 'password', 'unlink'] as const).map((change) => ({
+  ...(['name', 'email', 'password'] as const).map((change) => ({
     name: `done: ${change}`,
-    me: personFor(change),
     then: async (page: Page) => {
       await answer(page, changes[change].path, 200, someone);
       await sendChange(page, change);
@@ -483,37 +420,6 @@ const settingsScreens: Screen[] = [
     },
     shows: '.settings-notice [role=status]',
   },
-  {
-    name: 'done: a first password',
-    path: '/settings?providerReturn=confirmed_set_password',
-    me: withProvider,
-    then: async (page) => {
-      await answer(page, 'me/password', 200, withBoth);
-      for (const field of [0, 1]) await fieldsOf(page).nth(field).fill(password);
-      await dialogButton(page).click();
-    },
-    shows: '.settings-notice [role=status]',
-  },
-  {
-    name: 'done: linking',
-    path: '/settings?providerReturn=linked',
-    me: withBoth,
-    shows: '.settings-notice [role=status]',
-  },
-  ...[
-    'provider_cancelled',
-    'provider_failed',
-    'provider_expired',
-    'provider_taken',
-    'provider_already_linked',
-    'provider_other_account',
-    'provider_not_recent',
-    'provider_time_missing',
-  ].map((result) => ({
-    name: `back with ${result}`,
-    path: `/settings?providerReturn=${result}`,
-    shows: '.settings-notice [role=alert]',
-  })),
 ];
 const settings = settingsScreens.map((screen) => ({ path: '/settings', me: someone, ...screen }));
 

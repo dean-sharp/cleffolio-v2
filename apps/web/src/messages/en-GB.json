@@ -86,27 +86,14 @@
     "passwordTitle": "Password",
     "passwordSetDetail": "Set",
     "passwordChangedDetail": "Changed {{date}}",
-    "noPasswordDetail": "You don’t have one yet",
     "changePasswordButtonLabel": "Change password",
-    "setPasswordButton": "Set",
-    "setPasswordButtonLabel": "Set a password",
-    "providerLinkedDetail": "Linked",
-    "providerOnlyDetail": "Linked. It’s your only way to sign in, so set a password if you want to unlink it.",
-    "providerNotLinkedDetail": "Not linked",
-    "providerLoadErrorDetail": "Couldn’t find out if there is a provider to link",
-    "linkButton": "Link",
-    "linkButtonLabel": "Link {{providerName}}",
-    "unlinkButton": "Unlink",
-    "unlinkButtonLabel": "Unlink {{providerName}}"
+    "providerDetail": "You sign in with this. Your email address comes from it too."
   },
   "settingsDoneNotices": {
     "name_changed": "Your name has been changed",
     "email_changed": "Your email has been changed",
     "email_removed": "Your email has been removed",
-    "password_changed": "Your password has been changed, and you’ve been signed out everywhere else",
-    "password_set": "You now have a password, and you’ve been signed out everywhere else",
-    "provider_linked": "Your account is linked, so you can sign in either way",
-    "provider_unlinked": "The link has been removed. From now on, sign in with your password."
+    "password_changed": "Your password has been changed, and you’ve been signed out everywhere else"
   },
   "currentPassword": {
     "confirmLabel": "Your password",
@@ -138,29 +125,6 @@
     "repeatNewPasswordLabel": "Repeat new password",
     "submitButton": "Change password",
     "submitButtonWhileBusy": "Changing password…"
-  },
-  "setPassword": {
-    "dialogTitle": "Set a password",
-    "introText": "You can then sign in with your username, {{username}}, as well as with {{providerName}}.",
-    "submitButton": "Set password",
-    "submitButtonWhileBusy": "Setting password…"
-  },
-  "signInAgain": {
-    "introText": "First sign in with {{providerName}} again, so we know it’s you. You then have 5 minutes to make the change.",
-    "submitButton": "Continue with {{providerName}}",
-    "submitButtonWhileBusy": "One moment…"
-  },
-  "linkProvider": {
-    "dialogTitle": "Link {{providerName}}",
-    "introText": "You’ll go to {{providerName}} to sign in. After that, you can use it to sign in to Cleffolio, as well as your password.",
-    "submitButton": "Continue with {{providerName}}",
-    "submitButtonWhileBusy": "One moment…"
-  },
-  "unlinkProvider": {
-    "dialogTitle": "Unlink {{providerName}}",
-    "introText": "You will no longer be able to sign in with {{providerName}}. Use your username, {{username}}, and your password instead.",
-    "submitButton": "Unlink",
-    "submitButtonWhileBusy": "Unlinking…"
   },
   "admin": {
     "pageTitle": "Admin"
@@ -416,43 +380,15 @@
     },
     "email_in_use": {
       "title": "Your email address already has an account",
-      "text": "Sign in to that account with its username and password, then link the provider in settings."
+      "text": "Sign in with that account’s username and password instead."
     },
     "account_disabled": {
       "title": "Your account is turned off",
       "text": "Ask your admin to turn it on again."
     },
-    "sign_in_again": {
-      "title": "You need to sign in again",
-      "text": "It’s been more than 5 minutes since you last confirmed it’s you."
-    },
-    "provider_not_linked": {
-      "title": "No sign-in provider is linked",
-      "text": "It may have been unlinked in another window."
-    },
-    "provider_already_linked": {
-      "title": "A sign-in provider is linked already",
-      "text": "You can only have one. Unlink it first if you want to use a different account."
-    },
-    "last_sign_in_method": {
-      "title": "This is your only way to sign in",
-      "text": "Set a password first. Then you can unlink the provider."
-    },
-    "provider_taken": {
-      "title": "That account belongs to someone else here",
-      "text": "It already signs in to another Cleffolio account. If that one is yours too, ask your admin to delete it, then try again."
-    },
-    "provider_other_account": {
-      "title": "That isn’t the account linked to yours",
-      "text": "Nothing has changed. Try again, and choose the account you usually sign in with."
-    },
-    "provider_not_recent": {
-      "title": "The provider didn’t ask you to sign in again",
-      "text": "Sign out at the provider, then try again from here."
-    },
-    "provider_time_missing": {
-      "title": "The provider doesn’t say when you signed in",
-      "text": "Without that, Cleffolio can’t be sure it’s you, so nothing has changed. Ask an admin to set a temporary password for you instead. Once you’ve replaced it with your own, you can change your email too."
+    "provider_account": {
+      "title": "Your account signs in through a provider",
+      "text": "It has no password here, and its email address comes from the provider, so neither can be changed in Cleffolio."
     },
     "other": {
       "title": "Something went wrong",
@@ -473,7 +409,7 @@
       "text": "You’re still signed in as {{displayName}}. To try again, sign out first."
     },
     "email_in_use": {
-      "text": "You’re still signed in as {{displayName}}. If that is the account with your email address, link the provider in settings. If not, sign out, sign in to the one that is, and link it there."
+      "text": "You’re still signed in as {{displayName}}. If that isn’t the account with your email address, sign out, then sign in with that account’s username and password."
     },
     "account_disabled": {
       "text": "You’re still signed in as {{displayName}}. The account you chose at the provider is the one that is off. Ask your admin to turn it on again."

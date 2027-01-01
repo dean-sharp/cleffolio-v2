@@ -1,8 +1,4 @@
-import {
-  providerProblemParameter,
-  providerSignInProblem,
-  type CurrentUser,
-} from '@cleffolio/contracts';
+import { providerSignInProblem, type CurrentUser } from '@cleffolio/contracts';
 import { signOut as sendSignOut } from '@cleffolio/api-client';
 import {
   Fragment,
@@ -27,7 +23,7 @@ import {
   type Session,
   type SessionState,
   type SignInReason,
-  withoutParameter,
+  withoutProviderProblem,
 } from './session.ts';
 import { SetUpPage } from './SetUpPage.tsx';
 import { SignInPage } from './SignInPage.tsx';
@@ -76,7 +72,7 @@ export function AccountGate() {
 
   // Otherwise the message would come back with a bookmark, or when the page is loaded again.
   useEffect(() => {
-    const rest = withoutParameter(search, providerProblemParameter);
+    const rest = withoutProviderProblem(search);
     if (rest !== search) void navigate({ pathname, search: rest, hash }, { replace: true });
   }, [navigate, pathname, search, hash]);
 

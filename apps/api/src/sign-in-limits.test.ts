@@ -83,7 +83,7 @@ describe('5 failures for one username from one address', () => {
     await addUser(database);
     await client.signIn('anna');
     await fail(createClient(server), 'anna', 3);
-    for (const current of [wrong, undefined]) {
+    for (const current of [wrong, '']) {
       const response = await client.changePassword(current, `${password}!`);
       expect([response.statusCode, response.json()]).toMatchObject([
         409,

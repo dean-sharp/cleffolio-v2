@@ -17,7 +17,6 @@ import { handleError } from './errors.ts';
 import { createLogger, SafeLogController } from './logger.ts';
 import { addMeRoutes } from './me.ts';
 import { addProviderRoutes } from './provider-sign-in.ts';
-import { createProviderTrips } from './provider-trips.ts';
 import { createSessions } from './sessions.ts';
 import { createSignInLimits } from './sign-in-limits.ts';
 import { addSystemRoutes } from './system.ts';
@@ -63,7 +62,6 @@ export async function buildServer({
   server.decorateRequest('user', null);
   const sessions = createSessions(database, { allowHttp });
   const limits = createSignInLimits();
-  const trips = createProviderTrips();
 
   await server.register(swagger, {
     // The API's version, not the app's, so that a release doesn't change the generated client.
@@ -80,15 +78,8 @@ export async function buildServer({
     allowHttp,
     providerName: provider?.name,
   });
-  addProviderRoutes(server, {
-    database,
-    sessions,
-    limits,
-    trips,
-    config: provider,
-    allowHttp,
-  });
-  addMeRoutes(server, { database, sessions, limits, trips });
+  addProviderRoutes(server, { database, sessions, config: provider, allowHttp });
+  addMeRoutes(server, { database, sessions, limits });
   addAdminUserRoutes(server, { database, sessions });
   await addWebApp(server, webFolder);
   return server;

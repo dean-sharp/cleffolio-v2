@@ -1,15 +1,8 @@
-import {
-  providerReturn,
-  providerReturnParameter,
-  type ProviderReturn,
-  type SignInOptions,
-} from '@cleffolio/contracts';
 import { getSignInOptions } from '@cleffolio/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
 import { type Problem, ProblemNotice } from '../account/problems.tsx';
-import { useSession, withoutParameter } from '../account/session.ts';
+import { useSession } from '../account/session.ts';
 import { ScrolledTo } from '../admin/user-problems.tsx';
 import { ask } from '../api.ts';
 import { Button } from '../components/Button.tsx';
@@ -21,70 +14,33 @@ import { Page } from '../shell/Page.tsx';
 import { ChangeEmailDialog } from './ChangeEmailDialog.tsx';
 import { ChangeNameDialog } from './ChangeNameDialog.tsx';
 import { ChangePasswordDialog } from './ChangePasswordDialog.tsx';
-import { LinkProviderDialog, UnlinkProviderDialog } from './ProviderDialogs.tsx';
 import { ThemeControl } from './ThemeControl.tsx';
 
-type OpenDialog = 'name' | 'email' | 'password' | 'link' | 'unlink';
+type OpenDialog = 'name' | 'email' | 'password';
 type Done = keyof typeof enGB.settingsDoneNotices;
-type Options =
-  { step: 'loading' | 'failed' } | { step: 'ready'; provider: SignInOptions['provider'] };
 
-/** Where to go on for someone who is back from the provider. */
-function afterReturn(result: ProviderReturn | undefined): {
-  dialog?: OpenDialog;
-  done?: Done;
-  problem?: Problem;
-} {
-  switch (result) {
-    case undefined:
-      return {};
-    case 'linked':
-      return { done: 'provider_linked' };
-    case 'confirmed_change_email':
-      return { dialog: 'email' };
-    case 'confirmed_set_password':
-      return { dialog: 'password' };
-    default:
-      return { problem: result };
-  }
+/** What the provider of someone who signs in through it is called. Undefined until it is known. */
+function useProviderName(isNeeded: boolean): string | undefined {
+  const { t } = useTranslation();
+  const [name, setName] = useState<string>();
+  useEffect(() => {
+    if (!isNeeded) return;
+    // The name is the only thing missing without an answer, or if the provider was taken away.
+    void ask(getSignInOptions).then(({ status, data }) => {
+      setName((status === 200 && data.provider?.name) || t('users.unnamedProviderName'));
+    });
+  }, [isNeeded, t]);
+  return name;
 }
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const { user, signOut } = useSession();
-  const { pathname, search, hash } = useLocation();
-  const navigate = useNavigate();
-  const [start] = useState(() =>
-    afterReturn(
-      providerReturn.safeParse(new URLSearchParams(search).get(providerReturnParameter)).data,
-    ),
-  );
-  const [dialog, setDialog] = useState(start.dialog);
-  const [done, setDone] = useState(start.done);
-  const [problem, setProblem] = useState(start.problem);
-  const [hasConfirmed, setHasConfirmed] = useState(start.dialog !== undefined);
-  const [options, setOptions] = useState<Options>({ step: 'loading' });
-
-  // Otherwise it would all happen again when the page is loaded again.
-  useEffect(() => {
-    const rest = withoutParameter(search, providerReturnParameter);
-    if (rest !== search) void navigate({ pathname, search: rest, hash }, { replace: true });
-  }, [navigate, pathname, search, hash]);
-
-  const loadOptions = useCallback(
-    () =>
-      ask(getSignInOptions).then((response) => {
-        setOptions(
-          response.status === 200
-            ? { step: 'ready', provider: response.data.provider }
-            : { step: 'failed' },
-        );
-      }),
-    [],
-  );
-  useEffect(() => {
-    void loadOptions();
-  }, [loadOptions]);
+  const [dialog, setDialog] = useState<OpenDialog>();
+  const [done, setDone] = useState<Done>();
+  const [problem, setProblem] = useState<Problem>();
+  const hasPassword = user.signInMethods.includes('password');
+  const providerName = useProviderName(!hasPassword);
 
   const open = (next: OpenDialog) => {
     setDone(undefined);
@@ -93,23 +49,11 @@ export function SettingsPage() {
   };
   const close = () => {
     setDialog(undefined);
-    // Whoever opens the dialog later than that is asked to sign in again first.
-    setHasConfirmed(false);
   };
   const finish = (what: Done) => {
     close();
     setDone(what);
   };
-
-  const hasPassword = user.signInMethods.includes('password');
-  const isLinked = user.signInMethods.includes('provider');
-  const provider = options.step === 'ready' ? options.provider : null;
-  const providerName = provider?.name ?? t('users.unnamedProviderName');
-  const passwordDetail = !hasPassword
-    ? t('settings.noPasswordDetail')
-    : user.passwordChangedAt === null
-      ? t('settings.passwordSetDetail')
-      : t('settings.passwordChangedDetail', { date: formatDate(user.passwordChangedAt) });
 
   return (
     <Page
@@ -163,80 +107,42 @@ export function SettingsPage() {
               title={t('settings.emailTitle')}
               detail={user.email ?? t('settings.noEmailDetail')}
               action={
-                <Button
-                  aria-label={t('settings.changeEmailButtonLabel')}
-                  onClick={() => {
-                    open('email');
-                  }}
-                >
-                  {t('settings.changeButton')}
-                </Button>
-              }
-            />
-            <ListRow
-              title={t('settings.passwordTitle')}
-              detail={passwordDetail}
-              action={
-                <Button
-                  aria-label={
-                    hasPassword
-                      ? t('settings.changePasswordButtonLabel')
-                      : t('settings.setPasswordButtonLabel')
-                  }
-                  onClick={() => {
-                    open('password');
-                  }}
-                >
-                  {hasPassword ? t('settings.changeButton') : t('settings.setPasswordButton')}
-                </Button>
-              }
-            />
-            {options.step === 'failed' && !isLinked && (
-              <ListRow
-                title={t('users.unnamedProviderName')}
-                detail={t('settings.providerLoadErrorDetail')}
-                action={
-                  <Button onClick={() => void loadOptions()}>{t('common.tryAgainButton')}</Button>
-                }
-              />
-            )}
-            {isLinked && options.step !== 'loading' && (
-              <ListRow
-                title={providerName}
-                detail={
-                  hasPassword
-                    ? t('settings.providerLinkedDetail')
-                    : t('settings.providerOnlyDetail')
-                }
-                action={
-                  hasPassword && (
-                    <Button
-                      aria-label={t('settings.unlinkButtonLabel', { providerName })}
-                      onClick={() => {
-                        open('unlink');
-                      }}
-                    >
-                      {t('settings.unlinkButton')}
-                    </Button>
-                  )
-                }
-              />
-            )}
-            {!isLinked && provider && (
-              <ListRow
-                title={providerName}
-                detail={t('settings.providerNotLinkedDetail')}
-                action={
+                hasPassword && (
                   <Button
-                    aria-label={t('settings.linkButtonLabel', { providerName })}
+                    aria-label={t('settings.changeEmailButtonLabel')}
                     onClick={() => {
-                      open('link');
+                      open('email');
                     }}
                   >
-                    {t('settings.linkButton')}
+                    {t('settings.changeButton')}
+                  </Button>
+                )
+              }
+            />
+            {hasPassword && (
+              <ListRow
+                title={t('settings.passwordTitle')}
+                detail={
+                  user.passwordChangedAt === null
+                    ? t('settings.passwordSetDetail')
+                    : t('settings.passwordChangedDetail', {
+                        date: formatDate(user.passwordChangedAt),
+                      })
+                }
+                action={
+                  <Button
+                    aria-label={t('settings.changePasswordButtonLabel')}
+                    onClick={() => {
+                      open('password');
+                    }}
+                  >
+                    {t('settings.changeButton')}
                   </Button>
                 }
               />
+            )}
+            {providerName !== undefined && (
+              <ListRow title={providerName} detail={t('settings.providerDetail')} />
             )}
           </ul>
         </section>
@@ -251,8 +157,6 @@ export function SettingsPage() {
       )}
       {dialog === 'email' && (
         <ChangeEmailDialog
-          providerName={providerName}
-          hasConfirmed={hasConfirmed}
           onDone={(email) => {
             finish(email === null ? 'email_removed' : 'email_changed');
           }}
@@ -261,20 +165,8 @@ export function SettingsPage() {
       )}
       {dialog === 'password' && (
         <ChangePasswordDialog
-          providerName={providerName}
-          hasConfirmed={hasConfirmed}
           onDone={() => {
-            finish(hasPassword ? 'password_changed' : 'password_set');
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === 'link' && <LinkProviderDialog providerName={providerName} onClose={close} />}
-      {dialog === 'unlink' && (
-        <UnlinkProviderDialog
-          providerName={providerName}
-          onDone={() => {
-            finish('provider_unlinked');
+            finish('password_changed');
           }}
           onClose={close}
         />

@@ -5,50 +5,28 @@ import { isReady, NewPasswordFields, noPassword } from '../account/NewPasswordFi
 import { useSession } from '../account/session.ts';
 import { useChange } from './change.ts';
 import { CurrentPasswordField, SettingsDialog } from './SettingsDialog.tsx';
-import { SignInAgainDialog } from './SignInAgainDialog.tsx';
 
-/** Also sets a first password, for someone who only signs in through the provider. */
 export function ChangePasswordDialog({
-  providerName,
-  hasConfirmed,
   onDone,
   onClose,
 }: {
-  providerName: string;
-  /** Whether someone without a password has just signed in through the provider again. */
-  hasConfirmed: boolean;
   onDone: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { user, updateUser } = useSession();
+  const { updateUser } = useSession();
   const { isBusy, problem, send } = useChange();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState(noPassword);
   const [isCurrentWrong, setIsCurrentWrong] = useState(false);
   const [isUnchanged, setIsUnchanged] = useState(false);
-  const [isConfirmed, setIsConfirmed] = useState(hasConfirmed);
   const currentInput = useRef<HTMLInputElement>(null);
   const newInput = useRef<HTMLInputElement>(null);
-  const hasPassword = user.signInMethods.includes('password');
-  const title = hasPassword ? t('changePassword.dialogTitle') : t('setPassword.dialogTitle');
-
-  if (!hasPassword && !isConfirmed) {
-    return (
-      <SignInAgainDialog
-        purpose="set_password"
-        title={title}
-        providerName={providerName}
-        refusal={problem}
-        onClose={onClose}
-      />
-    );
-  }
 
   const submit = () => {
     setIsCurrentWrong(false);
     setIsUnchanged(false);
-    const body = { newPassword: password.text, ...(hasPassword && { currentPassword }) };
+    const body = { currentPassword, newPassword: password.text };
     void send(
       (request) => changePassword(body, request),
       (updated) => {
@@ -62,10 +40,7 @@ export function ChangePasswordDialog({
         } else if (code === 'password_unchanged') {
           setIsUnchanged(true);
           newInput.current?.focus();
-        } else {
-          if (code === 'sign_in_again') setIsConfirmed(false);
-          return false;
-        }
+        } else return false;
         return true;
       },
     );
@@ -73,38 +48,23 @@ export function ChangePasswordDialog({
 
   return (
     <SettingsDialog
-      title={title}
-      intro={
-        hasPassword
-          ? undefined
-          : t('setPassword.introText', { username: user.username, providerName })
-      }
+      title={t('changePassword.dialogTitle')}
       submitLabel={
-        hasPassword
-          ? isBusy
-            ? t('changePassword.submitButtonWhileBusy')
-            : t('changePassword.submitButton')
-          : isBusy
-            ? t('setPassword.submitButtonWhileBusy')
-            : t('setPassword.submitButton')
+        isBusy ? t('changePassword.submitButtonWhileBusy') : t('changePassword.submitButton')
       }
-      isReady={isReady(password) && (!hasPassword || currentPassword !== '')}
+      isReady={isReady(password) && currentPassword !== ''}
       isBusy={isBusy}
       problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {hasPassword ? (
-        <CurrentPasswordField
-          ref={currentInput}
-          label={t('changePassword.currentPasswordLabel')}
-          isWrong={isCurrentWrong}
-          value={currentPassword}
-          onChange={setCurrentPassword}
-        />
-      ) : (
-        <input type="text" autoComplete="username" value={user.username} readOnly hidden />
-      )}
+      <CurrentPasswordField
+        ref={currentInput}
+        label={t('changePassword.currentPasswordLabel')}
+        isWrong={isCurrentWrong}
+        value={currentPassword}
+        onChange={setCurrentPassword}
+      />
       <NewPasswordFields
         ref={newInput}
         label={t('changePassword.newPasswordLabel')}

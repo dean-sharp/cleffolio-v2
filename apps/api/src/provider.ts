@@ -73,12 +73,8 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
   }
 
   return {
-    /**
-     * The provider's address to send someone to, and what to remember until they are back. With
-     * `signInAgain`, the provider is asked not to let them through on an earlier sign-in. Not every
-     * provider listens, so check `signedInAt` afterwards.
-     */
-    async start({ signInAgain = false } = {}): Promise<Challenge & { address: string }> {
+    /** The provider's address to send someone to, and what to remember until they are back. */
+    async start(): Promise<Challenge & { address: string }> {
       const configuration = await discover();
       const state = randomState();
       const nonce = randomNonce();
@@ -90,20 +86,15 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
         nonce,
         code_challenge: await calculatePKCECodeChallenge(codeVerifier),
         code_challenge_method: 'S256',
-        ...(signInAgain && {
-          max_age: '0',
-          // `max_age` should be enough to be told the time, but Google only sends it for this.
-          claims: JSON.stringify({ id_token: { auth_time: { essential: true } } }),
-        }),
       });
       return { address: address.href, state, nonce, codeVerifier };
     },
 
-    /**
-     * Who came back, from the query they came back with. Throws if anything about it is wrong. The
-     * rest of what the provider knows takes another request, so it is only asked for when needed.
-     */
-    async finish(query: string, { state, nonce, codeVerifier }: Challenge) {
+    /** Who came back, from the query they came back with. Throws if anything about it is wrong. */
+    async finish(
+      query: string,
+      { state, nonce, codeVerifier }: Challenge,
+    ): Promise<ProviderPerson> {
       const configuration = await discover();
       const address = new URL(callback);
       address.search = query;
@@ -116,25 +107,17 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
       const claims = tokens.claims();
       if (!claims) throw new Error('The provider sent no ID token');
 
+      // Many providers leave these out of the ID token, as the standard allows.
+      const more: Claims = configuration.serverMetadata().userinfo_endpoint
+        ? await fetchUserInfo(configuration, tokens.access_token, claims.sub)
+        : {};
       return {
         issuer: claims.iss,
         subject: claims.sub,
-        /** When they last proved to the provider who they are. Undefined if it doesn't say. */
-        signedInAt: claims.auth_time === undefined ? undefined : claims.auth_time * 1000,
-        async describe(): Promise<ProviderPerson> {
-          // Many providers leave these out of the ID token, as the standard allows.
-          const more: Claims = configuration.serverMetadata().userinfo_endpoint
-            ? await fetchUserInfo(configuration, tokens.access_token, claims.sub)
-            : {};
-          return {
-            issuer: claims.iss,
-            subject: claims.sub,
-            // The address and whether it is verified have to come from the same place.
-            verifiedEmail: verifiedEmailOf(claims) ?? verifiedEmailOf(more),
-            username: textOf(claims.preferred_username) ?? textOf(more.preferred_username),
-            name: textOf(claims.name) ?? textOf(more.name),
-          };
-        },
+        // The address and whether it is verified have to come from the same place.
+        verifiedEmail: verifiedEmailOf(claims) ?? verifiedEmailOf(more),
+        username: textOf(claims.preferred_username) ?? textOf(more.preferred_username),
+        name: textOf(claims.name) ?? textOf(more.name),
       };
     },
   };

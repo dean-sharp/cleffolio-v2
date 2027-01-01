@@ -156,11 +156,6 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
 
     end,
 
-    findUser,
-
-    /** Tells one session from another, without being any use for signing in. */
-    keyOf: ({ cookies }: FastifyRequest): string => hashToken(cookies[sessionCookie] ?? ''),
-
     /** Ends all of the user's sessions except the one that made this request. */
     async endOthers(request: FastifyRequest, userId: string): Promise<void> {
       const token = request.cookies[sessionCookie];

@@ -7,17 +7,11 @@ import { Field } from '../components/Field.tsx';
 import { describeFieldProblem } from '../messages/field-problems.ts';
 import { useChange } from './change.ts';
 import { CurrentPasswordField, SettingsDialog } from './SettingsDialog.tsx';
-import { SignInAgainDialog } from './SignInAgainDialog.tsx';
 
 export function ChangeEmailDialog({
-  providerName,
-  hasConfirmed,
   onDone,
   onClose,
 }: {
-  providerName: string;
-  /** Whether someone without a password has just signed in through the provider again. */
-  hasConfirmed: boolean;
   onDone: (email: string | null) => void;
   onClose: () => void;
 }) {
@@ -28,22 +22,8 @@ export function ChangeEmailDialog({
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState<string>();
   const [isPasswordWrong, setIsPasswordWrong] = useState(false);
-  const [isConfirmed, setIsConfirmed] = useState(hasConfirmed);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const hasPassword = user.signInMethods.includes('password');
-
-  if (!hasPassword && !isConfirmed) {
-    return (
-      <SignInAgainDialog
-        purpose="change_email"
-        title={t('changeEmail.dialogTitle')}
-        providerName={providerName}
-        refusal={problem}
-        onClose={onClose}
-      />
-    );
-  }
 
   const refuseEmail = (error: string) => {
     setEmailError(error);
@@ -52,7 +32,7 @@ export function ChangeEmailDialog({
   const submit = () => {
     setEmailError(undefined);
     setIsPasswordWrong(false);
-    const body = { email, ...(hasPassword && { currentPassword: password }) };
+    const body = { email, currentPassword: password };
     const issue = changeEmailRoute.schema.body.safeParse(body).error?.issues[0];
     const broken = issue && fieldProblemOf(issue);
     if (broken) {
@@ -70,10 +50,7 @@ export function ChangeEmailDialog({
         else if (code === 'wrong_password') {
           setIsPasswordWrong(true);
           passwordInput.current?.focus();
-        } else {
-          if (code === 'sign_in_again') setIsConfirmed(false);
-          return false;
-        }
+        } else return false;
         return true;
       },
     );
@@ -88,7 +65,7 @@ export function ChangeEmailDialog({
           : t('changeEmail.introText', { email: user.email })
       }
       submitLabel={isBusy ? t('changeEmail.submitButtonWhileBusy') : t('changeEmail.submitButton')}
-      isReady={!hasPassword || password !== ''}
+      isReady={password !== ''}
       isBusy={isBusy}
       problem={problem}
       onSubmit={submit}
@@ -106,16 +83,14 @@ export function ChangeEmailDialog({
           setEmail(event.target.value);
         }}
       />
-      {hasPassword && (
-        <CurrentPasswordField
-          ref={passwordInput}
-          label={t('currentPassword.confirmLabel')}
-          hint={t('currentPassword.confirmHint')}
-          isWrong={isPasswordWrong}
-          value={password}
-          onChange={setPassword}
-        />
-      )}
+      <CurrentPasswordField
+        ref={passwordInput}
+        label={t('currentPassword.confirmLabel')}
+        hint={t('currentPassword.confirmHint')}
+        isWrong={isPasswordWrong}
+        value={password}
+        onChange={setPassword}
+      />
     </SettingsDialog>
   );
 }

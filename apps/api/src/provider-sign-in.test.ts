@@ -1,19 +1,69 @@
 import type { ProviderSignInProblem } from '@cleffolio/contracts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { ProviderConfig } from './config.ts';
 import { pageOfApp, startedCookie } from './provider-sign-in.ts';
 import { createSessions } from './sessions.ts';
-import { addUser, cookieOf, createClient, start } from './testing/client.ts';
-import type { Faults, TestPerson } from './testing/provider.ts';
-import {
-  anna,
-  appUrl,
-  ben,
-  startWithProvider,
-  type ProviderOptions,
-} from './testing/with-provider.ts';
+import { addUser, cookieOf, createClient, password, start } from './testing/client.ts';
+import { createTestProvider, type Faults, type TestPerson } from './testing/provider.ts';
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
+const appUrl = 'https://cleffolio.test';
+
+const config: ProviderConfig = {
+  issuer: new URL('https://provider.test'),
+  clientId: 'cleffolio',
+  clientSecret: 'a secret: 100%',
+  name: 'Our house',
+  allowlist: { emails: ['anna@example.com'], domains: ['allowed.example'] },
+  appUrl,
+};
+
+const anna: TestPerson = {
+  sub: 'subject-anna',
+  email: 'Anna@example.com',
+  email_verified: true,
+  name: 'Anna Berg',
+  preferred_username: 'anna',
+};
+const ben: TestPerson = {
+  sub: 'subject-ben',
+  email: 'ben@other.example',
+  email_verified: true,
+  name: 'Ben',
+  preferred_username: 'ben',
+};
+
+type ProviderOptions = Partial<Parameters<typeof createTestProvider>[0]>;
+
+/** The app and a provider, which gets every request that would otherwise leave this computer. */
+async function startWithProvider(options: ProviderOptions = {}) {
+  const provider = createTestProvider({
+    ...config,
+    issuer: config.issuer.href,
+    ...options,
+  });
+  const fetched = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation((input, init) => provider.handle(new Request(input, init)));
+  const started = await start({ provider: config });
+  const { client } = started;
+
+  const leave = async (query = 'keepSignedIn=true') => {
+    const response = await client.get(`/api/v1/auth/provider?${query}`);
+    expect(response.statusCode).toBe(302);
+    return response.headers.location ?? '';
+  };
+  const comeBack = async (address: string) => {
+    const response = await client.get(address.replace(appUrl, ''));
+    expect(response.statusCode).toBe(302);
+    return response;
+  };
+  const signIn = async (person: TestPerson, faults?: Faults, query?: string) =>
+    comeBack(provider.approve(await leave(query), person, faults));
+  return { ...started, provider, fetched, leave, comeBack, signIn };
+}
+
 /** With an admin, so that the next person isn't the first. */
 async function startWithAdmin(options?: ProviderOptions) {
   const started = await startWithProvider(options);
@@ -105,7 +155,7 @@ describe('who gets an account', () => {
 
     for (const response of [
       await client.get('/api/v1/test/user'),
-      await client.changePassword(undefined, 'aB3 aB3 aB3 aB3'),
+      await client.changePassword(password, 'aB3 aB3 aB3 aB3'),
     ]) {
       expect([response.statusCode, response.json()]).toMatchObject([
         403,
@@ -131,11 +181,43 @@ describe('who gets an account', () => {
   test('coming back gives the same account, even if everything but the subject changed', async () => {
     const { client, signIn, countUsers } = await startWithAdmin();
     await signIn(anna);
-    const before: unknown = (await client.getMe()).json();
+    const before = (await client.getMe()).json<object>();
     await client.signOut();
     await signIn({ sub: anna.sub, email: 'new@other.example', email_verified: true, name: 'New' });
-    expect((await client.getMe()).json()).toEqual(before);
+    // The name is theirs to change here, but the address always comes from the provider.
+    expect((await client.getMe()).json()).toEqual({ ...before, email: 'new@other.example' });
     expect(await countUsers()).toBe(2);
+  });
+
+  test.each<[string, TestPerson]>([
+    ['not verified', { ...anna, email: 'new@example.com', email_verified: false }],
+    ['missing', { sub: anna.sub }],
+    ['not an address', { ...anna, email: 'new' }],
+    ['used by another account', { ...anna, email: 'ADMIN@example.com' }],
+  ])('coming back with an address that is %s keeps the old one', async (_, person) => {
+    const { client, signIn } = await startWithAdmin();
+    await signIn(anna);
+    const before: unknown = (await client.getMe()).json();
+    await client.signOut();
+    expect((await signIn(person)).headers.location).toBe(`${appUrl}/`);
+    expect((await client.getMe()).json()).toEqual(before);
+  });
+
+  test('a new address that is only at the userinfo address is taken over too', async () => {
+    const { client, signIn } = await startWithAdmin({ detailsIn: 'userinfo' });
+    await signIn(anna);
+    await signIn({ ...anna, email: 'New@Example.com' });
+    expect((await client.getMe()).json()).toMatchObject({ email: 'new@example.com' });
+  });
+
+  test('a new address on the allowlist doesn’t let in someone who is waiting', async () => {
+    const { client, signIn } = await startWithAdmin();
+    await signIn(ben);
+    await signIn({ ...ben, email: 'ben@allowed.example' });
+    expect((await client.getMe()).json()).toMatchObject({
+      email: 'ben@allowed.example',
+      status: 'pending',
+    });
   });
 
   test('an address that another account uses gets no account and joins none', async () => {

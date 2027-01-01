@@ -2,7 +2,6 @@ import {
   changeEmail,
   changePassword,
   getCurrentUser,
-  unlinkProvider,
   updateCurrentUser,
   type CurrentUser,
 } from '@cleffolio/contracts';
@@ -15,17 +14,16 @@ import {
   temporaryPasswordExpiredBody,
   verifyPassword,
 } from './passwords.ts';
-import type { ProviderTrips } from './provider-trips.ts';
 import { signedInUser, unauthenticatedBody, type Sessions } from './sessions.ts';
 import { tooManyAttemptsBody, type SignInLimits } from './sign-in-limits.ts';
 
-export const wrongPasswordBody = {
+const wrongPasswordBody = {
   code: 'wrong_password',
   message: 'The current password is wrong',
 } as const;
-const signInAgainBody = {
-  code: 'sign_in_again',
-  message: 'Sign in through your provider again first',
+const providerAccountBody = {
+  code: 'provider_account',
+  message: 'This account signs in through the provider',
 } as const;
 
 export const signInMethodsOf = (
@@ -42,36 +40,17 @@ export async function toCurrentUser(database: Database, user: User): Promise<Cur
   return { ...user, signInMethods: signInMethodsOf(user, identities) };
 }
 
-/** Checks the password of the person who is signed in. A wrong one counts as a failed sign-in. */
-export const checkCurrentPassword = (
-  limits: SignInLimits,
-  request: FastifyRequest,
-  currentHash: string,
-  currentPassword = '',
-) =>
-  limits.attempt(request.ip, signedInUser(request).username, () =>
-    verifyPassword(currentPassword, currentHash),
-  );
-
 export function addMeRoutes(
   app: FastifyInstance,
-  {
-    database,
-    sessions,
-    limits,
-    trips,
-  }: { database: Database; sessions: Sessions; limits: SignInLimits; trips: ProviderTrips },
+  { database, sessions, limits }: { database: Database; sessions: Sessions; limits: SignInLimits },
 ): void {
   const server = app.withTypeProvider<ZodTypeProvider>();
 
-  /** By their password or, if they have none, by having signed in through the provider again. */
-  async function proveIdentity(request: FastifyRequest, currentPassword: string | undefined) {
-    const { passwordHash } = signedInUser(request);
-    if (passwordHash !== null) {
-      return checkCurrentPassword(limits, request, passwordHash, currentPassword);
-    }
-    return trips.isConfirmed(sessions.keyOf(request)) ? 'right' : 'sign_in_again';
-  }
+  /** Checks the password of the person who is signed in. A wrong one counts as a failed sign-in. */
+  const checkPassword = (request: FastifyRequest, currentHash: string, currentPassword: string) =>
+    limits.attempt(request.ip, signedInUser(request).username, () =>
+      verifyPassword(currentPassword, currentHash),
+    );
 
   server.route({
     ...getCurrentUser,
@@ -99,13 +78,14 @@ export function addMeRoutes(
     ...changeEmail,
     onRequest: sessions.requireSignedIn,
     handler: async (request, reply) => {
+      const { id, passwordHash } = signedInUser(request);
+      if (passwordHash === null) return reply.code(409).send(providerAccountBody);
       const { email, currentPassword } = request.body;
-      const proof = await proveIdentity(request, currentPassword);
+      const proof = await checkPassword(request, passwordHash, currentPassword);
       if (proof === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
-      if (proof === 'sign_in_again') return reply.code(409).send(signInAgainBody);
       if (proof === 'wrong') return reply.code(409).send(wrongPasswordBody);
 
-      const updated = await database.users.update(signedInUser(request).id, { email });
+      const updated = await database.users.update(id, { email });
       if (updated.ok) return reply.send(await toCurrentUser(database, updated.user));
       if (updated.error === 'email_taken') {
         return reply
@@ -122,13 +102,13 @@ export function addMeRoutes(
     onRequest: sessions.requireApproved,
     handler: async (request, reply) => {
       const user = signedInUser(request);
+      if (user.passwordHash === null) return reply.code(409).send(providerAccountBody);
       const { currentPassword, newPassword } = request.body;
-      const proof = await proveIdentity(request, currentPassword);
+      const proof = await checkPassword(request, user.passwordHash, currentPassword);
       if (proof === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
-      if (proof === 'sign_in_again') return reply.code(409).send(signInAgainBody);
       if (proof === 'wrong') return reply.code(409).send(wrongPasswordBody);
       if (hasExpiredPassword(user)) return reply.code(409).send(temporaryPasswordExpiredBody);
-      if (user.passwordHash !== null && newPassword === currentPassword) {
+      if (newPassword === currentPassword) {
         return reply.code(409).send({
           code: 'password_unchanged',
           message: 'The new password must be different from the current one',
@@ -142,42 +122,9 @@ export function addMeRoutes(
         await hashPassword(newPassword),
       );
       // Since it was checked, an admin reset it or another session changed it, so it is wrong now.
-      // The same goes for having none.
       if (!updated) return reply.code(409).send(wrongPasswordBody);
       await sessions.endOthers(request, user.id);
       return reply.send(await toCurrentUser(database, updated));
-    },
-  });
-
-  server.route({
-    ...unlinkProvider,
-    onRequest: sessions.requireSignedIn,
-    handler: async (request, reply) => {
-      const user = signedInUser(request);
-      const identities = await database.identities.listForUser(user.id);
-      if (identities.length === 0) {
-        return reply
-          .code(409)
-          .send({ code: 'provider_not_linked', message: 'No provider is linked' });
-      }
-      // Nothing takes a password away again, so this can't change before the identity is gone.
-      if (user.passwordHash === null) {
-        return reply.code(409).send({
-          code: 'last_sign_in_method',
-          message: 'Set a password first, or there would be no way to sign in',
-        });
-      }
-      const proof = await checkCurrentPassword(
-        limits,
-        request,
-        user.passwordHash,
-        request.body.currentPassword,
-      );
-      if (proof === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
-      if (proof === 'wrong') return reply.code(409).send(wrongPasswordBody);
-
-      for (const { id } of identities) await database.identities.delete(id);
-      return reply.send(await toCurrentUser(database, user));
     },
   });
 }

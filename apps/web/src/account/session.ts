@@ -18,10 +18,10 @@ export type SignInReason =
 export const findProviderProblem = (search: string): ProviderSignInProblem | undefined =>
   providerSignInProblem.safeParse(new URLSearchParams(search).get(providerProblemParameter)).data;
 
-/** The query without one of its parameters. The rest stays exactly as it was. */
-export function withoutParameter(search: string, name: string): string {
+/** The query without the problem. The rest stays exactly as it was. */
+export function withoutProviderProblem(search: string): string {
   const parts = search.replace(/^\?/, '').split('&');
-  const rest = parts.filter((part) => part.split('=')[0] !== name).join('&');
+  const rest = parts.filter((part) => part.split('=')[0] !== providerProblemParameter).join('&');
   return rest && `?${rest}`;
 }
 

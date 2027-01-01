@@ -81,3 +81,23 @@ export async function findProviderUser(
   const identity = await database.identities.find(issuer, subject);
   return identity && database.users.find(identity.userId);
 }
+
+/**
+ * Takes over a new address from the provider. The user keeps the one they have if the provider gives no
+ * verified one, or if another account uses it, because neither is a reason to keep them out.
+ */
+export async function updateProviderEmail(
+  database: Database,
+  { id, email, passwordHash }: User,
+  { verifiedEmail }: ProviderPerson,
+): Promise<void> {
+  // Someone with a password looks after their own address.
+  if (passwordHash !== null) return;
+  const next = field.email.safeParse(verifiedEmail).data;
+  if (next === undefined || next === email) return;
+  const updated = await database.users.update(id, { email: next });
+  // If they were deleted just now, starting their session fails.
+  if (!updated.ok && updated.error !== 'email_taken' && updated.error !== 'not_found') {
+    throw new Error('The email address could not be updated');
+  }
+}

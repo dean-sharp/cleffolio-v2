@@ -12,7 +12,7 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 - `users.createFirst` creates an admin only if there are no users. `users.update` and `users.delete` refuse to leave the app without an active admin. All three are safe when two requests arrive at the same moment, so don't check first and change afterwards.
 - For someone new who signs in through a provider, give `users.create` or `users.createFirst` their identity as well. Creating the two separately could leave an account that nobody can sign in to.
 - Setting `passwordHash` also records when, and makes the password permanent unless `mustChangePassword` and `temporaryPasswordExpiresAt` are given with it.
-- When someone replaces their own password, use `users.replacePassword` with the hash that was checked, or null if they had none. `users.update` would also overwrite one that an admin set in the meantime.
+- When someone replaces their own password, use `users.replacePassword` with the hash that was checked. `users.update` would also overwrite one that an admin set in the meantime.
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
 ## Sample users
