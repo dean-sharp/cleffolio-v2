@@ -9,6 +9,7 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import type { DestinationStream } from 'pino';
+import { addAdminUserRoutes } from './admin-users.ts';
 import { addAuthRoutes } from './auth.ts';
 import type { ProviderConfig } from './config.ts';
 import { refuseOtherSites } from './csrf.ts';
@@ -79,6 +80,7 @@ export async function buildServer({
   });
   addProviderRoutes(server, { database, sessions, config: provider, allowHttp });
   addMeRoutes(server, { database, sessions, limits });
+  addAdminUserRoutes(server, { database, sessions });
   await addWebApp(server, webFolder);
   return server;
 }

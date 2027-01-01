@@ -114,7 +114,8 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
   return {
     /**
      * Signs the user in, in place of anyone who was signed in here before. Gives false, and signs
-     * nobody in, if their password was changed after `user` was read.
+     * nobody in, if their password was changed, or they were disabled or deleted, after `user` was
+     * read.
      */
     async start(
       request: FastifyRequest,
@@ -125,16 +126,22 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
       await database.sessions.deleteExpired();
       const token = randomBytes(32).toString('base64url');
       const tokenHash = hashToken(token);
-      await database.sessions.create({
-        tokenHash,
-        userId: user.id,
-        staysSignedIn,
-        expiresAt: fromNow(staysSignedIn ? idleLimit : fixedLimit),
-      });
-      // Only now, because changing a password ends the sessions that exist by then. Checked any
-      // earlier, one started with the old password could be missed by both.
+      try {
+        await database.sessions.create({
+          tokenHash,
+          userId: user.id,
+          staysSignedIn,
+          expiresAt: fromNow(staysSignedIn ? idleLimit : fixedLimit),
+        });
+      } catch (error) {
+        // A session needs its user, so this is what happens if they were deleted in the meantime.
+        if (await database.users.find(user.id)) throw error;
+        return false;
+      }
+      // Only now, because changing a password or disabling someone ends the sessions that exist by
+      // then. Checked any earlier, one started just before could be missed by both.
       const current = await database.users.find(user.id);
-      if (current?.passwordHash !== user.passwordHash) {
+      if (current?.passwordHash !== user.passwordHash || current.status === 'disabled') {
         await database.sessions.delete(tokenHash);
         return false;
       }

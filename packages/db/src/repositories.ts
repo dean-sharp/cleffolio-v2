@@ -344,6 +344,25 @@ export function createRepositories(
       },
 
       /**
+       * Replaces a password that was checked, unless it has been changed since. Of several calls with
+       * the same `currentHash` at the same moment, only one gives the user back.
+       */
+      async replacePassword(
+        id: string,
+        currentHash: string,
+        passwordHash: string,
+      ): Promise<User | undefined> {
+        const [user] = await run(
+          db
+            .update(users)
+            .set(withPasswordDates({ passwordHash }))
+            .where(and(eq(users.id, id), eq(users.passwordHash, currentHash)))
+            .returning(),
+        );
+        return user;
+      },
+
+      /**
        * Also deletes the user's identities and sessions. With `onlyIf`, deletes the user only while
        * they have that status. Never deletes the last active admin.
        */

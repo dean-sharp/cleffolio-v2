@@ -268,6 +268,33 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       );
     });
 
+    test('a password is replaced only while it is still the one that was checked', async () => {
+      const temporary = { mustChangePassword: true, temporaryPasswordExpiresAt: later };
+      const { id } = await createUser({ passwordHash: 'old', ...temporary });
+      const ben = await createUser({ username: 'ben', passwordHash: 'old' });
+      const other = await testDatabase.open();
+      try {
+        const results = await Promise.all([
+          db.users.replacePassword(id, 'old', 'one'),
+          other.users.replacePassword(id, 'old', 'two'),
+        ]);
+        const replaced = results.filter((user) => user !== undefined);
+        expect(replaced).toHaveLength(1);
+        expect(replaced[0]).toMatchObject({
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+        });
+        expect(await db.users.find(id)).toEqual(replaced[0]);
+      } finally {
+        await other.close();
+      }
+
+      await db.users.update(id, { passwordHash: 'reset', ...temporary });
+      expect(await db.users.replacePassword(id, 'old', 'three')).toBeUndefined();
+      expect(await db.users.find(id)).toMatchObject({ passwordHash: 'reset', ...temporary });
+      expect(await db.users.find(ben.id)).toEqual(ben);
+    });
+
     test('a user without a password has no date for it', async () => {
       expect((await createUser()).passwordChangedAt).toBeNull();
     });

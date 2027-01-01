@@ -87,6 +87,13 @@ test('Swagger UI is at /api/docs, and loads nothing from other sites', async () 
     '/api/v1/auth/provider/callback',
     '/api/v1/me',
     '/api/v1/me/password',
+    '/api/v1/admin/users',
+    '/api/v1/admin/users/{userId}',
+    '/api/v1/admin/users/{userId}/approve',
+    '/api/v1/admin/users/{userId}/decline',
+    '/api/v1/admin/users/{userId}/disable',
+    '/api/v1/admin/users/{userId}/enable',
+    '/api/v1/admin/users/{userId}/reset-password',
   ]);
 });
 

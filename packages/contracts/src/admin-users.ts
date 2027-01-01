@@ -31,6 +31,7 @@ const errors = {
 } as const;
 
 const lastAdmin = errorResponse('last_admin');
+const ownAccount = errorResponse('own_account');
 const notPending = errorResponse('not_pending');
 
 export const listUsers = {
@@ -151,11 +152,12 @@ export const resetUserPassword = {
   schema: {
     operationId: 'resetUserPassword',
     summary: 'Give a user a temporary password, and end their sessions',
-    description: 'The password expires after 7 days, and has to be changed at the next sign-in.',
+    description:
+      'The password expires after 7 days, and has to be changed at the next sign-in. An admin changes their own with `changePassword`, which needs the current one.',
     tags: ['admin'],
     params,
     body: z.object({ temporaryPassword: password }),
-    response: { ...errors, 200: adminUser },
+    response: { ...errors, 200: adminUser, 409: ownAccount },
   },
 } as const;
 
@@ -170,7 +172,7 @@ export const deleteUser = {
     response: {
       ...errors,
       204: z.null(),
-      409: z.discriminatedUnion('code', [errorResponse('own_account'), lastAdmin]),
+      409: z.discriminatedUnion('code', [ownAccount, lastAdmin]),
     },
   },
 } as const;
