@@ -6,6 +6,7 @@ import { Checkbox } from '../src/components/Checkbox.tsx';
 import { Dialog } from '../src/components/Dialog.tsx';
 import { Field, Select } from '../src/components/Field.tsx';
 import { ListRow } from '../src/components/ListRow.tsx';
+import { Logo } from '../src/components/Logo.tsx';
 import { Notice } from '../src/components/Notice.tsx';
 import { SegmentedControl } from '../src/components/SegmentedControl.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../src/components/states.tsx';
@@ -40,6 +41,11 @@ function Gallery() {
   return (
     <main className="gallery">
       <h1>Components</h1>
+      <section>
+        <h2>Logo</h2>
+        <Logo size="small" />
+        <Logo size="large" />
+      </section>
       <section>
         <h2>Buttons</h2>
         <div className="gallery-row">

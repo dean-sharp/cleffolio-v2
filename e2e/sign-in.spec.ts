@@ -4,6 +4,7 @@ import {
   backgrounds,
   capture,
   expectBundledFonts,
+  expectLogo,
   layouts,
   overflowOf,
 } from './support/layouts.ts';
@@ -443,6 +444,21 @@ const screens = [
   },
 ];
 
+test('the screens before the app fit a window 320 px wide, with the whole logo', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const screen of screens) {
+    await page.unrouteAll();
+    await pretend(page, 'me', screen.me ? 200 : 401, screen.me ?? nobody);
+    if (screen.options) await pretend(page, 'auth/options', 200, screen.options);
+    await page.goto(screen.path ?? '/');
+    await expect(titleOf(page)).toHaveText(screen.title);
+    await expectLogo(page, 'light', 52);
+    expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+  }
+});
+
 for (const { name: layout, use } of layouts) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`${layout}, ${colorScheme}`, () => {
@@ -473,6 +489,7 @@ for (const { name: layout, use } of layouts) {
             backgrounds[colorScheme],
           );
           await expectBundledFonts(page);
+          await expectLogo(page, colorScheme, 52);
           if (screen.name === 'change-password') {
             await page.getByLabel('New password', { exact: true }).fill('aB3aB3aB3aB3');
             await page.getByLabel('Repeat new password').fill('something else');

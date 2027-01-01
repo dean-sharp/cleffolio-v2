@@ -29,6 +29,10 @@
   --cover-brown: #7a4a3a;
   --cover-green: #4c6650;
   --on-cover: #ffffff;
+  /* The icon in docs/design/logo. */
+  --logo-blue: #2f4d73;
+  --logo-left-page: #f3f2ed;
+  --logo-right-page: #a9c1de;
 
   --font-title: 'Newsreader Variable', Georgia, serif;
   --font-text: 'Inter Variable', system-ui, sans-serif;

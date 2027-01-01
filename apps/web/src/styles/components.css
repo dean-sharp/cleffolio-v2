@@ -354,3 +354,18 @@ h2,
     transform: rotate(1turn);
   }
 }
+
+/* The width follows from the icon's height, so that the logo keeps its shape if it has to shrink. */
+.logo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.logo-small {
+  width: calc(2.125rem * 343.4 / 78);
+}
+
+.logo-large {
+  width: calc(3.25rem * 343.4 / 78);
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
+import { Logo } from '../components/Logo.tsx';
 
 function MenuLink({
   to,
@@ -29,7 +30,9 @@ export function SideMenu() {
   const { pathname } = useLocation();
   return (
     <nav className="menu side-menu" aria-label="Main">
-      <p className="side-menu-name">Cleffolio</p>
+      <div className="side-menu-logo">
+        <Logo size="small" />
+      </div>
       <MenuLink to="/">My library</MenuLink>
       <MenuLink to="/household">Household</MenuLink>
       <MenuLink to="/practice">Practice</MenuLink>
