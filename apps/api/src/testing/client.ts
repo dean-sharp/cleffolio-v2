@@ -4,7 +4,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { hashPassword } from '../passwords.ts';
 import type { ServerOptions } from '../server.ts';
 import { startedCookie } from '../provider-sign-in.ts';
-import { sessionCookie } from '../sessions.ts';
+import { hashToken, sessionCookie } from '../sessions.ts';
 import { createTestServer, sameOrigin } from './server.ts';
 
 /** The password of every user that `addUser` adds, unless they are given another. */
@@ -82,6 +82,24 @@ export async function addUser(database: Database, values: Partial<NewUser> = {})
   });
   if (!result.ok) throw new Error(result.error);
   return result.user;
+}
+
+/** Someone who signs in through a provider, and the token of a session they have. */
+export async function addProviderUser(database: Database, values: Partial<NewUser> = {}) {
+  const username = values.username ?? 'anna';
+  const created = await database.users.create(
+    { role: 'user', status: 'active', ...values, username, passwordHash: null },
+    { issuer: 'https://id.example', subject: username },
+  );
+  if (!created.ok) throw new Error(created.error);
+  const token = randomUUID();
+  await database.sessions.create({
+    tokenHash: hashToken(token),
+    userId: created.user.id,
+    staysSignedIn: true,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString(),
+  });
+  return { id: created.user.id, token };
 }
 
 export async function start(options?: Partial<ServerOptions>) {

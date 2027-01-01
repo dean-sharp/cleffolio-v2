@@ -1,7 +1,7 @@
 import type { Database } from '@cleffolio/db';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { verifyPassword } from './passwords.ts';
-import { addUser, createClient, password, start } from './testing/client.ts';
+import { addProviderUser, addUser, createClient, password, start } from './testing/client.ts';
 
 // Watched, and once made to wait.
 vi.mock('./passwords.ts', { spy: true });
@@ -137,12 +137,12 @@ describe('changing a password', () => {
     const { client, database } = await start();
     expect((await client.changePassword(password, newPassword)).statusCode).toBe(401);
 
-    const { id } = await addUser(database, { status: 'pending' });
+    await addUser(database, { status: 'pending' });
     await client.signIn('anna');
     const pending = await client.changePassword(password, newPassword);
     expect([pending.statusCode, pending.json()]).toMatchObject([403, { code: 'account_pending' }]);
 
-    await database.users.update(id, { status: 'active', passwordHash: null });
+    client.useToken((await addProviderUser(database, { username: 'ben' })).token);
     const without = await client.changePassword(password, newPassword);
     expect([without.statusCode, without.json()]).toMatchObject([409, { code: 'provider_account' }]);
   });

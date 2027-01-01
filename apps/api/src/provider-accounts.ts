@@ -79,7 +79,9 @@ export async function findProviderUser(
   { issuer, subject }: Pick<ProviderPerson, 'issuer' | 'subject'>,
 ): Promise<User | undefined> {
   const identity = await database.identities.find(issuer, subject);
-  return identity && database.users.find(identity.userId);
+  const user = identity && (await database.users.find(identity.userId));
+  // With a password, they were switched to it between the two, and the provider no longer counts.
+  return user?.passwordHash === null ? user : undefined;
 }
 
 /**

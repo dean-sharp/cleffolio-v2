@@ -1,6 +1,8 @@
 import type { ProviderSignInProblem } from '@cleffolio/contracts';
+import type { Database } from '@cleffolio/db';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ProviderConfig } from './config.ts';
+import { hashPassword } from './passwords.ts';
 import { pageOfApp, startedCookie } from './provider-sign-in.ts';
 import { createSessions } from './sessions.ts';
 import { addUser, cookieOf, createClient, password, start } from './testing/client.ts';
@@ -239,6 +241,65 @@ describe('who gets an account', () => {
     expect(response.headers.location).toBe(withProblem('account_disabled'));
     expect(cookieOf(response)).toBeUndefined();
     expect((await client.getMe()).statusCode).toBe(401);
+  });
+
+  describe('after a switch to a password', () => {
+    const switchAnna = async (database: Database) => {
+      const user = await database.users.findByUsername('anna');
+      const changes = { passwordHash: await hashPassword(password) };
+      expect(await database.users.setPassword(user?.id ?? '', changes)).toMatchObject({ ok: true });
+      return user?.id;
+    };
+
+    test('the provider doesn’t open the account, but the password does', async () => {
+      const { client, database, signIn, countUsers } = await startWithAdmin();
+      await signIn(anna);
+      const id = await switchAnna(database);
+      expect((await client.getMe()).statusCode).toBe(401);
+
+      const response = await signIn(anna);
+      expect(response.headers.location).toBe(withProblem('email_in_use'));
+      expect((await client.getMe()).statusCode).toBe(401);
+      expect(await countUsers()).toBe(2);
+      expect(await database.identities.listForUser(id ?? '')).toEqual([]);
+
+      // Without the address, they are someone new.
+      await signIn({ ...anna, email_verified: false });
+      expect((await client.getMe()).json()).toMatchObject({ username: 'anna2', status: 'pending' });
+      expect((await client.signIn('anna')).json()).toMatchObject({
+        id,
+        signInMethods: ['password'],
+      });
+    });
+
+    test.each(['identity', 'user', 'session'] as const)(
+      'a provider sign-in that had got as far as the %s opens nothing',
+      async (step) => {
+        const { client, database, signIn } = await startWithAdmin();
+        await signIn(anna);
+        await client.signOut();
+        if (step === 'identity') {
+          const find = database.identities.find.bind(database.identities);
+          vi.spyOn(database.identities, 'find').mockImplementationOnce(async (...args) => {
+            const identity = await find(...args);
+            await switchAnna(database);
+            return identity;
+          });
+        } else {
+          const create = database.sessions.create.bind(database.sessions);
+          vi.spyOn(database.sessions, 'create').mockImplementationOnce(async (values) => {
+            if (step === 'user') await switchAnna(database);
+            const session = await create(values);
+            if (step === 'session') await switchAnna(database);
+            return session;
+          });
+        }
+        const response = await signIn(anna);
+        expect(response.headers.location).toMatch(/signInProblem=/);
+        expect(cookieOf(response)).toBeUndefined();
+        expect((await client.getMe()).statusCode).toBe(401);
+      },
+    );
   });
 
   test('the same person twice at the same moment gets one account', async () => {

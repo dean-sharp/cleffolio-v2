@@ -216,7 +216,9 @@ for (const { name: layout, use } of layouts) {
           await page.keyboard.press('Escape');
           await manage(page, 'Anna');
           await page.getByRole('button', { name: 'Reset password' }).click();
-          await expect(dialogOf(page)).toContainText('only signs in with Google');
+          await expect(dialogOf(page)).toContainText(
+            'Anna signs in with Google. A password replaces that',
+          );
           await check('reset-a-password');
         });
       });
@@ -324,7 +326,7 @@ test('a pending user is approved, and another is declined after a warning', asyn
   expect(await withDatabase((database) => database.users.find(unwelcome.id))).toBeUndefined();
 });
 
-test('resetting a password warns someone who only uses the provider, and works', async ({
+test('resetting a password warns that it replaces the provider, and works', async ({
   page,
   browser,
 }) => {
@@ -335,20 +337,22 @@ test('resetting a password warns someone who only uses the provider, and works',
   await manage(page, person.username);
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(dialogOf(page)).toContainText('signs them out everywhere');
-  await expect(dialogOf(page)).not.toContainText('local password');
+  await expect(dialogOf(page)).not.toContainText('replaces');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialogOf(page)).toContainText('Access');
   await page.keyboard.press('Escape');
 
   await manage(page, provided.username);
   await page.getByRole('button', { name: 'Reset password' }).click();
-  await expect(dialogOf(page)).toContainText('gives them a local password');
-  await expect(dialogOf(page)).toContainText('must replace it');
+  await expect(dialogOf(page)).toContainText('A password replaces that');
+  await expect(dialogOf(page)).toContainText(`their username, ${provided.username},`);
   const password = newPassword();
   await page.getByRole('textbox', { name: 'Temporary password' }).fill(password);
   await dialogOf(page).getByRole('button', { name: 'Reset password' }).click();
   await expect(page.getByRole('status')).toContainText('has a temporary password');
-  await expect(rowOf(page, provided.username)).toContainText('Password and');
+  await expect(
+    rowOf(page, provided.username).getByRole('cell', { name: 'Password', exact: true }),
+  ).toBeVisible();
 
   const theirs = await browser.newPage({ baseURL: builtAppUrl });
   await theirs.goto('/');

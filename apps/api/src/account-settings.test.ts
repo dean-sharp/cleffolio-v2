@@ -1,6 +1,6 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, test } from 'vitest';
-import { addUser, createClient, password, start } from './testing/client.ts';
+import { addProviderUser, addUser, createClient, password, start } from './testing/client.ts';
 
 const newPassword = `${password} new`;
 const wrongPassword = `${password}x`;
@@ -165,10 +165,8 @@ test('wrong current passwords count towards the sign-in limits, wherever they ar
 
 test('someone who signs in through the provider can change their name, but no email or password', async () => {
   const { client, database } = await start();
-  const { id } = await addUser(database, { email: 'anna@example.com' });
-  await client.signIn('anna');
-  await database.users.update(id, { passwordHash: null });
-  await database.identities.create({ userId: id, issuer: 'https://p.test', subject: 'anna' });
+  const { id, token } = await addProviderUser(database, { email: 'anna@example.com' });
+  client.useToken(token);
   const before = await database.users.find(id);
 
   for (const currentPassword of ['', password]) {

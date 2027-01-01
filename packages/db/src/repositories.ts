@@ -1,5 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, getTableColumns, gt, inArray, lte, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DatabaseError, toSafeError } from './errors.ts';
 import type * as postgresSchema from './schema/postgres.ts';
@@ -28,6 +42,12 @@ export type NewUser = Omit<
   'id' | 'createdAt' | 'displayName' | 'passwordChangedAt'
 > & { displayName?: string };
 export type UserStatus = User['status'];
+/** A password goes through `setPassword`, because it takes the place of any provider identity. */
+export type UserChanges = Partial<Omit<NewUser, 'passwordHash'>> & { passwordHash?: never };
+export type PasswordChanges = Pick<NewUser, 'mustChangePassword' | 'temporaryPasswordExpiresAt'> & {
+  passwordHash: string;
+  status?: 'active';
+};
 export type UserWithIdentities = User & { identities: Identity[] };
 export interface UserListQuery {
   limit: number;
@@ -142,7 +162,10 @@ export function createRepositories(
     return outcome;
   }
 
-  function toRow(values: NewUser) {
+  function toRow(values: NewUser, identity: NewIdentity | undefined) {
+    if (identity && typeof values.passwordHash === 'string') {
+      throw new Error('An account has a password or a provider identity, never both');
+    }
     const createdAt = now();
     return {
       ...withPasswordDates(inLowerCase(values), createdAt),
@@ -207,11 +230,7 @@ export function createRepositories(
         values: Omit<NewUser, 'role' | 'status'>,
         identity?: NewIdentity,
       ): Promise<{ ok: true; user: User } | Failure<'has_users'>> {
-        const newUser = toRow({
-          ...values,
-          role: 'admin',
-          status: 'active',
-        });
+        const newUser = toRow({ ...values, role: 'admin', status: 'active' }, identity);
         const row: Record<string, unknown> = newUser;
         // `insert … select` takes a value for every column, in the table's order.
         const columns = Object.entries(getTableColumns(users)).map(([name, column]) => {
@@ -239,7 +258,7 @@ export function createRepositories(
         values: NewUser,
         identity?: NewIdentity,
       ): Promise<{ ok: true; user: User } | UserTaken | Failure<'identity_taken'>> {
-        const user = toRow(values);
+        const user = toRow(values, identity);
         const insert = async () => {
           const [[created]] = await run(
             withUsersLocked((locked) => [
@@ -308,7 +327,7 @@ export function createRepositories(
        */
       update(
         id: string,
-        changes: Partial<NewUser>,
+        changes: UserChanges,
         onlyIf?: UserStatus,
       ): Promise<
         { ok: true; user: User } | UserTaken | Failure<'not_found' | 'wrong_status' | 'last_admin'>
@@ -319,7 +338,7 @@ export function createRepositories(
         const change = (queries: Queries) =>
           queries
             .update(users)
-            .set(withPasswordDates(inLowerCase(changes)))
+            .set(inLowerCase(changes))
             .where(
               and(
                 eq(users.id, id),
@@ -341,6 +360,48 @@ export function createRepositories(
           return user ? { ok: true as const, user } : whyRefused(id, onlyIf);
         };
         return orTaken(update(), changes.username, id);
+      },
+
+      /**
+       * Gives the user a password and ends their sessions. Someone who signed in through a provider no
+       * longer can: their identity is removed. All of it happens, or none. Gives `wrong_status` for a
+       * provider account that is still waiting for approval.
+       */
+      async setPassword(
+        id: string,
+        changes: PasswordChanges,
+      ): Promise<{ ok: true; user: User } | Failure<'not_found' | 'wrong_status'>> {
+        const [[user]] = await run(
+          withUsersLocked((locked) => {
+            // Every hash has its own salt, so this finds the user only if the first statement did.
+            const changed = locked
+              .select({ id: users.id })
+              .from(users)
+              .where(and(eq(users.id, id), eq(users.passwordHash, changes.passwordHash)));
+            return [
+              locked
+                .update(users)
+                .set(withPasswordDates(changes))
+                .where(
+                  and(
+                    eq(users.id, id),
+                    or(ne(users.status, 'pending'), isNotNull(users.passwordHash)),
+                  ),
+                )
+                .returning(),
+              locked
+                .delete(identities)
+                .where(inArray(identities.userId, changed))
+                .returning({ id: identities.id }),
+              locked
+                .delete(sessions)
+                .where(inArray(sessions.userId, changed))
+                .returning({ userId: sessions.userId }),
+            ];
+          }),
+        );
+        if (user) return { ok: true, user };
+        return { ok: false, error: (await findUser(id)) ? 'wrong_status' : 'not_found' };
       },
 
       /**
@@ -382,18 +443,8 @@ export function createRepositories(
       },
     },
 
+    /** Created with their user, and removed by `users.setPassword`, so nobody has both. */
     identities: {
-      create(
-        values: Pick<Identity, 'userId' | 'issuer' | 'subject'>,
-      ): Promise<{ ok: true; identity: Identity } | Failure<'identity_taken'>> {
-        const identity = { ...values, id: randomUUID(), createdAt: now() };
-        const insert = async () => {
-          await run(db.insert(identities).values(identity));
-          return { ok: true as const, identity };
-        };
-        return orFailure(insert(), identityTaken);
-      },
-
       find(issuer: string, subject: string): Promise<Identity | undefined> {
         return findIdentity({ issuer, subject });
       },
@@ -406,10 +457,6 @@ export function createRepositories(
             .where(eq(identities.userId, userId))
             .orderBy(asc(identities.createdAt), asc(identities.id)),
         );
-      },
-
-      async delete(id: string): Promise<void> {
-        await run(db.delete(identities).where(eq(identities.id, id)));
       },
     },
 

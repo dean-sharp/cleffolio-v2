@@ -11,8 +11,9 @@ if (!result.ok) return result.error; // 'username_taken' or 'email_taken'
 - `openDatabase` applies pending migrations before it returns. It backs SQLite up first, unless the database is new. If that fails, it throws a `DatabaseStartupError` whose message is for whoever runs the app.
 - `users.createFirst` creates an admin only if there are no users. `users.update` and `users.delete` refuse to leave the app without an active admin. All three are safe when two requests arrive at the same moment, so don't check first and change afterwards.
 - For someone new who signs in through a provider, give `users.create` or `users.createFirst` their identity as well. Creating the two separately could leave an account that nobody can sign in to.
+- An account has a password or a provider identity, never both. `users.create` and `users.createFirst` throw if given the two, and `users.update` doesn't take a password. `users.setPassword` sets one, removes the identity and ends the sessions, all or none of it. It refuses a provider account that is waiting for approval.
 - Setting `passwordHash` also records when, and makes the password permanent unless `mustChangePassword` and `temporaryPasswordExpiresAt` are given with it.
-- When someone replaces their own password, use `users.replacePassword` with the hash that was checked. `users.update` would also overwrite one that an admin set in the meantime.
+- When someone replaces their own password, use `users.replacePassword` with the hash that was checked. `users.setPassword` would also overwrite one that an admin set in the meantime.
 - Failures the caller can act on are returned. Anything else is thrown as an error without the query's values, because those can be email addresses and password hashes.
 
 ## Sample users

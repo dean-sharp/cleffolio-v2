@@ -28,7 +28,7 @@ export function ResetPasswordDialog({
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<UserProblem>();
   const [isBusy, setIsBusy] = useState(false);
-  const { displayName } = user;
+  const { displayName, username } = user;
 
   const submit = async () => {
     if (isBusy) return;
@@ -69,11 +69,14 @@ export function ResetPasswordDialog({
       }
     >
       {problem && <UserProblemNotice problem={problem} />}
-      <p>
-        {user.signInMethods.includes('password')
-          ? t('resetPassword.explanationText')
-          : t('resetPassword.providerOnlyText', { displayName, providerName })}
-      </p>
+      {user.signInMethods.includes('provider') ? (
+        <>
+          <p>{t('resetPassword.replacesProviderText', { displayName, providerName })}</p>
+          <p>{t('resetPassword.passOnUsernameText', { username })}</p>
+        </>
+      ) : (
+        <p>{t('resetPassword.explanationText')}</p>
+      )}
       <form
         id={formId}
         className="dialog-form"

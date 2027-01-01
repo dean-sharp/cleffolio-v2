@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { DatabaseError, openDatabase, type Database } from '@cleffolio/db';
+import { DatabaseError, openDatabase, type Database, type UserChanges } from '@cleffolio/db';
 import { afterEach, expect, test, vi } from 'vitest';
 import { recoverAdmin } from './admin-recovery.ts';
-import { addUser, createClient, password, start } from './testing/client.ts';
+import { addProviderUser, addUser, createClient, password, start } from './testing/client.ts';
 import { createFolder } from './testing/server.ts';
 
 // The real one, unless a test makes it fail.
@@ -40,7 +40,7 @@ async function run(args: string[], dataFolder: string, answers: string[] = []) {
 }
 
 /** The app, running, with an admin who is signed in. */
-async function startWithAdmin(values?: Parameters<typeof addUser>[1]) {
+async function startWithAdmin(values?: UserChanges) {
   const started = await start();
   const { id } = await addUser(started.database, { role: 'admin' });
   await started.client.signIn('anna');
@@ -96,6 +96,63 @@ test.each(['disabled', 'pending'] as const)('an admin who is %s is made active',
   expect(await run(args, dataFolder, [newPassword, newPassword])).toMatchObject({ ok: true });
   expect((await client.getMe()).statusCode).toBe(401);
   expect(await signInWith(client, newPassword)).toMatchObject([200, { status: 'active' }]);
+});
+
+test.each(['active', 'disabled'] as const)(
+  'an admin with a provider account that is %s is switched to a password, and told so',
+  async (status) => {
+    const { client, database, dataFolder } = await startWithAdmin();
+    const { id, token } = await addProviderUser(database, {
+      username: 'ben',
+      role: 'admin',
+      status,
+    });
+    const args = ['reset-password', 'ben'];
+
+    const stopped = await run(args, dataFolder, [ctrlC]);
+    expect(stopped).toMatchObject({ ok: false, message: 'Stopped. Nothing has been changed.' });
+    // Before it asks, so that they can still stop.
+    expect(stopped.shown).toMatch(/A password replaces that for good.*New temporary password/s);
+    expect(await database.identities.listForUser(id)).toHaveLength(1);
+
+    const { ok, message } = await run(args, dataFolder, [newPassword, newPassword]);
+    expect([ok, message]).toEqual([true, expect.stringContaining('It replaces the provider')]);
+    expect(await database.identities.listForUser(id)).toEqual([]);
+    client.useToken(token);
+    expect((await client.getMe()).statusCode).toBe(401);
+    const signedIn = await client.signIn('ben', true, newPassword);
+    expect(signedIn.json()).toMatchObject({ status: 'active', signInMethods: ['password'] });
+  },
+);
+
+test('an admin who has a password hears nothing about a provider', async () => {
+  const { dataFolder } = await startWithAdmin();
+  const { message, shown } = await run(['reset-password', 'anna'], dataFolder, [
+    newPassword,
+    newPassword,
+  ]);
+  expect(message + shown).not.toContain('provider');
+});
+
+test('a provider account that is waiting is not switched until it is promoted', async () => {
+  const { database, dataFolder } = await startWithAdmin();
+  const { id } = await addProviderUser(database, {
+    username: 'ben',
+    role: 'admin',
+    status: 'pending',
+  });
+  const before = await database.users.find(id);
+  const args = ['reset-password', 'ben'];
+  expect(await run(args, dataFolder)).toMatchObject({
+    ok: false,
+    message: expect.stringContaining('Use promote first') as string,
+    shown: '',
+  });
+  expect(await database.users.find(id)).toEqual(before);
+  expect(await database.identities.listForUser(id)).toHaveLength(1);
+
+  expect(await run(['promote', 'ben'], dataFolder)).toMatchObject({ ok: true });
+  expect(await run(args, dataFolder, [newPassword, newPassword])).toMatchObject({ ok: true });
 });
 
 test('it asks again until the password follows the rule and is repeated', async () => {
@@ -209,15 +266,14 @@ test('losing the connection before the sessions end is explained, and running it
     sessions: { ...database.sessions, deleteForUser: () => Promise.reject(lost) },
     close: () => Promise.resolve(),
   });
-  const args = ['reset-password', 'anna'];
-  const answers = [newPassword, newPassword];
-  expect(await run(args, dataFolder, answers)).toMatchObject({
+  const args = ['promote', 'anna'];
+  expect(await run(args, dataFolder)).toMatchObject({
     ok: false,
     message: failed('Connection terminated unexpectedly'),
   });
   expect((await client.getMe()).statusCode).toBe(200);
 
-  expect(await run(args, dataFolder, answers)).toMatchObject({ ok: true });
+  expect(await run(args, dataFolder)).toMatchObject({ ok: true });
   expect((await client.getMe()).statusCode).toBe(401);
 });
 
