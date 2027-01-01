@@ -49,6 +49,12 @@ Packages have clear owners and interfaces so agents can work on them in parallel
 - OpenAPI is generated from the route schemas, with Swagger UI at `/api/docs`.
 - Files are streamed and support range requests. Every file request checks access.
 
+### Files
+Uploaded files are untrusted. A file is served with the type found by checking its content, with sniffing off and scripts blocked, so a browser can't run it as a page. MusicXML and Guitar Pro files are sent as attachments.
+
+### Security headers
+The app's pages have a content security policy that allows only what the app itself serves, and refuses framing. `Strict-Transport-Security` is left to the proxy.
+
 ### Authentication
 - Web: server-side session in a secure, HTTP-only cookie, with CSRF protection.
 - Mobile, later: access and refresh tokens per device, revocable by the user.
@@ -107,6 +113,7 @@ Thumbnails, scheduled backups and cleanup run inside the same process with a sma
 ## 10. Logging and privacy
 - Structured JSON logs to stdout.
 - Logs must not contain piece titles, file names, passwords, tokens or email addresses, so admins reading logs can't see what others have uploaded.
+- Sign-ins, failures, lockouts, password changes and admin actions are logged, with the caller's address and user IDs. Never usernames.
 
 ## 11. Wording and languages
 The app is in UK English in v1, but is built so that other languages can be added without changing the screens.

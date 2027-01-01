@@ -104,8 +104,21 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-098 | 2026-12-31 | "Last opened" is recorded per user and seen by no one else | |
 | D-099 | 2026-12-31 | Users have a display name, separate from the username, which is what other people see | |
 | D-100 | 2026-12-31 | `ALLOW_HTTP` is off by default, but on in the basic example Docker setup so it works before HTTPS is set up | |
-| D-101 | 2026-12-31 | Linking or unlinking a sign-in provider needs the current password | |
+| D-101 | 2026-12-31 | ~~Linking or unlinking a sign-in provider needs the current password~~ | Superseded by D-115 |
 | D-102 | 2027-01-01 | The app's wording is kept in message files from the start, so it can be translated. UK English only in v1 | Uses i18next. Translations, a language setting and right-to-left layouts are on the future list |
+| D-103 | 2027-01-01 | Filters for instrument, difficulty, key and format must all match the same edition |  |
+| D-104 | 2027-01-01 | Keys are the 15 major and 15 minor keys; no modes |  |
+| D-105 | 2027-01-01 | Upload pre-fills key and time signature from the first bar of MusicXML and Guitar Pro files | A key without a stated major or minor is left empty |
+| D-106 | 2027-01-01 | An edition's type starts as tab for Guitar Pro and score otherwise, and can be changed |  |
+| D-107 | 2027-01-01 | Composers are shown in full and sorted by surname | Before the first comma, or the last word |
+| D-108 | 2027-01-01 | Only a title is required to save an upload |  |
+| D-109 | 2027-01-01 | Uploads are held for up to 24 hours before saving; thumbnails are made after saving |  |
+| D-110 | 2027-01-01 | Search and sorting ignore case and accents; every search word must match; the default sort is newest first | The same on both databases |
+| D-111 | 2027-01-01 | Password-protected PDFs are refused |  |
+| D-112 | 2027-01-01 | Uploaded files are served so a browser can't run them; the app sends a content security policy | See `05-architecture.md` 4 |
+| D-113 | 2027-01-01 | Sign-ins, lockouts and admin actions are logged by user ID, with the caller's address | No usernames. See `05-architecture.md` 10 |
+| D-114 | 2027-01-01 | Until the viewer exists, tapping a piece opens its details; "Carry on practising" arrives with practice (M4) | Plan only: D-066 still holds |
+| D-115 | 2027-01-01 | An account signs in with a password or through the provider, never both, as set when it is created. An admin or the recovery script can switch a provider account to a password, which replaces the provider sign-in | No linking or unlinking. Replaces D-101 |
 
 ## Pending
 Nothing at the moment.
