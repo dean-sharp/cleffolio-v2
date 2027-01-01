@@ -83,9 +83,12 @@ export function AddUserDialog({
     <Dialog
       title={t('addUser.dialogTitle')}
       onClose={onClose}
+      isBusy={isBusy}
       actions={
         <>
-          <Button onClick={onClose}>{t('common.cancelButton')}</Button>
+          <Button disabled={isBusy} onClick={onClose}>
+            {t('common.cancelButton')}
+          </Button>
           <Button
             type="submit"
             form={formId}

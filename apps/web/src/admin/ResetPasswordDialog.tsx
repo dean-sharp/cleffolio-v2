@@ -12,11 +12,14 @@ export function ResetPasswordDialog({
   user,
   providerName,
   onReset,
+  onGone,
   onClose,
 }: {
   user: AdminUser;
   providerName: string;
   onReset: () => void;
+  /** The user turned out not to exist any more, which the page has to show. */
+  onGone: () => Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -38,7 +41,9 @@ export function ResetPasswordDialog({
       onReset();
       return;
     }
-    setProblem(await explain(response));
+    const found = await explain(response);
+    if (found === 'user_gone') await onGone();
+    else setProblem(found);
     setIsBusy(false);
   };
 
@@ -46,9 +51,12 @@ export function ResetPasswordDialog({
     <Dialog
       title={t('resetPassword.dialogTitle', { displayName })}
       onClose={onClose}
+      isBusy={isBusy}
       actions={
         <>
-          <Button onClick={onClose}>{t('common.cancelButton')}</Button>
+          <Button disabled={isBusy} onClick={onClose}>
+            {t('common.cancelButton')}
+          </Button>
           <Button
             type="submit"
             form={formId}

@@ -30,13 +30,21 @@ export function ScrolledTo({ children }: { children: ReactNode }) {
   return <div ref={place}>{children}</div>;
 }
 
-export function UserProblemNotice({ problem }: { problem: UserProblem }) {
+export function UserProblemNotice({
+  problem,
+  displayName,
+}: {
+  problem: UserProblem;
+  /** Whom it is about, where nothing around it says so. */
+  displayName?: string | undefined;
+}) {
   const { t } = useTranslation();
   const { title, text } = describeUserProblem(t, problem);
   return (
     <ScrolledTo>
       <Notice tone="attention" title={title}>
         {text}
+        {displayName !== undefined && <p>{t('users.problemSubjectText', { displayName })}</p>}
       </Notice>
     </ScrolledTo>
   );

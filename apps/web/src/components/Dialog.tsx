@@ -7,10 +7,12 @@ interface DialogProps {
   actions: ReactNode;
   /** Called when Escape or the device's back gesture asks to close it. */
   onClose: () => void;
+  /** Keeps it open, so that the answer to what was pressed in it shows here and nowhere else. */
+  isBusy?: boolean;
 }
 
 /** Open for as long as it is rendered: `{asking && <Dialog … />}`. */
-export function Dialog({ title, children, actions, onClose }: DialogProps) {
+export function Dialog({ title, children, actions, onClose, isBusy = false }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -33,11 +35,14 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
         // A file input inside the dialog sends this too, when its picker is closed.
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        onClose();
+        if (!isBusy) onClose();
       }}
       onClose={(event) => {
         // The browser may close it without asking first. The event is late, so it may be open again.
-        if (event.target === event.currentTarget && !event.currentTarget.open) onClose();
+        const dialog = event.currentTarget;
+        if (event.target !== dialog || dialog.open) return;
+        if (!isBusy) onClose();
+        else if (dialog.isConnected) dialog.showModal();
       }}
     >
       <h2 id={titleId}>{title}</h2>

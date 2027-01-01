@@ -37,6 +37,8 @@ export function ManageUserDialog({
   const formId = useId();
   const [typed, setTyped] = useState('');
   const { displayName, username } = user;
+  /** Not what was pressed itself, which has focus and says what is happening. */
+  const isHeldUp = (action?: UserAction) => busy !== undefined && busy !== action;
   const isDisabled = user.status === 'disabled';
   // Usernames are the same in upper and lower case, as when signing in.
   const isConfirmed = typed.trim().toLowerCase() === username;
@@ -45,11 +47,19 @@ export function ManageUserDialog({
     <Dialog
       title={displayName}
       onClose={onClose}
+      isBusy={busy !== undefined}
       actions={
         <>
-          <Button onClick={onClose}>{t('common.closeButton')}</Button>
+          <Button disabled={busy !== undefined} onClick={onClose}>
+            {t('common.closeButton')}
+          </Button>
           {!isSelf && (
-            <Button type="submit" form={formId} variant="delete" disabled={!isConfirmed}>
+            <Button
+              type="submit"
+              form={formId}
+              variant="delete"
+              disabled={!isConfirmed || isHeldUp('delete')}
+            >
               {busy === 'delete'
                 ? t('manageUser.deleteButtonWhileBusy')
                 : t('manageUser.deleteButton')}
@@ -63,11 +73,14 @@ export function ManageUserDialog({
       <ul className="list">
         <ListRow
           title={t('userRole.label')}
-          detail={t('manageUser.roleDetail')}
+          detail={
+            busy === 'role' ? t('manageUser.roleDetailWhileBusy') : t('manageUser.roleDetail')
+          }
           action={
             <SegmentedControl
               label={t('userRole.label')}
               hideLabel
+              disabled={isHeldUp('role')}
               options={[
                 { value: 'user', label: t('userRole.user') },
                 { value: 'admin', label: t('userRole.admin') },
@@ -82,7 +95,11 @@ export function ManageUserDialog({
           detail={isSelf ? t('manageUser.ownPasswordDetail') : t('manageUser.passwordDetail')}
           action={
             !isSelf && (
-              <Button aria-label={t('manageUser.resetButtonLabel')} onClick={onResetPassword}>
+              <Button
+                disabled={isHeldUp()}
+                aria-label={t('manageUser.resetButtonLabel')}
+                onClick={onResetPassword}
+              >
                 {t('manageUser.resetButton')}
               </Button>
             )
@@ -92,7 +109,7 @@ export function ManageUserDialog({
           title={t('manageUser.accessTitle')}
           detail={isDisabled ? t('manageUser.disabledDetail') : t('manageUser.activeDetail')}
           action={
-            <Button onClick={onChangeAccess}>
+            <Button disabled={isHeldUp('access')} onClick={onChangeAccess}>
               {isDisabled
                 ? busy === 'access'
                   ? t('manageUser.enableButtonWhileBusy')

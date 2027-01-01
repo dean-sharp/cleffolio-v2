@@ -70,8 +70,8 @@ export function PendingUsers({
 }: {
   users: AdminUser[];
   providerName: string;
-  /** The ID of the user who is being approved. */
-  approving: string | undefined;
+  /** The IDs of the users who are being approved. */
+  approving: string[];
   onApprove: (user: AdminUser) => void;
   onDecline: (user: AdminUser) => void;
 }) {
@@ -99,6 +99,7 @@ export function PendingUsers({
             </div>
             <div className="pending-user-actions">
               <Button
+                disabled={approving.includes(id)}
                 aria-label={t('users.declineButtonLabel', { displayName })}
                 onClick={() => {
                   onDecline(user);
@@ -113,7 +114,9 @@ export function PendingUsers({
                   onApprove(user);
                 }}
               >
-                {approving === id ? t('users.approveButtonWhileBusy') : t('users.approveButton')}
+                {approving.includes(id)
+                  ? t('users.approveButtonWhileBusy')
+                  : t('users.approveButton')}
               </Button>
             </div>
           </li>

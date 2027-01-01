@@ -82,6 +82,7 @@
     "heading": "Users",
     "addButton": "Add user",
     "loadErrorTitle": "The users couldn’t be loaded",
+    "problemSubjectText": "This is about {{displayName}}.",
     "nameColumn": "Name",
     "roleColumn": "Role",
     "signsInWithColumn": "Signs in with",
@@ -134,6 +135,7 @@
   "manageUser": {
     "usernameText": "Username: {{username}}",
     "roleDetail": "Admins manage users, lists and backups",
+    "roleDetailWhileBusy": "Changing role…",
     "passwordTitle": "Password",
     "passwordDetail": "Sets a temporary one to change at next sign-in",
     "ownPasswordDetail": "Only another admin can reset yours",

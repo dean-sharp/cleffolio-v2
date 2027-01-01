@@ -313,6 +313,179 @@ test('what the server refuses is explained, and nothing seems to have changed', 
   }
 });
 
+for (const { name, open, confirm } of [
+  {
+    name: 'gives up the role',
+    open: (page: Page) => dialogOf(page).getByText('User', { exact: true }).click(),
+    confirm: 'Stop being an admin',
+  },
+  {
+    name: 'disables themselves',
+    open: (page: Page) => page.getByRole('button', { name: 'Disable' }).click(),
+    confirm: 'Disable my account',
+  },
+]) {
+  test(`a last admin who ${name} is told why that is refused`, async ({ page }) => {
+    const admin = await openUsers(page);
+    // In place of the server, where the admins of other tests are active too.
+    await page.route(`**/api/v1/admin/users/${admin.id}**`, (route) =>
+      route.fulfill({ status: 409, json: { code: 'last_admin', message: 'Not for the screen' } }),
+    );
+    await manage(page, admin.username);
+    await open(page);
+    await page.getByRole('button', { name: confirm }).click();
+    await expect(dialogOf(page).getByRole('alert')).toContainText('This is the last active admin');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialogOf(page).getByRole('radio', { name: 'Admin' })).toBeChecked();
+    await expect(dialogOf(page)).toContainText('Can sign in');
+  });
+}
+
+/** Holds back the answer to a request until the test lets it go. */
+async function holdBack(page: Page, path: string, status: number, json: object) {
+  const answer = Promise.withResolvers<undefined>();
+  const asked = Promise.withResolvers<undefined>();
+  await page.route(`**/api/v1/admin/users/${path}`, async (route) => {
+    asked.resolve(undefined);
+    await answer.promise;
+    await route.fulfill({ status, json });
+  });
+  return {
+    asked: asked.promise,
+    letGo: () => {
+      answer.resolve(undefined);
+    },
+  };
+}
+
+const lastAdmin = { code: 'last_admin', message: 'Not for the screen' };
+
+for (const { name, path, send, closeWith } of [
+  {
+    name: 'disabling',
+    path: '/disable',
+    send: (page: Page) => page.getByRole('button', { name: 'Disable' }).click(),
+    closeWith: 'Close',
+  },
+  {
+    name: 'deleting',
+    path: '',
+    send: async (page: Page, username: string) => {
+      await page.getByRole('textbox').fill(username);
+      await page.getByRole('button', { name: 'Delete user' }).click();
+    },
+    closeWith: 'Close',
+  },
+  {
+    name: 'resetting a password',
+    path: '/reset-password',
+    send: async (page: Page) => {
+      await page.getByRole('button', { name: 'Reset password' }).click();
+      await page.getByRole('textbox').fill(newPassword());
+      await dialogOf(page).getByRole('button', { name: 'Reset password' }).click();
+    },
+    closeWith: 'Cancel',
+  },
+]) {
+  test(`the dialog stays open while ${name} is under way, and shows the answer`, async ({
+    page,
+  }) => {
+    const person = await addPerson();
+    await openUsers(page);
+    const held = await holdBack(page, `${person.id}${path}`, 409, lastAdmin);
+    await manage(page, person.username);
+    await send(page, person.username);
+    await held.asked;
+    await expect(page.getByRole('button', { name: closeWith })).toBeDisabled();
+    // A browser may close a dialog by itself when Escape is pressed again.
+    for (let press = 1; press <= 3; press += 1) await page.keyboard.press('Escape');
+    await expect(dialogOf(page)).toBeVisible();
+    await expect(dialogOf(page)).toContainText(person.username);
+    held.letGo();
+    await expect(dialogOf(page).getByRole('alert')).toContainText('This is the last active admin');
+    await page.getByRole('button', { name: closeWith }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialogOf(page)).toHaveCount(0);
+  });
+}
+
+test('a user who was deleted before their password was reset makes way for a message', async ({
+  page,
+}) => {
+  const person = await addPerson();
+  await openUsers(page);
+  await manage(page, person.username);
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await page.getByRole('textbox').fill(newPassword());
+  await withDatabase((database) => database.users.delete(person.id));
+  await dialogOf(page).getByRole('button', { name: 'Reset password' }).click();
+  await expect(page.getByRole('alert')).toContainText('This user no longer exists');
+  await expect(page.getByRole('alert')).toContainText(`This is about ${person.username}.`);
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(rowOf(page, person.username)).toHaveCount(0);
+});
+
+test('while one action is under way, nothing else can be pressed for that user', async ({
+  page,
+}) => {
+  const person = await addPerson();
+  await openUsers(page);
+  const held = await holdBack(page, `${person.id}/disable`, 409, lastAdmin);
+  await manage(page, person.username);
+  await page.getByRole('textbox').fill(person.username);
+  await page.getByRole('button', { name: 'Disable' }).click();
+  await held.asked;
+  await expect(page.getByRole('button', { name: 'Disabling…' })).toBeFocused();
+  const others = [
+    dialogOf(page).getByRole('radio', { name: 'Admin' }),
+    page.getByRole('button', { name: 'Reset password' }),
+    page.getByRole('button', { name: 'Delete user' }),
+  ];
+  for (const control of others) await expect(control).toBeDisabled();
+  held.letGo();
+  await expect(dialogOf(page).getByRole('alert')).toBeVisible();
+  for (const control of others) await expect(control).toBeEnabled();
+});
+
+test('two users can be approved at the same time', async ({ page }) => {
+  const [slow, quick] = [await addProviderPerson('pending'), await addProviderPerson('pending')];
+  await openUsers(page);
+  const held = await holdBack(page, `${slow.id}/approve`, 500, {
+    code: 'internal_error',
+    message: 'Not for the screen',
+  });
+  await page.getByRole('button', { name: `Approve ${slow.username}` }).click();
+  await held.asked;
+  await expect(page.getByRole('button', { name: `Decline ${slow.username}` })).toBeDisabled();
+  await page.getByRole('button', { name: `Approve ${quick.username}` }).click();
+  await expect(rowOf(page, quick.username)).toBeVisible();
+  held.letGo();
+  await expect(page.getByRole('alert')).toContainText(slow.username);
+  await expect(waitingFor(page, slow.username)).toBeVisible();
+});
+
+test('a refusal is never shown against another user', async ({ page }) => {
+  const waiting = await addProviderPerson('pending');
+  const person = await addPerson();
+  await openUsers(page);
+  const held = await holdBack(page, `${waiting.id}/approve`, 500, {
+    code: 'internal_error',
+    message: 'Not for the screen',
+  });
+  await page.getByRole('button', { name: `Approve ${waiting.username}` }).click();
+  await held.asked;
+  await manage(page, person.username);
+  const typed = page.getByRole('textbox');
+  await typed.fill('half a name');
+  held.letGo();
+  // Behind the dialog, so it isn't in the accessibility tree yet.
+  await expect(page.locator('main [role=alert]')).toContainText(waiting.username);
+  await expect(dialogOf(page).getByRole('alert')).toHaveCount(0);
+  await expect(typed).toHaveValue('half a name');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alert')).toContainText(`This is about ${waiting.username}.`);
+});
+
 test('on a short screen, a refusal scrolls into view', async ({ page }) => {
   await page.setViewportSize({ width: 853, height: 400 });
   const person = await addPerson();

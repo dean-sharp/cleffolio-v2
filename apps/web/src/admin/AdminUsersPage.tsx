@@ -75,8 +75,9 @@ function AdminUsersPage() {
   const explain = useExplain();
   const [list, setList] = useState<List>({ step: 'loading' });
   const [dialog, setDialog] = useState<OpenDialog>();
-  const [busy, setBusy] = useState<{ userId: string; action: UserAction }>();
-  const [problem, setProblem] = useState<UserProblem>();
+  /** What is under way, by the ID of its user. */
+  const [busy, setBusy] = useState<Partial<Record<string, UserAction>>>({});
+  const [refusals, setRefusals] = useState<{ user: AdminUser; problem: UserProblem }[]>([]);
   const [success, setSuccess] = useState<{ title: string; text?: string }>();
   /** Counts the times the list was asked for, so that a slow answer can't undo something newer. */
   const latest = useRef(0);
@@ -95,13 +96,32 @@ function AdminUsersPage() {
 
   // What was just pressed can be gone with its user, which would leave focus nowhere.
   useEffect(() => {
-    if ((success ?? problem) && document.activeElement === document.body) {
+    if (
+      (success !== undefined || refusals.length > 0) &&
+      document.activeElement === document.body
+    ) {
       document.getElementById('main')?.focus({ preventScroll: true });
     }
-  }, [success, problem]);
+  }, [success, refusals]);
 
+  const users = list.step === 'ready' ? list.users : [];
+  const chosen =
+    dialog && dialog.name !== 'add' ? users.find(({ id }) => id === dialog.userId) : undefined;
+
+  /** What is behind a dialog stays until it has been seen. */
+  const dismissRefusals = () => {
+    if (dialog?.name === 'add') return;
+    setRefusals((current) => (chosen ? current.filter(({ user }) => user.id !== chosen.id) : []));
+  };
+  /** Shows it in the user's own dialog, or else on the page. */
+  const refuse = (user: AdminUser, problem: UserProblem) => {
+    setRefusals((current) => [
+      ...current.filter((refusal) => refusal.user.id !== user.id),
+      { user, problem },
+    ]);
+  };
   const open = (next: OpenDialog | undefined) => {
-    setProblem(undefined);
+    dismissRefusals();
     if (next) setSuccess(undefined);
     setDialog(next);
   };
@@ -111,15 +131,15 @@ function AdminUsersPage() {
 
   /** Afterwards the list is asked for again, which also notices if the admin changed themselves. */
   const run = async (
-    { id: userId }: AdminUser,
+    user: AdminUser,
     action: UserAction,
     send: (request: RequestInit) => Promise<{ status: number; data: unknown }>,
     onDone?: () => void,
   ) => {
-    if (busy) return;
-    setProblem(undefined);
+    if (busy[user.id]) return;
+    dismissRefusals();
     setSuccess(undefined);
-    setBusy({ userId, action });
+    setBusy((current) => ({ ...current, [user.id]: action }));
     const response = await ask(send);
     if (response.status === 200 || response.status === 204) {
       await load();
@@ -127,9 +147,9 @@ function AdminUsersPage() {
     } else {
       const found = await explain(response);
       if (found === 'user_gone' || found === 'already_changed') await load();
-      setProblem(found);
+      if (found) refuse(user, found);
     }
-    setBusy(undefined);
+    setBusy((current) => ({ ...current, [user.id]: undefined }));
   };
 
   const changeRole = (user: AdminUser, role: AdminUser['role']) =>
@@ -137,16 +157,16 @@ function AdminUsersPage() {
   const disable = (user: AdminUser) =>
     run(user, 'access', (request) => disableUser(user.id, request));
 
-  const users = list.step === 'ready' ? list.users : [];
   const providerName =
     (list.step === 'ready' ? list.providerName : undefined) ?? t('users.unnamedProviderName');
-  const chosen =
-    dialog && dialog.name !== 'add' ? users.find(({ id }) => id === dialog.userId) : undefined;
   const pending = users.filter(({ status }) => status === 'pending');
+  const problem = refusals.find(({ user }) => user.id === chosen?.id)?.problem;
   const problemNotice = problem && <UserProblemNotice problem={problem} />;
 
   const dialogFor = (user: AdminUser, name: OpenDialog['name']): ReactNode => {
     const { displayName } = user;
+    const action = busy[user.id];
+    const isBusy = action !== undefined;
     const manage = () => {
       open({ name: 'manage', userId: user.id });
     };
@@ -159,7 +179,7 @@ function AdminUsersPage() {
           <ManageUserDialog
             user={user}
             isSelf={isSelf}
-            busy={busy?.userId === user.id ? busy.action : undefined}
+            busy={action}
             problem={problem}
             onChangeRole={(role) => {
               if (isSelf) open({ name: 'leave-role', userId: user.id });
@@ -202,6 +222,10 @@ function AdminUsersPage() {
               });
               void load();
             }}
+            onGone={async () => {
+              await load();
+              refuse(user, 'user_gone');
+            }}
             onClose={manage}
           />
         );
@@ -210,9 +234,12 @@ function AdminUsersPage() {
           <Dialog
             title={t('declineUser.dialogTitle', { displayName })}
             onClose={close}
+            isBusy={isBusy}
             actions={
               <>
-                <Button onClick={close}>{t('common.cancelButton')}</Button>
+                <Button disabled={isBusy} onClick={close}>
+                  {t('common.cancelButton')}
+                </Button>
                 <Button
                   variant="delete"
                   onClick={() =>
@@ -227,7 +254,7 @@ function AdminUsersPage() {
                     )
                   }
                 >
-                  {busy?.action === 'decline'
+                  {action === 'decline'
                     ? t('declineUser.confirmButtonWhileBusy')
                     : t('declineUser.confirmButton')}
                 </Button>
@@ -243,11 +270,14 @@ function AdminUsersPage() {
           <Dialog
             title={t('stopBeingAdmin.dialogTitle')}
             onClose={manage}
+            isBusy={isBusy}
             actions={
               <>
-                <Button onClick={manage}>{t('common.cancelButton')}</Button>
+                <Button disabled={isBusy} onClick={manage}>
+                  {t('common.cancelButton')}
+                </Button>
                 <Button variant="primary" onClick={() => void changeRole(user, 'user')}>
-                  {busy?.action === 'role'
+                  {action === 'role'
                     ? t('stopBeingAdmin.confirmButtonWhileBusy')
                     : t('stopBeingAdmin.confirmButton')}
                 </Button>
@@ -263,11 +293,14 @@ function AdminUsersPage() {
           <Dialog
             title={t('disableSelf.dialogTitle')}
             onClose={manage}
+            isBusy={isBusy}
             actions={
               <>
-                <Button onClick={manage}>{t('common.cancelButton')}</Button>
+                <Button disabled={isBusy} onClick={manage}>
+                  {t('common.cancelButton')}
+                </Button>
                 <Button variant="primary" onClick={() => void disable(user)}>
-                  {busy?.action === 'access'
+                  {action === 'access'
                     ? t('disableSelf.confirmButtonWhileBusy')
                     : t('disableSelf.confirmButton')}
                 </Button>
@@ -310,7 +343,11 @@ function AdminUsersPage() {
             </Notice>
           </ScrolledTo>
         )}
-        {!chosen && problemNotice}
+        {refusals
+          .filter(({ user }) => user.id !== chosen?.id)
+          .map(({ user, problem }) => (
+            <UserProblemNotice key={user.id} problem={problem} displayName={user.displayName} />
+          ))}
         {list.step === 'loading' && <LoadingState />}
         {list.step === 'failed' && (
           <ErrorState
@@ -329,7 +366,7 @@ function AdminUsersPage() {
               <PendingUsers
                 users={pending}
                 providerName={providerName}
-                approving={busy?.action === 'approve' ? busy.userId : undefined}
+                approving={pending.map(({ id }) => id).filter((id) => busy[id] === 'approve')}
                 onApprove={(user) =>
                   void run(
                     user,

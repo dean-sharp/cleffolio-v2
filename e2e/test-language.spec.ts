@@ -413,6 +413,25 @@ const userScreens: Screen[] = [
     shows: 'dialog',
   })),
   {
+    name: 'changing a role',
+    then: async (page) => {
+      await hold(page, actionOn(byPassword));
+      await manage(page, byPassword);
+      await page.locator('dialog .segment').last().click();
+    },
+    shows: 'dialog :disabled',
+  },
+  {
+    name: 'a user who was gone before a reset',
+    then: async (page) => {
+      await answer(page, actionOn(byPassword, '/reset-password'), 404, error('not_found'));
+      await reset(page);
+      await answerUsers(page, [...everyone.filter((user) => user !== byPassword)]);
+      await submitButton(page).click();
+    },
+    shows: '.users [role=alert]',
+  },
+  {
     name: 'a user who is gone',
     then: async (page) => {
       await answer(page, actionOn(byPassword, '/disable'), 404, error('not_found'));
@@ -436,6 +455,36 @@ const userScreens: Screen[] = [
       shows: 'dialog',
     })),
   ),
+  ...['leave the role', 'disable yourself'].map((name, index) => ({
+    name: `${name}: last_admin`,
+    then: async (page: Page) => {
+      await answer(page, actionOn(admin, index === 0 ? '' : '/disable'), 409, error('last_admin'));
+      await manage(page, admin);
+      if (index === 0) await page.locator('dialog .segment').first().click();
+      else await accessButton(page).click();
+      await expect(page.locator('dialog .list')).toHaveCount(0);
+      await submitButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  })),
+  ...['not_pending', 'internal_error'].map((code) => ({
+    name: `decline a user: ${code}`,
+    then: async (page: Page) => {
+      const status = code === 'internal_error' ? 500 : 409;
+      await answer(page, actionOn(waiting, '/decline'), status, error(code));
+      await page.locator('.pending-user button').first().click();
+      await submitButton(page).click();
+    },
+    shows: 'dialog [role=alert]',
+  })),
+  {
+    name: 'approve a user: internal_error',
+    then: async (page) => {
+      await answer(page, actionOn(waiting, '/approve'), 500, error('internal_error'));
+      await page.locator('.pending-user button').nth(1).click();
+    },
+    shows: '.users [role=alert]',
+  },
   ...[byPassword, byProvider].map((user) => ({
     name: user === byProvider ? 'reset for a provider-only user' : 'reset a password',
     then: (page: Page) => reset(page, user),
