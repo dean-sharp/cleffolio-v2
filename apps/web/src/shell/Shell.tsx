@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { RefusedSignInNotice } from '../account/RefusedSignInNotice.tsx';
 import { pageTitleId } from './Page.tsx';
 import { BottomMenu, SideMenu } from './Menus.tsx';
 
@@ -22,6 +23,7 @@ export function Shell() {
       </a>
       <SideMenu />
       <main ref={main} id="main" className="shell-main" tabIndex={-1} aria-labelledby={pageTitleId}>
+        <RefusedSignInNotice />
         <Outlet />
       </main>
       <BottomMenu />

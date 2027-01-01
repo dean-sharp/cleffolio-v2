@@ -122,6 +122,53 @@ test('someone whose account is disabled is told so', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Your account is turned off');
 });
 
+test('someone who is refused while this browser is signed in is told, and who they still are', async ({
+  page,
+  context,
+}) => {
+  const person = await addPerson({ displayName: 'Anna Berg' });
+  await page.goto('/practice?month=2026-12');
+  await expect(titleOf(page)).toHaveText('Sign in');
+  const otherTab = await context.newPage();
+  await otherTab.goto('/');
+  await signIn(otherTab, person.username, person.password);
+  await expect(titleOf(otherTab)).toHaveText('My library');
+
+  await goToProvider(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(titleOf(page)).toHaveText('Practice');
+  await expect(page).toHaveURL('/practice?month=2026-12');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Signing in was cancelled');
+  await expect(alert).toContainText('You’re still signed in as Anna Berg');
+  await alert.getByRole('button', { name: /^Dismiss/ }).click();
+  await expect(alert).toHaveCount(0);
+
+  // It isn't for the next person.
+  await page.goto('/settings?signInProblem=account_disabled');
+  await expect(alert).toContainText('Your account is turned off');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(page, person.username, person.password);
+  await expect(titleOf(page)).toHaveText('My library');
+  await expect(alert).toHaveCount(0);
+});
+
+test('someone waiting, or with a temporary password, is told as well', async ({ page }) => {
+  for (const [values, title] of [
+    [{ status: 'pending' }, 'Nearly there'],
+    [{ mustChangePassword: true }, 'Choose your own password'],
+  ] as const) {
+    const person = await addPerson(values);
+    await page.goto('/');
+    await signIn(page, person.username, person.password);
+    await expect(titleOf(page)).toHaveText(title);
+    await page.goto('/?signInProblem=email_in_use');
+    await expect(titleOf(page)).toHaveText(title);
+    await expect(page.getByRole('alert')).toContainText('already has an account');
+    await page.context().clearCookies();
+  }
+});
+
 test('an address on another site is not followed', async ({ page }) => {
   await page.goto('/');
   const link = page.getByRole('link', { name: `Continue with ${providerName}` });

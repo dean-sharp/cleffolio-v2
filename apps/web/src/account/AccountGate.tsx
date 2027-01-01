@@ -1,4 +1,4 @@
-import type { CurrentUser } from '@cleffolio/contracts';
+import { providerSignInProblem, type CurrentUser } from '@cleffolio/contracts';
 import { signOut as sendSignOut } from '@cleffolio/api-client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
@@ -42,7 +42,13 @@ export function AccountGate() {
       const wasSignedIn = current.step === 'signed-in';
       // A lost connection is no reason to take away the page someone is using.
       if (next.step === 'failed' && wasSignedIn) return current;
-      if (next.step !== 'signed-out') return next;
+      if (next.step === 'signed-in') {
+        const refusedSignIn = wasSignedIn
+          ? current.refusedSignIn
+          : providerSignInProblem.safeParse(reason).data;
+        return { ...next, refusedSignIn };
+      }
+      if (next.step === 'failed') return next;
       return { ...next, reason: wasSignedIn ? 'session_ended' : reason };
     });
     return next;
@@ -96,6 +102,12 @@ export function AccountGate() {
     setState({ step: 'signed-in', user });
   }, []);
 
+  const dismissRefusedSignIn = useCallback(() => {
+    setState((current) =>
+      current.step === 'signed-in' ? { ...current, refusedSignIn: undefined } : current,
+    );
+  }, []);
+
   const signOut = useCallback(async () => {
     const response = await ask(sendSignOut);
     if (response.status !== 204) return problemOf(response);
@@ -108,9 +120,11 @@ export function AccountGate() {
   }, [navigate, refresh]);
 
   const user = state.step === 'signed-in' ? state.user : undefined;
+  const refusedSignIn = state.step === 'signed-in' ? state.refusedSignIn : undefined;
   const session = useMemo<Session | null>(
-    () => (user ? { user, refresh, updateUser, signOut } : null),
-    [user, refresh, updateUser, signOut],
+    () =>
+      user ? { user, refresh, updateUser, refusedSignIn, dismissRefusedSignIn, signOut } : null,
+    [user, refresh, updateUser, refusedSignIn, dismissRefusedSignIn, signOut],
   );
 
   if (state.step === 'loading') return <LoadingPage />;

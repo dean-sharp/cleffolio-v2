@@ -24,6 +24,8 @@ const session: Session = {
   },
   refresh: () => Promise.resolve({ step: 'loading' }),
   updateUser: () => undefined,
+  refusedSignIn: undefined,
+  dismissRefusedSignIn: () => undefined,
   signOut: () => Promise.resolve(undefined),
 };
 
@@ -70,7 +72,11 @@ test('a page that breaks says so and leaves the menu in place', async () => {
   ]);
   await vi.waitUntil(() => router.state.initialized);
 
-  const html = renderToStaticMarkup(<RouterProvider router={router} />);
+  const html = renderToStaticMarkup(
+    <SessionContext value={session}>
+      <RouterProvider router={router} />
+    </SessionContext>,
+  );
   expect(html).toContain('This page couldn’t be shown');
   expect(html).toContain('Try again');
   expect(html).toContain('aria-label="Main"');

@@ -448,6 +448,19 @@ for (const { name: layout, use } of layouts) {
     test.describe(`${layout}, ${colorScheme}`, () => {
       test.use({ ...use, colorScheme });
 
+      test('a refused sign-in fits in the app', async ({ page }, testInfo) => {
+        await pretend(page, 'me', 200, someone);
+        await page.goto('/?signInProblem=email_in_use');
+        await expect(titleOf(page)).toHaveText('My library');
+        const alert = page.getByRole('alert');
+        await expect(alert).toBeVisible();
+        await expectBundledFonts(page);
+        await capture(page, testInfo, `refused-while-signed-in-${layout}-${colorScheme}`);
+        expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+        const dismiss = await alert.getByRole('button').boundingBox();
+        expect(Math.min(dismiss?.width ?? 0, dismiss?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      });
+
       test('the screens before the app fit and are easy to tap', async ({ page }, testInfo) => {
         for (const screen of screens) {
           await page.unrouteAll();

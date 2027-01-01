@@ -29,7 +29,12 @@ export type SessionState =
   | { step: 'loading' }
   | { step: 'failed'; problem: Problem }
   | { step: 'signed-out'; options: SignInOptions; reason?: SignInReason | undefined }
-  | { step: 'signed-in'; user: CurrentUser };
+  | {
+      step: 'signed-in';
+      user: CurrentUser;
+      /** Why signing in through the provider just failed, for someone who was signed in all along. */
+      refusedSignIn?: ProviderSignInProblem | undefined;
+    };
 
 /** Asks the server who is signed in and, if nobody is, how to get in. */
 export async function findSession(): Promise<Exclude<SessionState, { step: 'loading' }>> {
@@ -50,6 +55,8 @@ export interface Session {
   refresh: () => Promise<SessionState>;
   /** Replaces the user with what the server gave after a change. */
   updateUser: (user: CurrentUser) => void;
+  refusedSignIn: ProviderSignInProblem | undefined;
+  dismissRefusedSignIn: () => void;
   /** Gives the problem if it didn't work. */
   signOut: () => Promise<Problem | undefined>;
 }

@@ -3,6 +3,7 @@ import { Button } from '../components/Button.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { EntryPage } from './EntryPage.tsx';
 import { type Problem, ProblemNotice } from './problems.tsx';
+import { RefusedSignInNotice } from './RefusedSignInNotice.tsx';
 import { useSession } from './session.ts';
 
 /** For someone whose account an admin hasn't approved yet. */
@@ -23,6 +24,7 @@ export function WaitingPage() {
 
   return (
     <EntryPage title="Nearly there" intro={`You signed in as ${user.email ?? user.username}.`}>
+      <RefusedSignInNotice />
       <p>
         An admin needs to approve your account before you can use the library. Let them know you’re
         waiting, then check again.
