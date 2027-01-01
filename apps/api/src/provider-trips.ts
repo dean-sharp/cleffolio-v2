@@ -4,7 +4,7 @@ const minute = 60_000;
 /** How long someone may take at the provider. */
 export const tripLimit = 10 * minute;
 /** How long signing in again stands in for a password. */
-export const confirmationLimit = 5 * minute;
+const confirmationLimit = 5 * minute;
 
 /** Why someone who is signed in went to the provider. */
 export type Trip = {
@@ -45,9 +45,17 @@ export function createProviderTrips() {
       return trip;
     },
 
-    /** Records that the user of a session has just signed in through the provider again. */
-    confirm(sessionKey: string): void {
-      confirmations.set(sessionKey, Date.now() + confirmationLimit);
+    /**
+     * Records when the user of a session last signed in at the provider. Gives false if that is too
+     * long ago to count.
+     */
+    confirm(sessionKey: string, signedInAt: number): boolean {
+      const now = Date.now();
+      // The provider's clock may be ahead, which must not give anyone longer.
+      const endsAt = Math.min(signedInAt, now) + confirmationLimit;
+      if (endsAt <= now) return false;
+      confirmations.set(sessionKey, endsAt);
+      return true;
     },
 
     isConfirmed(sessionKey: string): boolean {

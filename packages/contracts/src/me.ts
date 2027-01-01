@@ -127,6 +127,8 @@ export const providerReturn = z.enum([
   'provider_other_account',
   /** The provider let them through without asking them to sign in again. */
   'provider_not_recent',
+  /** The provider didn't say when they signed in, so it may not have asked them to. */
+  'provider_time_missing',
 ]);
 export type ProviderReturn = z.infer<typeof providerReturn>;
 
@@ -170,7 +172,7 @@ export const confirmWithProvider = {
   schema: {
     operationId: 'confirmWithProvider',
     summary: 'Start signing in through the provider again, in place of giving a password',
-    description: `For a user without a password. Gives the address to send the browser to. ${comesBack} For 5 minutes afterwards, this session can change the email address or set a first password. A 404 means that no provider is set up.`,
+    description: `For a user without a password. Gives the address to send the browser to. ${comesBack} For 5 minutes after they signed in there, this session can change the email address or set a first password. A 404 means that no provider is set up.`,
     tags: ['me'],
     body: z.object({
       purpose: confirmPurpose.describe('What the settings page should go on with afterwards.'),

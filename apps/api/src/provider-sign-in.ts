@@ -16,7 +16,7 @@ import { z } from 'zod';
 import type { ProviderConfig } from './config.ts';
 import { checkCurrentPassword, wrongPasswordBody } from './me.ts';
 import { createProviderUser, findProviderUser } from './provider-accounts.ts';
-import { confirmationLimit, tripLimit, type ProviderTrips, type Trip } from './provider-trips.ts';
+import { tripLimit, type ProviderTrips, type Trip } from './provider-trips.ts';
 import { createProvider, isCancelled, type Challenge, type Provider } from './provider.ts';
 import { signedInUser, type Sessions } from './sessions.ts';
 import { tooManyAttemptsBody, type SignInLimits } from './sign-in-limits.ts';
@@ -35,9 +35,6 @@ const started = z.object({
   isTrip: z.boolean(),
 });
 type Started = z.infer<typeof started>;
-
-/** How far the provider's clock may be off. */
-const clockTolerance = 60_000;
 
 /** Browsers drop a cookie of more than 4 KB, and this is most of it. */
 const longestAddress = 2000;
@@ -120,8 +117,7 @@ export function addProviderRoutes(
   ): Promise<string | undefined> {
     let started;
     try {
-      const maxAge = trip.purpose === 'link' ? undefined : confirmationLimit / 1000;
-      started = await provider.start(maxAge);
+      started = await provider.start({ signInAgain: trip.purpose !== 'link' });
     } catch (error) {
       request.log.error({ err: error }, 'The sign-in provider could not be reached or used');
       return undefined;
@@ -167,10 +163,9 @@ export function addProviderRoutes(
 
     const identity = await database.identities.find(issuer, subject);
     if (identity?.userId !== user.id) return 'provider_other_account';
-    const isOld =
-      signedInAt !== undefined && signedInAt < Date.now() - confirmationLimit - clockTolerance;
-    if (isOld) return 'provider_not_recent';
-    trips.confirm(trip.sessionKey);
+    // Without it, someone at a browser left signed in to both could have come straight through.
+    if (signedInAt === undefined) return 'provider_time_missing';
+    if (!trips.confirm(trip.sessionKey, signedInAt)) return 'provider_not_recent';
     return `confirmed_${trip.purpose}`;
   }
 

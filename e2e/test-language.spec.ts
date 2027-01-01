@@ -508,6 +508,7 @@ const settingsScreens: Screen[] = [
     'provider_already_linked',
     'provider_other_account',
     'provider_not_recent',
+    'provider_time_missing',
   ].map((result) => ({
     name: `back with ${result}`,
     path: `/settings?providerReturn=${result}`,

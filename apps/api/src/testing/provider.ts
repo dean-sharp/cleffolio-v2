@@ -7,7 +7,7 @@ export interface TestPerson {
   email_verified?: boolean;
   name?: string;
   preferred_username?: string;
-  /** When they last signed in there, in seconds. Left out by providers that don't say. */
+  /** When they last signed in there, in seconds. Now, unless given. Only sent if it is asked for. */
   auth_time?: number;
 }
 
@@ -27,6 +27,7 @@ interface Grant {
   redirectUri: string;
   nonce: string;
   codeChallenge: string;
+  wantsAuthTime: boolean;
 }
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -75,7 +76,12 @@ export function createTestProvider({
       return value;
     };
     if (!read('scope').split(' ').includes('openid')) throw new Error('The app sent a wrong scope');
+    const claims = JSON.parse(query.get('claims') ?? '{}') as {
+      id_token?: { auth_time?: { essential?: boolean } };
+    };
     return {
+      // As Google does, which ignores `max_age`.
+      wantsAuthTime: claims.id_token?.auth_time?.essential === true,
       state: read('state'),
       nonce: read('nonce'),
       codeChallenge: read('code_challenge'),
@@ -88,9 +94,9 @@ export function createTestProvider({
 
   /** Signs someone in at the address that the app sent them to. Gives the address to go back to. */
   function approve(address: string, person: TestPerson, faults: Faults = {}): string {
-    const { state, nonce, codeChallenge } = readRequest(address);
+    const { state, nonce, codeChallenge, wantsAuthTime } = readRequest(address);
     const code = randomUUID();
-    grants.set(code, { person, faults, redirectUri, nonce, codeChallenge });
+    grants.set(code, { person, faults, redirectUri, nonce, codeChallenge, wantsAuthTime });
     sent.push(code, state, nonce, ...Object.values(person).map(String));
     return callbackWith({ code, state, ...faults.callback });
   }
@@ -99,7 +105,7 @@ export function createTestProvider({
     return callbackWith({ error, state: readRequest(address).state });
   }
 
-  function createIdToken({ person, faults, nonce }: Grant): string {
+  function createIdToken({ person, faults, nonce, wantsAuthTime }: Grant): string {
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'RS256', kid: 'test' });
     const payload = encode({
@@ -109,6 +115,7 @@ export function createTestProvider({
       iat: now,
       exp: now + 300,
       nonce,
+      auth_time: wantsAuthTime ? (person.auth_time ?? now) : undefined,
       ...faults.idToken,
     });
     const signature = sign(

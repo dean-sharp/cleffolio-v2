@@ -450,6 +450,10 @@
       "title": "The provider didn’t ask you to sign in again",
       "text": "Sign out at the provider, then try again from here."
     },
+    "provider_time_missing": {
+      "title": "The provider doesn’t say when you signed in",
+      "text": "Without that, Cleffolio can’t be sure it’s you, so nothing has changed. Ask an admin to set a temporary password for you instead. Once you’ve replaced it with your own, you can change your email too."
+    },
     "other": {
       "title": "Something went wrong",
       "text": "Try again. If it keeps happening, tell whoever looks after Cleffolio."

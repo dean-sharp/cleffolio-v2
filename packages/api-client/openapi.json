@@ -1969,7 +1969,7 @@
         "tags": [
           "me"
         ],
-        "description": "For a user without a password. Gives the address to send the browser to. They come back to the settings page, with `providerReturn` in its query. For 5 minutes afterwards, this session can change the email address or set a first password. A 404 means that no provider is set up.",
+        "description": "For a user without a password. Gives the address to send the browser to. They come back to the settings page, with `providerReturn` in its query. For 5 minutes after they signed in there, this session can change the email address or set a first password. A 404 means that no provider is set up.",
         "requestBody": {
           "required": true,
           "content": {

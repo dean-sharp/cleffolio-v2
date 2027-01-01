@@ -75,10 +75,10 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
   return {
     /**
      * The provider's address to send someone to, and what to remember until they are back. With
-     * `maxAge`, in seconds, the provider is asked to have them sign in again if they last did so
-     * longer ago than that. Not every provider does, so check `signedInAt` afterwards.
+     * `signInAgain`, the provider is asked not to let them through on an earlier sign-in. Not every
+     * provider listens, so check `signedInAt` afterwards.
      */
-    async start(maxAge?: number): Promise<Challenge & { address: string }> {
+    async start({ signInAgain = false } = {}): Promise<Challenge & { address: string }> {
       const configuration = await discover();
       const state = randomState();
       const nonce = randomNonce();
@@ -90,7 +90,11 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
         nonce,
         code_challenge: await calculatePKCECodeChallenge(codeVerifier),
         code_challenge_method: 'S256',
-        ...(maxAge !== undefined && { max_age: String(maxAge) }),
+        ...(signInAgain && {
+          max_age: '0',
+          // `max_age` should be enough to be told the time, but Google only sends it for this.
+          claims: JSON.stringify({ id_token: { auth_time: { essential: true } } }),
+        }),
       });
       return { address: address.href, state, nonce, codeVerifier };
     },

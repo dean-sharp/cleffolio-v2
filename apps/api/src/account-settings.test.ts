@@ -16,7 +16,8 @@ const newPassword = `${password} new`;
 const wrongPassword = `${password}x`;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  // A whole second, because a provider says no more exactly than that when someone signed in.
+  vi.useFakeTimers({ toFake: ['Date'], now: Math.ceil(Date.now() / 1000) * 1000 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -413,19 +414,65 @@ describe('someone without a password', () => {
     expect((await client.getMe()).json()).toMatchObject({ id });
   });
 
-  test('is asked to really sign in, and refused if the provider says they didn’t', async () => {
+  const minutesAgo = (minutes: number) => Math.floor((Date.now() - minutes * minute) / 1000);
+
+  test('is asked to really sign in, and for when that was', async () => {
+    const { client } = await startWithoutPassword();
+    const { address } = (await confirm(client)).json<{ address: string }>();
+    const query = new URL(address).searchParams;
+    expect(query.get('max_age')).toBe('0');
+    expect(JSON.parse(query.get('claims') ?? '')).toEqual({
+      id_token: { auth_time: { essential: true } },
+    });
+  });
+
+  test('has 5 minutes from when they signed in, not from when they came back', async () => {
     const { client, comeBack } = await startWithoutPassword();
-    const secondsAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds;
-    const left = await confirm(client);
-    const { address } = left.json<{ address: string }>();
-    expect(new URL(address).searchParams.get('max_age')).toBe('300');
-    expect(await comeBack(left, { ...anna, auth_time: secondsAgo(3600) })).toBe(
-      returned('provider_not_recent'),
-    );
-    expect(answerOf(await changeEmail(client, 'new@example.com'))).toEqual([409, 'sign_in_again']);
-    expect(await comeBack(await confirm(client), { ...anna, auth_time: secondsAgo(10) })).toBe(
+    const signedInAt = minutesAgo(0);
+    pass(4 * minute);
+    expect(await comeBack(await confirm(client), { ...anna, auth_time: signedInAt })).toBe(
       returned('confirmed_change_email'),
     );
+    pass(minute - 1);
+    expect((await changeEmail(client, 'new@example.com')).statusCode).toBe(200);
+    pass(1);
+    expect(answerOf(await changeEmail(client, 'b@example.com'))).toEqual([409, 'sign_in_again']);
+    expect(answerOf(await client.changePassword(undefined, newPassword))).toEqual([
+      409,
+      'sign_in_again',
+    ]);
+  });
+
+  test('has no longer than 5 minutes if the provider’s clock is fast', async () => {
+    const { client, comeBack } = await startWithoutPassword();
+    await comeBack(await confirm(client), { ...anna, auth_time: minutesAgo(-10) });
+    pass(5 * minute);
+    expect(answerOf(await changeEmail(client, 'b@example.com'))).toEqual([409, 'sign_in_again']);
+  });
+
+  test.each<[string, () => Faults, ProviderReturn]>([
+    [
+      'they signed in 5 minutes ago',
+      () => ({ idToken: { auth_time: minutesAgo(5) } }),
+      'provider_not_recent',
+    ],
+    [
+      'the provider doesn’t say when they signed in',
+      () => ({ idToken: { auth_time: undefined } }),
+      'provider_time_missing',
+    ],
+  ])('is refused if %s', async (_, faults, result) => {
+    const { client, comeBack, database, id } = await startWithoutPassword();
+    const before = await database.users.find(id);
+    for (const purpose of ['change_email', 'set_password']) {
+      expect(await comeBack(await confirm(client, purpose), anna, faults())).toBe(returned(result));
+    }
+    expect(answerOf(await changeEmail(client, 'new@example.com'))).toEqual([409, 'sign_in_again']);
+    expect(answerOf(await client.changePassword(undefined, newPassword))).toEqual([
+      409,
+      'sign_in_again',
+    ]);
+    expect(await database.users.find(id)).toEqual(before);
   });
 
   test('can’t confirm without a linked provider', async () => {

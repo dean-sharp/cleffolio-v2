@@ -4617,7 +4617,7 @@ export const getConfirmWithProviderUrl = () => {
 }
 
 /**
- * For a user without a password. Gives the address to send the browser to. They come back to the settings page, with `providerReturn` in its query. For 5 minutes afterwards, this session can change the email address or set a first password. A 404 means that no provider is set up.
+ * For a user without a password. Gives the address to send the browser to. They come back to the settings page, with `providerReturn` in its query. For 5 minutes after they signed in there, this session can change the email address or set a first password. A 404 means that no provider is set up.
  * @summary Start signing in through the provider again, in place of giving a password
  */
 export const confirmWithProvider = async (confirmWithProviderBody: ConfirmWithProviderBody, options?: RequestInit): Promise<confirmWithProviderResponse> => {
