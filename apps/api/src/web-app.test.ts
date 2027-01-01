@@ -1,3 +1,5 @@
+import { cpSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { notFoundBody } from '@cleffolio/contracts';
 import { expect, test } from 'vitest';
 import { createTestServer, createWebFolder } from './testing/server.ts';
@@ -28,6 +30,39 @@ test('the web app’s files are served', async () => {
 
   expect(response.body).toBe('export {};');
   expect(response.headers['content-type']).toContain('javascript');
+});
+
+test('the browser tab and home-screen icons are served as themselves, not as the app’s page', async () => {
+  // Vite copies this folder into the built app as it is.
+  const source = path.join(import.meta.dirname, '../../web/public');
+  const webFolder = createWebFolder();
+  cpSync(source, webFolder, { recursive: true });
+  const { server } = await createTestServer({ webFolder });
+  const manifest = JSON.parse(readFileSync(path.join(source, 'manifest.webmanifest'), 'utf8')) as {
+    icons: { src: string; type: string }[];
+  };
+  expect(manifest.icons).toHaveLength(3);
+
+  const types = {
+    '/favicon.ico': 'image/vnd.microsoft.icon',
+    '/favicon-16.png': 'image/png',
+    '/favicon-32.png': 'image/png',
+    '/apple-touch-icon.png': 'image/png',
+    '/manifest.webmanifest': 'application/manifest+json',
+    ...Object.fromEntries(manifest.icons.map(({ src, type }) => [src, type])),
+  };
+  // Nothing in the folder is left out of this test.
+  expect(Object.keys(types).sort()).toEqual(
+    readdirSync(source)
+      .map((file) => `/${file}`)
+      .sort(),
+  );
+  for (const [url, type] of Object.entries(types)) {
+    const response = await server.inject(url);
+    expect(response.statusCode, url).toBe(200);
+    expect(response.headers['content-type'], url).toContain(type);
+    expect(response.rawPayload.equals(readFileSync(path.join(source, url))), url).toBe(true);
+  }
 });
 
 test.each([

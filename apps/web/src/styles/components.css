@@ -354,3 +354,17 @@ h2,
     transform: rotate(1turn);
   }
 }
+
+/* The height is the icon's. The name makes it about 4.4 times as wide. */
+.logo {
+  display: block;
+  max-width: 100%;
+}
+
+.logo-small {
+  height: 2.125rem;
+}
+
+.logo-large {
+  height: 3.25rem;
+}

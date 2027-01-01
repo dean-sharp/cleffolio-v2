@@ -51,6 +51,38 @@ export async function expectBundledFonts(page: Page): Promise<void> {
 export const overflowOf = (element: Locator) =>
   element.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth);
 
+/** The logo is there once, in the theme's colours, and with room for all of it. */
+export async function expectLogo(
+  page: Page,
+  colorScheme: 'light' | 'dark',
+  iconSize: number,
+): Promise<void> {
+  const logo = page.getByRole('img', { name: 'Cleffolio' });
+  await expect(logo).toHaveCount(1);
+  await expect(page.getByText('Cleffolio', { exact: true })).toHaveCount(0);
+  const [blue, leftPage, rightPage, , , name, ff] = await logo
+    .locator('rect, path')
+    .evaluateAll((shapes) => shapes.map((shape) => getComputedStyle(shape).fill));
+  expect([blue, leftPage, rightPage]).toEqual([
+    'rgb(47, 77, 115)',
+    'rgb(243, 242, 237)',
+    'rgb(169, 193, 222)',
+  ]);
+  expect([name, ff]).toEqual(
+    colorScheme === 'light'
+      ? ['rgb(34, 38, 44)', 'rgb(47, 77, 115)']
+      : ['rgb(233, 231, 224)', 'rgb(169, 193, 222)'],
+  );
+  const icon = await logo.locator('rect').boundingBox();
+  expect(icon?.width).toBeCloseTo(iconSize, 0);
+  const sides = await logo.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return { left, right, window: document.documentElement.clientWidth };
+  });
+  expect(sides.left).toBeGreaterThanOrEqual(0);
+  expect(sides.right).toBeLessThanOrEqual(sides.window);
+}
+
 /** Puts a picture in the test report, to compare with docs/design. */
 export async function capture(
   page: Page,
