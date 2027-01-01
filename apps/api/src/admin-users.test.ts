@@ -395,6 +395,19 @@ describe('deleting', () => {
     expect((await admin.get(users)).json<{ items: AdminUser[] }>().items).toHaveLength(1);
   });
 
+  test('at the moment they sign in leaves them signed out, with the usual answer', async () => {
+    const { server, admin, id } = await startWithAdmin();
+    const elsewhere = createClient(server);
+    // The password is right when it is checked, and the account deleted before the answer.
+    vi.mocked(verifyPassword).mockImplementationOnce(async () => {
+      expect((await admin.delete(`${users}/${id}`)).statusCode).toBe(204);
+      return true;
+    });
+    const response = await elsewhere.signIn('anna');
+    expect(answer(response)).toMatchObject([401, { code: 'wrong_credentials' }]);
+    expect(response.cookies).toEqual([]);
+  });
+
   test('is refused for your own account, even with another admin', async () => {
     const { admin, adminId } = await startWithAdmin({ role: 'admin' });
     expect(answer(await admin.delete(`${users}/${adminId}`))).toMatchObject(
