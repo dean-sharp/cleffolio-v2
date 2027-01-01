@@ -1,7 +1,7 @@
 # Architecture and Deployment
 
 Status: Agreed (Round 5 closed 2026-12-29)
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## 1. Stack
 | Concern | Choice |
@@ -107,6 +107,16 @@ Thumbnails, scheduled backups and cleanup run inside the same process with a sma
 ## 10. Logging and privacy
 - Structured JSON logs to stdout.
 - Logs must not contain piece titles, file names, passwords, tokens or email addresses, so admins reading logs can't see what others have uploaded.
+
+## 11. Wording and languages
+The app is in UK English in v1, but is built so that other languages can be added without changing the screens.
+- All wording shown on screen is in a messages file in `apps/web`, one for each language. UK English is the main one, and the fallback for anything a translation lacks.
+- The library is i18next with react-i18next, which the React Native app can also use. Message names are checked by TypeScript.
+- The API, `contracts` and `score-viewer` report what happened as a code or named reason. The web app chooses the words. Their own messages are for developers and stay in English.
+- Dates, numbers and plurals are formatted for the app's language with the browser's built-in `Intl`.
+- Emails are written by the server, so their wording is in a messages file in `apps/api`.
+- What users type is never translated. Nor are instrument and difficulty names, which admins can edit.
+- Logs, the admin recovery script and the API documentation are in English only.
 
 ## Deferred
 - Moving data from SQLite to PostgreSQL

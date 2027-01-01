@@ -1,7 +1,7 @@
 # Cleffolio — Overview
 
 Status: Agreed (updated as the project changes)
-Last updated: 2026-12-29
+Last updated: 2027-01-01
 
 ## Purpose
 A self-hosted, open-source sheet music and guitar tab library for a household. It stores, organises, views, plays back and prints music, and tracks practice. It is built web-first, with React Native mobile apps (Android tablet primary) to follow.
@@ -54,6 +54,7 @@ The project is also a proof of concept for agentic software development. Work is
 - OMR (PDF to MusicXML conversion)
 - Folders (replaced by tags and saved searches)
 - File deduplication
+- Languages other than UK English (the app is built so they can be added)
 - Everything under "Potential future features" in `docs/plan/future-features.md`
 
 ## Spec documents
