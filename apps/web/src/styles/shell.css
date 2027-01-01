@@ -67,6 +67,10 @@
   scroll-padding-bottom: 88px;
 }
 
+.shell-main > .refused-sign-in {
+  margin-bottom: 24px;
+}
+
 .page-header {
   display: flex;
   gap: 8px;

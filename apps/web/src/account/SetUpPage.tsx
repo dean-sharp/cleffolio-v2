@@ -8,12 +8,15 @@ import { EntryPage, HttpsNeeded, isHttpsMissing, ProviderSignIn } from './EntryP
 import { isReady, NewPasswordFields, noPassword } from './NewPasswordFields.tsx';
 import { type Problem, ProblemNotice, problemOf } from './problems.tsx';
 import type { SignInReason } from './session.ts';
+import { ReasonNotice } from './SignInPage.tsx';
 
 export function SetUpPage({
   options,
+  reason,
   onDone,
 }: {
   options: SignInOptions;
+  reason?: SignInReason | undefined;
   /** Looks up who is signed in now. The reason is for when that turns out to be nobody. */
   onDone: (reason: SignInReason) => Promise<unknown>;
 }) {
@@ -58,7 +61,11 @@ export function SetUpPage({
         <HttpsNeeded />
       ) : (
         <>
-          {problem && <ProblemNotice problem={problem} />}
+          {problem ? (
+            <ProblemNotice problem={problem} />
+          ) : (
+            reason && !isBusy && <ReasonNotice reason={reason} />
+          )}
           <form
             className="entry-form"
             noValidate

@@ -10,7 +10,7 @@ import { EntryPage, HttpsNeeded, isHttpsMissing, ProviderSignIn } from './EntryP
 import { type Problem, ProblemNotice, problemOf } from './problems.tsx';
 import type { SignInReason } from './session.ts';
 
-function ReasonNotice({ reason }: { reason: SignInReason }) {
+export function ReasonNotice({ reason }: { reason: SignInReason }) {
   switch (reason) {
     case 'session_ended':
       return <Notice title="You have been signed out">Sign in again to carry on.</Notice>;
@@ -22,6 +22,8 @@ function ReasonNotice({ reason }: { reason: SignInReason }) {
           Open Cleffolio at its https:// address, and allow cookies for it. Then sign in again.
         </Notice>
       );
+    default:
+      return <ProblemNotice problem={reason} />;
   }
 }
 

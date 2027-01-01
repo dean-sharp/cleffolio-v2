@@ -116,6 +116,7 @@ test('“Keep me signed in” is ticked, and decides whether the cookie outlives
 });
 
 test('the provider button shows only for a provider, and follows the box', async ({ page }) => {
+  await pretend(page, 'auth/options', 200, options);
   await page.goto('/');
   await expect(titleOf(page)).toHaveText('Sign in');
   await expect(page.getByRole('link', { name: /Continue with/ })).toHaveCount(0);
@@ -123,9 +124,9 @@ test('the provider button shows only for a provider, and follows the box', async
   await pretend(page, 'auth/options', 200, { ...options, provider: { name: 'Our house' } });
   await page.reload();
   const provider = page.getByRole('link', { name: 'Continue with Our house' });
-  await expect(provider).toHaveAttribute('href', /keepSignedIn=true$/);
+  await expect(provider).toHaveAttribute('href', /keepSignedIn=true&returnTo=%2F$/);
   await page.getByRole('checkbox', { name: 'Keep me signed in' }).uncheck();
-  await expect(provider).toHaveAttribute('href', /keepSignedIn=false$/);
+  await expect(provider).toHaveAttribute('href', /keepSignedIn=false&returnTo=%2F$/);
 });
 
 test('a temporary password has to be replaced before anything else', async ({ page }) => {
@@ -424,6 +425,12 @@ const nobody = { code: 'unauthenticated', message: 'Nobody is signed in' };
 const screens = [
   { name: 'sign-in', title: 'Sign in', options: withProvider },
   {
+    name: 'sign-in-problem',
+    title: 'Sign in',
+    path: '/?signInProblem=email_in_use',
+    options: withProvider,
+  },
+  {
     name: 'first-run-setup',
     title: 'Set up your library',
     options: { ...withProvider, needsSetup: true },
@@ -441,12 +448,25 @@ for (const { name: layout, use } of layouts) {
     test.describe(`${layout}, ${colorScheme}`, () => {
       test.use({ ...use, colorScheme });
 
+      test('a refused sign-in fits in the app', async ({ page }, testInfo) => {
+        await pretend(page, 'me', 200, someone);
+        await page.goto('/?signInProblem=email_in_use');
+        await expect(titleOf(page)).toHaveText('My library');
+        const alert = page.getByRole('alert');
+        await expect(alert).toBeVisible();
+        await expectBundledFonts(page);
+        await capture(page, testInfo, `refused-while-signed-in-${layout}-${colorScheme}`);
+        expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+        const dismiss = await alert.getByRole('button').boundingBox();
+        expect(Math.min(dismiss?.width ?? 0, dismiss?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      });
+
       test('the screens before the app fit and are easy to tap', async ({ page }, testInfo) => {
         for (const screen of screens) {
           await page.unrouteAll();
           await pretend(page, 'me', screen.me ? 200 : 401, screen.me ?? nobody);
           if (screen.options) await pretend(page, 'auth/options', 200, screen.options);
-          await page.goto('/');
+          await page.goto(screen.path ?? '/');
           await expect(titleOf(page)).toHaveText(screen.title);
           await expect(page.locator('body')).toHaveCSS(
             'background-color',

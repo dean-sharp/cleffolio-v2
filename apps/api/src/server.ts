@@ -10,10 +10,12 @@ import {
 } from 'fastify-type-provider-zod';
 import type { DestinationStream } from 'pino';
 import { addAuthRoutes } from './auth.ts';
+import type { ProviderConfig } from './config.ts';
 import { refuseOtherSites } from './csrf.ts';
 import { handleError } from './errors.ts';
 import { createLogger, SafeLogController } from './logger.ts';
 import { addMeRoutes } from './me.ts';
+import { addProviderRoutes } from './provider-sign-in.ts';
 import { createSessions } from './sessions.ts';
 import { createSignInLimits } from './sign-in-limits.ts';
 import { addSystemRoutes } from './system.ts';
@@ -24,6 +26,7 @@ export interface ServerOptions {
   dataFolder: string;
   trustedProxies?: string[];
   allowHttp?: boolean;
+  provider?: ProviderConfig | null;
   webFolder?: string;
   /** Where the log goes, instead of stdout. */
   logStream?: DestinationStream;
@@ -34,6 +37,7 @@ export async function buildServer({
   dataFolder,
   trustedProxies = [],
   allowHttp = false,
+  provider = null,
   webFolder = defaultWebFolder,
   logStream,
 }: ServerOptions): Promise<FastifyInstance> {
@@ -66,7 +70,14 @@ export async function buildServer({
   await server.register(swaggerUi, { routePrefix: '/api/docs' });
 
   addSystemRoutes(server, { database, dataFolder });
-  await addAuthRoutes(server, { database, sessions, limits, allowHttp });
+  await addAuthRoutes(server, {
+    database,
+    sessions,
+    limits,
+    allowHttp,
+    providerName: provider?.name,
+  });
+  addProviderRoutes(server, { database, sessions, config: provider, allowHttp });
   addMeRoutes(server, { database, sessions, limits });
   await addWebApp(server, webFolder);
   return server;

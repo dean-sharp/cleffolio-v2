@@ -6,6 +6,7 @@ import { Field } from '../components/Field.tsx';
 import { EntryPage } from './EntryPage.tsx';
 import { isReady, NewPasswordFields, noPassword } from './NewPasswordFields.tsx';
 import { type Problem, ProblemNotice, problemOf } from './problems.tsx';
+import { RefusedSignInNotice } from './RefusedSignInNotice.tsx';
 import { useSession } from './session.ts';
 
 /** For someone who signed in with a temporary password. The only other way on is to sign out. */
@@ -59,6 +60,7 @@ export function ChooseOwnPasswordPage() {
       title="Choose your own password"
       intro={`You signed in as ${user.username} with a temporary password. Replace it to carry on.`}
     >
+      <RefusedSignInNotice />
       {problem && <ProblemNotice problem={problem} />}
       <form
         className="entry-form"
