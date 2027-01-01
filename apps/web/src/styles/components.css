@@ -355,16 +355,17 @@ h2,
   }
 }
 
-/* The height is the icon's. The name makes it about 4.4 times as wide. */
+/* The width follows from the icon's height, so that the logo keeps its shape if it has to shrink. */
 .logo {
   display: block;
   max-width: 100%;
+  height: auto;
 }
 
 .logo-small {
-  height: 2.125rem;
+  width: calc(2.125rem * 343.4 / 78);
 }
 
 .logo-large {
-  height: 3.25rem;
+  width: calc(3.25rem * 343.4 / 78);
 }

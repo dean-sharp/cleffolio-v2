@@ -258,6 +258,24 @@ test('the gallery shows both sizes of the logo, as drawn in docs/design/logo', a
   }
 });
 
+test('with double-size text, the logo shrinks to fit without a gap above or below it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/gallery/');
+  // What a browser's own text size setting does to every size in rem.
+  await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+  const logos = page.getByRole('img', { name: 'Cleffolio' });
+  await expect(logos).toHaveCount(2);
+  for (const logo of await logos.all()) {
+    const box = await logo.boundingBox();
+    const icon = await logo.locator('rect').boundingBox();
+    // The width of the window without the gallery's padding.
+    expect(box?.width).toBeCloseTo(288, 0);
+    expect(box?.height).toBeCloseTo(icon?.height ?? 0, 0);
+  }
+});
+
 test('More stays selected if a tablet is turned to landscape there', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.goto('/more');
