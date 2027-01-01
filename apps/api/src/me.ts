@@ -1,5 +1,5 @@
 import { changePassword, getCurrentUser, type CurrentUser } from '@cleffolio/contracts';
-import type { Database, User } from '@cleffolio/db';
+import type { Database, Identity, User } from '@cleffolio/db';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
@@ -11,16 +11,18 @@ import {
 import { signedInUser, type Sessions } from './sessions.ts';
 import { tooManyAttemptsBody, type SignInLimits } from './sign-in-limits.ts';
 
+export const signInMethodsOf = (
+  { passwordHash }: User,
+  identities: Identity[],
+): CurrentUser['signInMethods'] => [
+  ...(passwordHash === null ? [] : (['password'] as const)),
+  ...(identities.length === 0 ? [] : (['provider'] as const)),
+];
+
 /** What a user sees about themselves. The response schemas leave out the rest, such as the hash. */
 export async function toCurrentUser(database: Database, user: User): Promise<CurrentUser> {
   const identities = await database.identities.listForUser(user.id);
-  return {
-    ...user,
-    signInMethods: [
-      ...(user.passwordHash === null ? [] : (['password'] as const)),
-      ...(identities.length === 0 ? [] : (['provider'] as const)),
-    ],
-  };
+  return { ...user, signInMethods: signInMethodsOf(user, identities) };
 }
 
 export function addMeRoutes(
@@ -53,11 +55,9 @@ export function addMeRoutes(
         verifyPassword(currentPassword, currentHash),
       );
       if (outcome === 'too_many_attempts') return reply.code(429).send(tooManyAttemptsBody);
-      if (outcome === 'wrong') {
-        return reply
-          .code(409)
-          .send({ code: 'wrong_password', message: 'The current password is wrong' });
-      }
+      const refuse = () =>
+        reply.code(409).send({ code: 'wrong_password', message: 'The current password is wrong' });
+      if (outcome === 'wrong') return refuse();
       if (hasExpiredPassword(user)) return reply.code(409).send(temporaryPasswordExpiredBody);
       if (newPassword === currentPassword) {
         return reply.code(409).send({
@@ -67,12 +67,15 @@ export function addMeRoutes(
       }
 
       // This also clears the expiry of a temporary password.
-      const updated = await database.users.update(user.id, {
-        passwordHash: await hashPassword(newPassword),
-      });
-      if (!updated.ok) throw new Error('The user could not be updated');
+      const updated = await database.users.replacePassword(
+        user.id,
+        currentHash,
+        await hashPassword(newPassword),
+      );
+      // Since it was checked, an admin reset it or another session changed it, so it is wrong now.
+      if (!updated) return refuse();
       await sessions.endOthers(request, user.id);
-      return reply.send(await toCurrentUser(database, updated.user));
+      return reply.send(await toCurrentUser(database, updated));
     },
   });
 }

@@ -1086,6 +1086,1792 @@ export type ChangePassword500 = {
   message: string;
 };
 
+export type ListUsersParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  offset?: number;
+  sort?: ListUsersSort;
+  order?: ListUsersOrder;
+  /** Only users with this status. */
+  status?: ListUsersStatus;
+};
+
+export type ListUsersSort = typeof ListUsersSort[keyof typeof ListUsersSort];
+
+
+export const ListUsersSort = {
+  displayName: 'displayName',
+  username: 'username',
+  createdAt: 'createdAt',
+} as const;
+
+export type ListUsersOrder = typeof ListUsersOrder[keyof typeof ListUsersOrder];
+
+
+export const ListUsersOrder = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
+
+export type ListUsersStatus = typeof ListUsersStatus[keyof typeof ListUsersStatus];
+
+
+export const ListUsersStatus = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ListUsers200ItemsItemRole = typeof ListUsers200ItemsItemRole[keyof typeof ListUsers200ItemsItemRole];
+
+
+export const ListUsers200ItemsItemRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ListUsers200ItemsItemStatus = typeof ListUsers200ItemsItemStatus[keyof typeof ListUsers200ItemsItemStatus];
+
+
+export const ListUsers200ItemsItemStatus = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ListUsers200ItemsItemSignInMethodsItem = typeof ListUsers200ItemsItemSignInMethodsItem[keyof typeof ListUsers200ItemsItemSignInMethodsItem];
+
+
+export const ListUsers200ItemsItemSignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ListUsers200ItemsItem = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ListUsers200ItemsItemRole;
+  status: ListUsers200ItemsItemStatus;
+  /** The ways this user can sign in. */
+  signInMethods: ListUsers200ItemsItemSignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+export type ListUsers200 = {
+  items: ListUsers200ItemsItem[];
+  /**
+     * How many items this user can see that match, on all pages
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  total: number;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ListUsers400Code = typeof ListUsers400Code[keyof typeof ListUsers400Code];
+
+
+export const ListUsers400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ListUsers400IssuesItemIn = typeof ListUsers400IssuesItemIn[keyof typeof ListUsers400IssuesItemIn];
+
+
+export const ListUsers400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ListUsers400IssuesItem = {
+  in: ListUsers400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ListUsers400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ListUsers400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ListUsers400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ListUsers401Code = typeof ListUsers401Code[keyof typeof ListUsers401Code];
+
+
+export const ListUsers401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ListUsers401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ListUsers401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ListUsers403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ListUsers404Code = typeof ListUsers404Code[keyof typeof ListUsers404Code];
+
+
+export const ListUsers404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type ListUsers404Message = typeof ListUsers404Message[keyof typeof ListUsers404Message];
+
+
+export const ListUsers404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type ListUsers404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ListUsers404Code;
+  message: ListUsers404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ListUsers500Code = typeof ListUsers500Code[keyof typeof ListUsers500Code];
+
+
+export const ListUsers500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ListUsers500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ListUsers500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type CreateUserBodyRole = typeof CreateUserBodyRole[keyof typeof CreateUserBodyRole];
+
+
+export const CreateUserBodyRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type CreateUserBody = {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  email?: string | null;
+  /**
+     * Needs a capital letter, a small letter, a number and a symbol.
+     * @minLength 12
+     * @maxLength 128
+     */
+  temporaryPassword: string;
+  role: CreateUserBodyRole;
+};
+
+export type CreateUser201Role = typeof CreateUser201Role[keyof typeof CreateUser201Role];
+
+
+export const CreateUser201Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type CreateUser201Status = typeof CreateUser201Status[keyof typeof CreateUser201Status];
+
+
+export const CreateUser201Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type CreateUser201SignInMethodsItem = typeof CreateUser201SignInMethodsItem[keyof typeof CreateUser201SignInMethodsItem];
+
+
+export const CreateUser201SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type CreateUser201 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: CreateUser201Role;
+  status: CreateUser201Status;
+  /** The ways this user can sign in. */
+  signInMethods: CreateUser201SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser400Code = typeof CreateUser400Code[keyof typeof CreateUser400Code];
+
+
+export const CreateUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type CreateUser400IssuesItemIn = typeof CreateUser400IssuesItemIn[keyof typeof CreateUser400IssuesItemIn];
+
+
+export const CreateUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type CreateUser400IssuesItem = {
+  in: CreateUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type CreateUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: CreateUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser401Code = typeof CreateUser401Code[keyof typeof CreateUser401Code];
+
+
+export const CreateUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type CreateUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type CreateUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser404Code = typeof CreateUser404Code[keyof typeof CreateUser404Code];
+
+
+export const CreateUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type CreateUser404Message = typeof CreateUser404Message[keyof typeof CreateUser404Message];
+
+
+export const CreateUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type CreateUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser404Code;
+  message: CreateUser404Message;
+};
+
+export type CreateUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'username_taken';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'email_taken';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser413Code = typeof CreateUser413Code[keyof typeof CreateUser413Code];
+
+
+export const CreateUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type CreateUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser415Code = typeof CreateUser415Code[keyof typeof CreateUser415Code];
+
+
+export const CreateUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type CreateUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type CreateUser500Code = typeof CreateUser500Code[keyof typeof CreateUser500Code];
+
+
+export const CreateUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type CreateUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: CreateUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangeUserRoleBodyRole = typeof ChangeUserRoleBodyRole[keyof typeof ChangeUserRoleBodyRole];
+
+
+export const ChangeUserRoleBodyRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ChangeUserRoleBody = {
+  role: ChangeUserRoleBodyRole;
+};
+
+export type ChangeUserRole200Role = typeof ChangeUserRole200Role[keyof typeof ChangeUserRole200Role];
+
+
+export const ChangeUserRole200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ChangeUserRole200Status = typeof ChangeUserRole200Status[keyof typeof ChangeUserRole200Status];
+
+
+export const ChangeUserRole200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ChangeUserRole200SignInMethodsItem = typeof ChangeUserRole200SignInMethodsItem[keyof typeof ChangeUserRole200SignInMethodsItem];
+
+
+export const ChangeUserRole200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ChangeUserRole200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ChangeUserRole200Role;
+  status: ChangeUserRole200Status;
+  /** The ways this user can sign in. */
+  signInMethods: ChangeUserRole200SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole400Code = typeof ChangeUserRole400Code[keyof typeof ChangeUserRole400Code];
+
+
+export const ChangeUserRole400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ChangeUserRole400IssuesItemIn = typeof ChangeUserRole400IssuesItemIn[keyof typeof ChangeUserRole400IssuesItemIn];
+
+
+export const ChangeUserRole400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ChangeUserRole400IssuesItem = {
+  in: ChangeUserRole400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ChangeUserRole400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ChangeUserRole400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole401Code = typeof ChangeUserRole401Code[keyof typeof ChangeUserRole401Code];
+
+
+export const ChangeUserRole401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ChangeUserRole401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangeUserRole403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole404Code = typeof ChangeUserRole404Code[keyof typeof ChangeUserRole404Code];
+
+
+export const ChangeUserRole404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type ChangeUserRole404Message = typeof ChangeUserRole404Message[keyof typeof ChangeUserRole404Message];
+
+
+export const ChangeUserRole404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type ChangeUserRole404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole404Code;
+  message: ChangeUserRole404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole409Code = typeof ChangeUserRole409Code[keyof typeof ChangeUserRole409Code];
+
+
+export const ChangeUserRole409Code = {
+  last_admin: 'last_admin',
+} as const;
+
+export type ChangeUserRole409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole413Code = typeof ChangeUserRole413Code[keyof typeof ChangeUserRole413Code];
+
+
+export const ChangeUserRole413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type ChangeUserRole413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole415Code = typeof ChangeUserRole415Code[keyof typeof ChangeUserRole415Code];
+
+
+export const ChangeUserRole415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type ChangeUserRole415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeUserRole500Code = typeof ChangeUserRole500Code[keyof typeof ChangeUserRole500Code];
+
+
+export const ChangeUserRole500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ChangeUserRole500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeUserRole500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser400Code = typeof DeleteUser400Code[keyof typeof DeleteUser400Code];
+
+
+export const DeleteUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type DeleteUser400IssuesItemIn = typeof DeleteUser400IssuesItemIn[keyof typeof DeleteUser400IssuesItemIn];
+
+
+export const DeleteUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type DeleteUser400IssuesItem = {
+  in: DeleteUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type DeleteUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: DeleteUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser401Code = typeof DeleteUser401Code[keyof typeof DeleteUser401Code];
+
+
+export const DeleteUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type DeleteUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type DeleteUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser404Code = typeof DeleteUser404Code[keyof typeof DeleteUser404Code];
+
+
+export const DeleteUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type DeleteUser404Message = typeof DeleteUser404Message[keyof typeof DeleteUser404Message];
+
+
+export const DeleteUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type DeleteUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser404Code;
+  message: DeleteUser404Message;
+};
+
+export type DeleteUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'own_account';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'last_admin';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser413Code = typeof DeleteUser413Code[keyof typeof DeleteUser413Code];
+
+
+export const DeleteUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type DeleteUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser415Code = typeof DeleteUser415Code[keyof typeof DeleteUser415Code];
+
+
+export const DeleteUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type DeleteUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeleteUser500Code = typeof DeleteUser500Code[keyof typeof DeleteUser500Code];
+
+
+export const DeleteUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type DeleteUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeleteUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ApproveUser200Role = typeof ApproveUser200Role[keyof typeof ApproveUser200Role];
+
+
+export const ApproveUser200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ApproveUser200Status = typeof ApproveUser200Status[keyof typeof ApproveUser200Status];
+
+
+export const ApproveUser200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ApproveUser200SignInMethodsItem = typeof ApproveUser200SignInMethodsItem[keyof typeof ApproveUser200SignInMethodsItem];
+
+
+export const ApproveUser200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ApproveUser200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ApproveUser200Role;
+  status: ApproveUser200Status;
+  /** The ways this user can sign in. */
+  signInMethods: ApproveUser200SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser400Code = typeof ApproveUser400Code[keyof typeof ApproveUser400Code];
+
+
+export const ApproveUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ApproveUser400IssuesItemIn = typeof ApproveUser400IssuesItemIn[keyof typeof ApproveUser400IssuesItemIn];
+
+
+export const ApproveUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ApproveUser400IssuesItem = {
+  in: ApproveUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ApproveUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ApproveUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser401Code = typeof ApproveUser401Code[keyof typeof ApproveUser401Code];
+
+
+export const ApproveUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ApproveUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ApproveUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser404Code = typeof ApproveUser404Code[keyof typeof ApproveUser404Code];
+
+
+export const ApproveUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type ApproveUser404Message = typeof ApproveUser404Message[keyof typeof ApproveUser404Message];
+
+
+export const ApproveUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type ApproveUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser404Code;
+  message: ApproveUser404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser409Code = typeof ApproveUser409Code[keyof typeof ApproveUser409Code];
+
+
+export const ApproveUser409Code = {
+  not_pending: 'not_pending',
+} as const;
+
+export type ApproveUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser413Code = typeof ApproveUser413Code[keyof typeof ApproveUser413Code];
+
+
+export const ApproveUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type ApproveUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser415Code = typeof ApproveUser415Code[keyof typeof ApproveUser415Code];
+
+
+export const ApproveUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type ApproveUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ApproveUser500Code = typeof ApproveUser500Code[keyof typeof ApproveUser500Code];
+
+
+export const ApproveUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ApproveUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ApproveUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser400Code = typeof DeclineUser400Code[keyof typeof DeclineUser400Code];
+
+
+export const DeclineUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type DeclineUser400IssuesItemIn = typeof DeclineUser400IssuesItemIn[keyof typeof DeclineUser400IssuesItemIn];
+
+
+export const DeclineUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type DeclineUser400IssuesItem = {
+  in: DeclineUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type DeclineUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: DeclineUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser401Code = typeof DeclineUser401Code[keyof typeof DeclineUser401Code];
+
+
+export const DeclineUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type DeclineUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type DeclineUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser404Code = typeof DeclineUser404Code[keyof typeof DeclineUser404Code];
+
+
+export const DeclineUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type DeclineUser404Message = typeof DeclineUser404Message[keyof typeof DeclineUser404Message];
+
+
+export const DeclineUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type DeclineUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser404Code;
+  message: DeclineUser404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser409Code = typeof DeclineUser409Code[keyof typeof DeclineUser409Code];
+
+
+export const DeclineUser409Code = {
+  not_pending: 'not_pending',
+} as const;
+
+export type DeclineUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser413Code = typeof DeclineUser413Code[keyof typeof DeclineUser413Code];
+
+
+export const DeclineUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type DeclineUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser415Code = typeof DeclineUser415Code[keyof typeof DeclineUser415Code];
+
+
+export const DeclineUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type DeclineUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DeclineUser500Code = typeof DeclineUser500Code[keyof typeof DeclineUser500Code];
+
+
+export const DeclineUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type DeclineUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DeclineUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type DisableUser200Role = typeof DisableUser200Role[keyof typeof DisableUser200Role];
+
+
+export const DisableUser200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type DisableUser200Status = typeof DisableUser200Status[keyof typeof DisableUser200Status];
+
+
+export const DisableUser200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type DisableUser200SignInMethodsItem = typeof DisableUser200SignInMethodsItem[keyof typeof DisableUser200SignInMethodsItem];
+
+
+export const DisableUser200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type DisableUser200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: DisableUser200Role;
+  status: DisableUser200Status;
+  /** The ways this user can sign in. */
+  signInMethods: DisableUser200SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser400Code = typeof DisableUser400Code[keyof typeof DisableUser400Code];
+
+
+export const DisableUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type DisableUser400IssuesItemIn = typeof DisableUser400IssuesItemIn[keyof typeof DisableUser400IssuesItemIn];
+
+
+export const DisableUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type DisableUser400IssuesItem = {
+  in: DisableUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type DisableUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: DisableUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser401Code = typeof DisableUser401Code[keyof typeof DisableUser401Code];
+
+
+export const DisableUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type DisableUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type DisableUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser404Code = typeof DisableUser404Code[keyof typeof DisableUser404Code];
+
+
+export const DisableUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type DisableUser404Message = typeof DisableUser404Message[keyof typeof DisableUser404Message];
+
+
+export const DisableUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type DisableUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser404Code;
+  message: DisableUser404Message;
+};
+
+export type DisableUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'not_active';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'last_admin';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser413Code = typeof DisableUser413Code[keyof typeof DisableUser413Code];
+
+
+export const DisableUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type DisableUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser415Code = typeof DisableUser415Code[keyof typeof DisableUser415Code];
+
+
+export const DisableUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type DisableUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type DisableUser500Code = typeof DisableUser500Code[keyof typeof DisableUser500Code];
+
+
+export const DisableUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type DisableUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: DisableUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type EnableUser200Role = typeof EnableUser200Role[keyof typeof EnableUser200Role];
+
+
+export const EnableUser200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type EnableUser200Status = typeof EnableUser200Status[keyof typeof EnableUser200Status];
+
+
+export const EnableUser200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type EnableUser200SignInMethodsItem = typeof EnableUser200SignInMethodsItem[keyof typeof EnableUser200SignInMethodsItem];
+
+
+export const EnableUser200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type EnableUser200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: EnableUser200Role;
+  status: EnableUser200Status;
+  /** The ways this user can sign in. */
+  signInMethods: EnableUser200SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser400Code = typeof EnableUser400Code[keyof typeof EnableUser400Code];
+
+
+export const EnableUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type EnableUser400IssuesItemIn = typeof EnableUser400IssuesItemIn[keyof typeof EnableUser400IssuesItemIn];
+
+
+export const EnableUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type EnableUser400IssuesItem = {
+  in: EnableUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type EnableUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: EnableUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser401Code = typeof EnableUser401Code[keyof typeof EnableUser401Code];
+
+
+export const EnableUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type EnableUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type EnableUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser404Code = typeof EnableUser404Code[keyof typeof EnableUser404Code];
+
+
+export const EnableUser404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type EnableUser404Message = typeof EnableUser404Message[keyof typeof EnableUser404Message];
+
+
+export const EnableUser404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type EnableUser404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser404Code;
+  message: EnableUser404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser409Code = typeof EnableUser409Code[keyof typeof EnableUser409Code];
+
+
+export const EnableUser409Code = {
+  not_disabled: 'not_disabled',
+} as const;
+
+export type EnableUser409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser409Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser413Code = typeof EnableUser413Code[keyof typeof EnableUser413Code];
+
+
+export const EnableUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type EnableUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser415Code = typeof EnableUser415Code[keyof typeof EnableUser415Code];
+
+
+export const EnableUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type EnableUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type EnableUser500Code = typeof EnableUser500Code[keyof typeof EnableUser500Code];
+
+
+export const EnableUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type EnableUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: EnableUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ResetUserPasswordBody = {
+  /**
+     * Needs a capital letter, a small letter, a number and a symbol.
+     * @minLength 12
+     * @maxLength 128
+     */
+  temporaryPassword: string;
+};
+
+export type ResetUserPassword200Role = typeof ResetUserPassword200Role[keyof typeof ResetUserPassword200Role];
+
+
+export const ResetUserPassword200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ResetUserPassword200Status = typeof ResetUserPassword200Status[keyof typeof ResetUserPassword200Status];
+
+
+export const ResetUserPassword200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ResetUserPassword200SignInMethodsItem = typeof ResetUserPassword200SignInMethodsItem[keyof typeof ResetUserPassword200SignInMethodsItem];
+
+
+export const ResetUserPassword200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ResetUserPassword200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ResetUserPassword200Role;
+  status: ResetUserPassword200Status;
+  /** The ways this user can sign in. */
+  signInMethods: ResetUserPassword200SignInMethodsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}(?:Z))$ */
+  createdAt: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword400Code = typeof ResetUserPassword400Code[keyof typeof ResetUserPassword400Code];
+
+
+export const ResetUserPassword400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ResetUserPassword400IssuesItemIn = typeof ResetUserPassword400IssuesItemIn[keyof typeof ResetUserPassword400IssuesItemIn];
+
+
+export const ResetUserPassword400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ResetUserPassword400IssuesItem = {
+  in: ResetUserPassword400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ResetUserPassword400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ResetUserPassword400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword401Code = typeof ResetUserPassword401Code[keyof typeof ResetUserPassword401Code];
+
+
+export const ResetUserPassword401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ResetUserPassword401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ResetUserPassword403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword404Code = typeof ResetUserPassword404Code[keyof typeof ResetUserPassword404Code];
+
+
+export const ResetUserPassword404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type ResetUserPassword404Message = typeof ResetUserPassword404Message[keyof typeof ResetUserPassword404Message];
+
+
+export const ResetUserPassword404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type ResetUserPassword404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword404Code;
+  message: ResetUserPassword404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword413Code = typeof ResetUserPassword413Code[keyof typeof ResetUserPassword413Code];
+
+
+export const ResetUserPassword413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type ResetUserPassword413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword415Code = typeof ResetUserPassword415Code[keyof typeof ResetUserPassword415Code];
+
+
+export const ResetUserPassword415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type ResetUserPassword415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ResetUserPassword500Code = typeof ResetUserPassword500Code[keyof typeof ResetUserPassword500Code];
+
+
+export const ResetUserPassword500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ResetUserPassword500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ResetUserPassword500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
@@ -1797,4 +3583,754 @@ export const changePassword = async (changePasswordBody: ChangePasswordBody, opt
 
   const data: changePasswordResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as changePasswordResponse
+}
+
+
+
+export type listUsersResponse200 = {
+  data: ListUsers200
+  status: 200
+}
+
+export type listUsersResponse400 = {
+  data: ListUsers400
+  status: 400
+}
+
+export type listUsersResponse401 = {
+  data: ListUsers401
+  status: 401
+}
+
+export type listUsersResponse403 = {
+  data: ListUsers403
+  status: 403
+}
+
+export type listUsersResponse404 = {
+  data: ListUsers404
+  status: 404
+}
+
+export type listUsersResponse500 = {
+  data: ListUsers500
+  status: 500
+}
+
+export type listUsersResponseSuccess = (listUsersResponse200) & {
+  headers: Headers;
+};
+export type listUsersResponseError = (listUsersResponse400 | listUsersResponse401 | listUsersResponse403 | listUsersResponse404 | listUsersResponse500) & {
+  headers: Headers;
+};
+
+export type listUsersResponse = (listUsersResponseSuccess | listUsersResponseError)
+
+export const getListUsersUrl = (params?: ListUsersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/users?${stringifiedParams}` : `/api/v1/admin/users`
+}
+
+/**
+ * @summary List the users
+ */
+export const listUsers = async (params?: ListUsersParams, options?: RequestInit): Promise<listUsersResponse> => {
+
+  const res = await fetch(getListUsersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listUsersResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listUsersResponse
+}
+
+
+
+export type createUserResponse201 = {
+  data: CreateUser201
+  status: 201
+}
+
+export type createUserResponse400 = {
+  data: CreateUser400
+  status: 400
+}
+
+export type createUserResponse401 = {
+  data: CreateUser401
+  status: 401
+}
+
+export type createUserResponse403 = {
+  data: CreateUser403
+  status: 403
+}
+
+export type createUserResponse404 = {
+  data: CreateUser404
+  status: 404
+}
+
+export type createUserResponse409 = {
+  data: CreateUser409
+  status: 409
+}
+
+export type createUserResponse413 = {
+  data: CreateUser413
+  status: 413
+}
+
+export type createUserResponse415 = {
+  data: CreateUser415
+  status: 415
+}
+
+export type createUserResponse500 = {
+  data: CreateUser500
+  status: 500
+}
+
+export type createUserResponseSuccess = (createUserResponse201) & {
+  headers: Headers;
+};
+export type createUserResponseError = (createUserResponse400 | createUserResponse401 | createUserResponse403 | createUserResponse404 | createUserResponse409 | createUserResponse413 | createUserResponse415 | createUserResponse500) & {
+  headers: Headers;
+};
+
+export type createUserResponse = (createUserResponseSuccess | createUserResponseError)
+
+export const getCreateUserUrl = () => {
+
+
+
+
+  return `/api/v1/admin/users`
+}
+
+/**
+ * The password expires after 7 days, and has to be changed at the first sign-in.
+ * @summary Add a user with a temporary password
+ */
+export const createUser = async (createUserBody: CreateUserBody, options?: RequestInit): Promise<createUserResponse> => {
+
+  const res = await fetch(getCreateUserUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createUserBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createUserResponse
+}
+
+
+
+export type changeUserRoleResponse200 = {
+  data: ChangeUserRole200
+  status: 200
+}
+
+export type changeUserRoleResponse400 = {
+  data: ChangeUserRole400
+  status: 400
+}
+
+export type changeUserRoleResponse401 = {
+  data: ChangeUserRole401
+  status: 401
+}
+
+export type changeUserRoleResponse403 = {
+  data: ChangeUserRole403
+  status: 403
+}
+
+export type changeUserRoleResponse404 = {
+  data: ChangeUserRole404
+  status: 404
+}
+
+export type changeUserRoleResponse409 = {
+  data: ChangeUserRole409
+  status: 409
+}
+
+export type changeUserRoleResponse413 = {
+  data: ChangeUserRole413
+  status: 413
+}
+
+export type changeUserRoleResponse415 = {
+  data: ChangeUserRole415
+  status: 415
+}
+
+export type changeUserRoleResponse500 = {
+  data: ChangeUserRole500
+  status: 500
+}
+
+export type changeUserRoleResponseSuccess = (changeUserRoleResponse200) & {
+  headers: Headers;
+};
+export type changeUserRoleResponseError = (changeUserRoleResponse400 | changeUserRoleResponse401 | changeUserRoleResponse403 | changeUserRoleResponse404 | changeUserRoleResponse409 | changeUserRoleResponse413 | changeUserRoleResponse415 | changeUserRoleResponse500) & {
+  headers: Headers;
+};
+
+export type changeUserRoleResponse = (changeUserRoleResponseSuccess | changeUserRoleResponseError)
+
+export const getChangeUserRoleUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}`
+}
+
+/**
+ * @summary Make a user an admin, or stop them being one
+ */
+export const changeUserRole = async (userId: string,
+    changeUserRoleBody: ChangeUserRoleBody, options?: RequestInit): Promise<changeUserRoleResponse> => {
+
+  const res = await fetch(getChangeUserRoleUrl(userId),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', changeUserRoleBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changeUserRoleResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as changeUserRoleResponse
+}
+
+
+
+export type deleteUserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteUserResponse400 = {
+  data: DeleteUser400
+  status: 400
+}
+
+export type deleteUserResponse401 = {
+  data: DeleteUser401
+  status: 401
+}
+
+export type deleteUserResponse403 = {
+  data: DeleteUser403
+  status: 403
+}
+
+export type deleteUserResponse404 = {
+  data: DeleteUser404
+  status: 404
+}
+
+export type deleteUserResponse409 = {
+  data: DeleteUser409
+  status: 409
+}
+
+export type deleteUserResponse413 = {
+  data: DeleteUser413
+  status: 413
+}
+
+export type deleteUserResponse415 = {
+  data: DeleteUser415
+  status: 415
+}
+
+export type deleteUserResponse500 = {
+  data: DeleteUser500
+  status: 500
+}
+
+export type deleteUserResponseSuccess = (deleteUserResponse204) & {
+  headers: Headers;
+};
+export type deleteUserResponseError = (deleteUserResponse400 | deleteUserResponse401 | deleteUserResponse403 | deleteUserResponse404 | deleteUserResponse409 | deleteUserResponse413 | deleteUserResponse415 | deleteUserResponse500) & {
+  headers: Headers;
+};
+
+export type deleteUserResponse = (deleteUserResponseSuccess | deleteUserResponseError)
+
+export const getDeleteUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}`
+}
+
+/**
+ * @summary Delete a user and everything they own, for good
+ */
+export const deleteUser = async (userId: string, options?: RequestInit): Promise<deleteUserResponse> => {
+
+  const res = await fetch(getDeleteUserUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteUserResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteUserResponse
+}
+
+
+
+export type approveUserResponse200 = {
+  data: ApproveUser200
+  status: 200
+}
+
+export type approveUserResponse400 = {
+  data: ApproveUser400
+  status: 400
+}
+
+export type approveUserResponse401 = {
+  data: ApproveUser401
+  status: 401
+}
+
+export type approveUserResponse403 = {
+  data: ApproveUser403
+  status: 403
+}
+
+export type approveUserResponse404 = {
+  data: ApproveUser404
+  status: 404
+}
+
+export type approveUserResponse409 = {
+  data: ApproveUser409
+  status: 409
+}
+
+export type approveUserResponse413 = {
+  data: ApproveUser413
+  status: 413
+}
+
+export type approveUserResponse415 = {
+  data: ApproveUser415
+  status: 415
+}
+
+export type approveUserResponse500 = {
+  data: ApproveUser500
+  status: 500
+}
+
+export type approveUserResponseSuccess = (approveUserResponse200) & {
+  headers: Headers;
+};
+export type approveUserResponseError = (approveUserResponse400 | approveUserResponse401 | approveUserResponse403 | approveUserResponse404 | approveUserResponse409 | approveUserResponse413 | approveUserResponse415 | approveUserResponse500) & {
+  headers: Headers;
+};
+
+export type approveUserResponse = (approveUserResponseSuccess | approveUserResponseError)
+
+export const getApproveUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/approve`
+}
+
+/**
+ * @summary Let a pending user in
+ */
+export const approveUser = async (userId: string, options?: RequestInit): Promise<approveUserResponse> => {
+
+  const res = await fetch(getApproveUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: approveUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approveUserResponse
+}
+
+
+
+export type declineUserResponse204 = {
+  data: void
+  status: 204
+}
+
+export type declineUserResponse400 = {
+  data: DeclineUser400
+  status: 400
+}
+
+export type declineUserResponse401 = {
+  data: DeclineUser401
+  status: 401
+}
+
+export type declineUserResponse403 = {
+  data: DeclineUser403
+  status: 403
+}
+
+export type declineUserResponse404 = {
+  data: DeclineUser404
+  status: 404
+}
+
+export type declineUserResponse409 = {
+  data: DeclineUser409
+  status: 409
+}
+
+export type declineUserResponse413 = {
+  data: DeclineUser413
+  status: 413
+}
+
+export type declineUserResponse415 = {
+  data: DeclineUser415
+  status: 415
+}
+
+export type declineUserResponse500 = {
+  data: DeclineUser500
+  status: 500
+}
+
+export type declineUserResponseSuccess = (declineUserResponse204) & {
+  headers: Headers;
+};
+export type declineUserResponseError = (declineUserResponse400 | declineUserResponse401 | declineUserResponse403 | declineUserResponse404 | declineUserResponse409 | declineUserResponse413 | declineUserResponse415 | declineUserResponse500) & {
+  headers: Headers;
+};
+
+export type declineUserResponse = (declineUserResponseSuccess | declineUserResponseError)
+
+export const getDeclineUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/decline`
+}
+
+/**
+ * @summary Turn a pending user away, which deletes their account
+ */
+export const declineUser = async (userId: string, options?: RequestInit): Promise<declineUserResponse> => {
+
+  const res = await fetch(getDeclineUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: declineUserResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as declineUserResponse
+}
+
+
+
+export type disableUserResponse200 = {
+  data: DisableUser200
+  status: 200
+}
+
+export type disableUserResponse400 = {
+  data: DisableUser400
+  status: 400
+}
+
+export type disableUserResponse401 = {
+  data: DisableUser401
+  status: 401
+}
+
+export type disableUserResponse403 = {
+  data: DisableUser403
+  status: 403
+}
+
+export type disableUserResponse404 = {
+  data: DisableUser404
+  status: 404
+}
+
+export type disableUserResponse409 = {
+  data: DisableUser409
+  status: 409
+}
+
+export type disableUserResponse413 = {
+  data: DisableUser413
+  status: 413
+}
+
+export type disableUserResponse415 = {
+  data: DisableUser415
+  status: 415
+}
+
+export type disableUserResponse500 = {
+  data: DisableUser500
+  status: 500
+}
+
+export type disableUserResponseSuccess = (disableUserResponse200) & {
+  headers: Headers;
+};
+export type disableUserResponseError = (disableUserResponse400 | disableUserResponse401 | disableUserResponse403 | disableUserResponse404 | disableUserResponse409 | disableUserResponse413 | disableUserResponse415 | disableUserResponse500) & {
+  headers: Headers;
+};
+
+export type disableUserResponse = (disableUserResponseSuccess | disableUserResponseError)
+
+export const getDisableUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/disable`
+}
+
+/**
+ * @summary Stop an active user signing in, and end their sessions
+ */
+export const disableUser = async (userId: string, options?: RequestInit): Promise<disableUserResponse> => {
+
+  const res = await fetch(getDisableUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: disableUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as disableUserResponse
+}
+
+
+
+export type enableUserResponse200 = {
+  data: EnableUser200
+  status: 200
+}
+
+export type enableUserResponse400 = {
+  data: EnableUser400
+  status: 400
+}
+
+export type enableUserResponse401 = {
+  data: EnableUser401
+  status: 401
+}
+
+export type enableUserResponse403 = {
+  data: EnableUser403
+  status: 403
+}
+
+export type enableUserResponse404 = {
+  data: EnableUser404
+  status: 404
+}
+
+export type enableUserResponse409 = {
+  data: EnableUser409
+  status: 409
+}
+
+export type enableUserResponse413 = {
+  data: EnableUser413
+  status: 413
+}
+
+export type enableUserResponse415 = {
+  data: EnableUser415
+  status: 415
+}
+
+export type enableUserResponse500 = {
+  data: EnableUser500
+  status: 500
+}
+
+export type enableUserResponseSuccess = (enableUserResponse200) & {
+  headers: Headers;
+};
+export type enableUserResponseError = (enableUserResponse400 | enableUserResponse401 | enableUserResponse403 | enableUserResponse404 | enableUserResponse409 | enableUserResponse413 | enableUserResponse415 | enableUserResponse500) & {
+  headers: Headers;
+};
+
+export type enableUserResponse = (enableUserResponseSuccess | enableUserResponseError)
+
+export const getEnableUserUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/enable`
+}
+
+/**
+ * @summary Let a disabled user sign in again
+ */
+export const enableUser = async (userId: string, options?: RequestInit): Promise<enableUserResponse> => {
+
+  const res = await fetch(getEnableUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: enableUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as enableUserResponse
+}
+
+
+
+export type resetUserPasswordResponse200 = {
+  data: ResetUserPassword200
+  status: 200
+}
+
+export type resetUserPasswordResponse400 = {
+  data: ResetUserPassword400
+  status: 400
+}
+
+export type resetUserPasswordResponse401 = {
+  data: ResetUserPassword401
+  status: 401
+}
+
+export type resetUserPasswordResponse403 = {
+  data: ResetUserPassword403
+  status: 403
+}
+
+export type resetUserPasswordResponse404 = {
+  data: ResetUserPassword404
+  status: 404
+}
+
+export type resetUserPasswordResponse413 = {
+  data: ResetUserPassword413
+  status: 413
+}
+
+export type resetUserPasswordResponse415 = {
+  data: ResetUserPassword415
+  status: 415
+}
+
+export type resetUserPasswordResponse500 = {
+  data: ResetUserPassword500
+  status: 500
+}
+
+export type resetUserPasswordResponseSuccess = (resetUserPasswordResponse200) & {
+  headers: Headers;
+};
+export type resetUserPasswordResponseError = (resetUserPasswordResponse400 | resetUserPasswordResponse401 | resetUserPasswordResponse403 | resetUserPasswordResponse404 | resetUserPasswordResponse413 | resetUserPasswordResponse415 | resetUserPasswordResponse500) & {
+  headers: Headers;
+};
+
+export type resetUserPasswordResponse = (resetUserPasswordResponseSuccess | resetUserPasswordResponseError)
+
+export const getResetUserPasswordUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/reset-password`
+}
+
+/**
+ * The password expires after 7 days, and has to be changed at the next sign-in.
+ * @summary Give a user a temporary password, and end their sessions
+ */
+export const resetUserPassword = async (userId: string,
+    resetUserPasswordBody: ResetUserPasswordBody, options?: RequestInit): Promise<resetUserPasswordResponse> => {
+
+  const res = await fetch(getResetUserPasswordUrl(userId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', resetUserPasswordBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resetUserPasswordResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as resetUserPasswordResponse
 }

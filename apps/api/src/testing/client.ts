@@ -27,7 +27,11 @@ export function createClient(
   let token: string | undefined;
   /** The provider cookie, while someone is at the provider. */
   let startedValue: string | undefined;
-  const send = async (method: 'GET' | 'POST', url: string, payload?: object) => {
+  const send = async (
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    url: string,
+    payload?: object,
+  ) => {
     const response = await server.inject({
       method,
       url,
@@ -48,6 +52,8 @@ export function createClient(
   return {
     get: (url: string) => send('GET', url),
     post: (url: string, payload?: object) => send('POST', url, payload),
+    patch: (url: string, payload: object) => send('PATCH', url, payload),
+    delete: (url: string) => send('DELETE', url),
     signIn: (username: string, keepSignedIn = true, text = password) =>
       send('POST', '/api/v1/auth/sign-in', { username, password: text, keepSignedIn }),
     signOut: () => send('POST', '/api/v1/auth/sign-out'),
