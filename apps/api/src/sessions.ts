@@ -24,7 +24,7 @@ const recordUseEvery = minute;
 const fromNow = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
 
 /** A fast hash is enough, because a token is random and far too long to guess. */
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export const unauthenticatedBody = {
   code: 'unauthenticated',
@@ -142,7 +142,7 @@ export function createSessions(database: Database, { allowHttp }: { allowHttp: b
         if (await database.users.find(user.id)) throw error;
         return false;
       }
-      // Only now, because changing a password or disabling someone ends the sessions that exist by
+      // Only now, because setting a password or disabling someone ends the sessions that exist by
       // then. Checked any earlier, one started just before could be missed by both.
       const current = await database.users.find(user.id);
       if (current?.passwordHash !== user.passwordHash || current.status === 'disabled') {

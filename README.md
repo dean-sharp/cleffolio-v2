@@ -44,6 +44,8 @@ docker exec -it cleffolio-app-1 node apps/api/src/recover-admin.ts reset-passwor
 
 It asks for the password twice and doesn't show it. The password needs at least 12 characters, with a capital letter, a small letter, a number and a symbol. It is temporary: it works for 7 days, and has to be changed after signing in.
 
+If that admin signs in through a provider, the password replaces it, and the script says so before it asks. See [If the sign-in provider is broken or replaced](#if-the-sign-in-provider-is-broken-or-replaced).
+
 To make another user an admin:
 
 ```
@@ -52,9 +54,20 @@ docker exec -it cleffolio-app-1 node apps/api/src/recover-admin.ts promote anna
 
 They keep their password, or sign in through their provider as before. If they can't, run `reset-password` for them as well.
 
-Both also make the account active, if it was disabled or waiting for approval, and sign that person out everywhere.
+Both also make the account active if it was disabled, and `promote` does if it was waiting for approval. Both sign that person out everywhere.
 
 If signing in is blocked after too many failed attempts, wait 15 minutes or run `docker compose restart app`. A restart clears the limits.
+
+### If the sign-in provider is broken or replaced
+An account has a password or uses the provider, never both. If the provider has stopped working for good, or you have moved to another one, switch the accounts that used it to a password:
+
+1. If no admin can sign in, run `reset-password` for one of them, as above.
+2. For everyone else, an admin opens Admin, then "Manage" and "Reset" next to the person's name, and sets a temporary password.
+3. Give each person their username and temporary password. They choose their own password when they sign in, within 7 days.
+
+They keep everything in their account, but are signed out everywhere, and the provider no longer opens it. **An account can't be switched back to a provider**, so if the provider is only down for a while, wait for it instead.
+
+Someone waiting for approval can't be switched. Approve them first or, for an admin, run `promote`.
 
 ## Development
 The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.

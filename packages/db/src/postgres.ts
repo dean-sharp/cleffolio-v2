@@ -37,8 +37,9 @@ export async function openPostgres(
   const repositories = createRepositories(db, schema, (statements) =>
     db.transaction(async (transaction) => {
       // Two statements at the same moment wouldn't see each other's changes. This lets others read,
-      // but not write.
-      await transaction.execute(sql`lock table ${schema.users} in share row exclusive mode`);
+      // but not write. A new session refers to its user, so it waits as well, and one that starts
+      // while its user's sessions are being ended can't be missed.
+      await transaction.execute(sql`lock table ${schema.users} in exclusive mode`);
       const results: unknown[] = [];
       for (const statement of statements(transaction)) results.push(await statement);
       return results as never;

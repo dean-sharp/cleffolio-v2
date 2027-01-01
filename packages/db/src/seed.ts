@@ -77,14 +77,10 @@ export async function seedUsers(
       const passwordHash = await hashPassword();
       const user = await database.users.findByUsername(sample.username);
       const result = user
-        ? await database.users.update(user.id, { passwordHash })
+        ? await database.users.setPassword(user.id, { passwordHash })
         : await database.users.create({ ...sample, passwordHash });
       if (!result.ok) throw new Error(`Can't add ${sample.username}: ${result.error}`);
-      if (user) {
-        await database.sessions.deleteForUser(user.id);
-      } else {
-        added.push(sample.username);
-      }
+      if (!user) added.push(sample.username);
     }
     return { ok: true, added };
   } finally {

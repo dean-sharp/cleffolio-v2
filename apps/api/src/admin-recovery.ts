@@ -18,12 +18,18 @@ interface Outcome {
 const refuse = (message: string): Outcome => ({ ok: false, message });
 
 const usage = `Gets someone back into an admin account. Use one of:
-  recover-admin.ts reset-password <username>   Gives an admin a temporary password, which it asks for
+  recover-admin.ts reset-password <username>   Gives an admin a temporary password, which it asks for.
+                                               It replaces signing in through a provider
   recover-admin.ts promote <username>          Makes a user an admin
-Both also make the account active and sign that person out everywhere.`;
+Both also sign that person out everywhere, and make the account active if it was disabled. If it is
+waiting for approval and uses a provider, only promote does, so run that first.`;
 
 // Without the name, in case someone typed a password there.
 const noSuchUser = refuse('There is no user with that username. Nothing has been changed.');
+
+const stillWaiting = refuse(
+  'That account signs in through a provider and is waiting for approval. Use promote first, which also approves it. Nothing has been changed.',
+);
 
 /**
  * A lost connection is a plain error, which would be taken for a bug. The message is safe to show,
@@ -68,32 +74,44 @@ async function recover(
   const user = await run(database.users.findByUsername(username));
   if (!user) return noSuchUser;
 
-  let changes;
   if (action === 'promote') {
-    changes = { role: 'admin' } as const;
-  } else {
-    if (user.role !== 'admin') {
-      return refuse('That user is not an admin. Use promote first. Nothing has been changed.');
+    const updated = await run(database.users.update(user.id, { role: 'admin', status: 'active' }));
+    if (!updated.ok) {
+      // They were deleted in the app in the meantime.
+      if (updated.error === 'not_found') return noSuchUser;
+      throw new Error('The account could not be recovered');
     }
-    const password = await askForPassword(terminal);
-    if (password === undefined) return refuse('Stopped. Nothing has been changed.');
-    changes = await temporaryPassword(password);
+    // Only now. `sessions.start` relies on this order.
+    await run(database.sessions.deleteForUser(user.id));
+    return {
+      ok: true,
+      message: `${user.username} is now an active admin, and signs in the same way as before. They have been signed out everywhere.`,
+    };
   }
 
-  const updated = await run(database.users.update(user.id, { ...changes, status: 'active' }));
-  if (!updated.ok) {
-    // They were deleted in the app in the meantime.
-    if (updated.error === 'not_found') return noSuchUser;
-    throw new Error('The account could not be recovered');
+  if (user.role !== 'admin') {
+    return refuse('That user is not an admin. Use promote first. Nothing has been changed.');
   }
-  // Only now. `sessions.start` relies on this order.
-  await run(database.sessions.deleteForUser(user.id));
+  const usesProvider = user.passwordHash === null;
+  if (usesProvider && user.status === 'pending') return stillWaiting;
+  if (usesProvider) {
+    terminal.output.write(
+      `${user.username} signs in through a provider. A password replaces that for good: the provider will no longer open this account. To stop, press Ctrl+C.\n`,
+    );
+  }
+  const password = await askForPassword(terminal);
+  if (password === undefined) return refuse('Stopped. Nothing has been changed.');
 
-  const done =
-    action === 'promote'
-      ? `${user.username} is now an active admin, and signs in the same way as before.`
-      : `${user.username} has a new password. It works for 7 days, and has to be changed after signing in.`;
-  return { ok: true, message: `${done} They have been signed out everywhere.` };
+  const changes = await temporaryPassword(password);
+  const updated = await run(database.users.setPassword(user.id, { ...changes, status: 'active' }));
+  if (!updated.ok) return updated.error === 'not_found' ? noSuchUser : stillWaiting;
+  const replaced = usesProvider
+    ? ' It replaces the provider, which no longer opens this account.'
+    : '';
+  return {
+    ok: true,
+    message: `${user.username} has a new password. It works for 7 days, and has to be changed after signing in.${replaced} They have been signed out everywhere.`,
+  };
 }
 
 /** Works beside a running app, on the database that the same settings give it. */

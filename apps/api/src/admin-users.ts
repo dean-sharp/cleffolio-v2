@@ -163,13 +163,10 @@ export function addAdminUserRoutes(
           .send({ code: 'own_account', message: 'Change your own password in settings' });
       }
       const changes = await temporaryPassword(request.body.temporaryPassword);
-      const updated = await database.users.update(userId, changes);
-      if (!updated.ok) {
-        if (updated.error === 'not_found') return reply.code(404).send(notFoundBody);
-        throw new Error('The password could not be reset');
-      }
-      // Only now. `sessions.start` relies on this order.
-      await database.sessions.deleteForUser(userId);
+      // This also ends their sessions, and removes the identity of a provider account.
+      const updated = await database.users.setPassword(userId, changes);
+      // Also for a provider account that is waiting: it has to be approved or declined first.
+      if (!updated.ok) return reply.code(404).send(notFoundBody);
       return reply.send(await toAdminUser(updated.user));
     },
   });

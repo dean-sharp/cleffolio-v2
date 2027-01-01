@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { notFoundBody, type AdminUser } from '@cleffolio/contracts';
-import type { Database } from '@cleffolio/db';
 import type { LightMyRequestResponse } from 'fastify';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { hashPassword, verifyPassword } from './passwords.ts';
-import { addUser, createClient, password, start } from './testing/client.ts';
+import { hashToken } from './sessions.ts';
+import { addProviderUser, addUser, createClient, password, start } from './testing/client.ts';
 
 // Watched, and sometimes made to wait.
 vi.mock('./passwords.ts', { spy: true });
@@ -35,9 +35,6 @@ async function startWithAdmin(values?: Parameters<typeof addUser>[1]) {
   await anna.signIn('anna');
   return { ...started, admin, adminId, anna, id };
 }
-
-const link = (database: Database, userId: string) =>
-  database.identities.create({ userId, issuer: 'https://id.example', subject: userId });
 
 /** Lets a test act between a password being checked and it being replaced. */
 function beforeNextHash(act: () => Promise<unknown>) {
@@ -108,13 +105,7 @@ test('users are listed with how they sign in, and nothing secret', async () => {
     displayName: 'Anna B',
     email: 'anna@example.com',
   });
-  await link(database, id);
-  const { id: benId } = await addUser(database, {
-    username: 'ben',
-    passwordHash: null,
-    status: 'pending',
-  });
-  await link(database, benId);
+  await addProviderUser(database, { username: 'ben', status: 'pending' });
 
   const response = await admin.get(users);
   expect(answer(response)).toMatchObject([
@@ -130,7 +121,7 @@ test('users are listed with how they sign in, and nothing secret', async () => {
           email: 'anna@example.com',
           role: 'user',
           status: 'active',
-          signInMethods: ['password', 'provider'],
+          signInMethods: ['password'],
         },
         { username: 'ben', status: 'pending', email: null, signInMethods: ['provider'] },
       ],
@@ -209,12 +200,15 @@ describe('a pending user', () => {
   });
 
   test('is deleted when declined', async () => {
-    const { admin, anna, database, id } = await startWithAdmin({ status: 'pending' });
-    await link(database, id);
+    const { server, admin, database } = await startWithAdmin();
+    const { id, token } = await addProviderUser(database, { username: 'ben', status: 'pending' });
+    const ben = createClient(server);
+    ben.useToken(token);
+    expect((await ben.getMe()).json()).toMatchObject({ status: 'pending' });
     expect(answer(await admin.post(`${users}/${id}/decline`))).toEqual([204, null]);
     expect(await database.users.find(id)).toBeUndefined();
     expect(await database.identities.listForUser(id)).toEqual([]);
-    expect((await anna.getMe()).statusCode).toBe(401);
+    expect((await ben.getMe()).statusCode).toBe(401);
   });
 });
 
@@ -289,6 +283,37 @@ describe('resetting a password', () => {
     expect(answer(signedIn)).toMatchObject([200, { mustChangePassword: true }]);
     const weak = await admin.post(`${users}/${id}/reset-password`, { temporaryPassword: 'short' });
     expect(weak.statusCode).toBe(400);
+  });
+
+  test.each(['active', 'disabled'] as const)(
+    'switches a provider account that is %s to it',
+    async (status) => {
+      const { server, admin, database } = await startWithAdmin();
+      const { id, token } = await addProviderUser(database, { username: 'ben', status });
+      const ben = createClient(server);
+      ben.useToken(token);
+      const response = await admin.post(`${users}/${id}/reset-password`, { temporaryPassword });
+      expect(answer(response)).toMatchObject([200, { id, status, signInMethods: ['password'] }]);
+      expect(await database.identities.listForUser(id)).toEqual([]);
+      expect(await database.users.find(id)).toMatchObject({ mustChangePassword: true });
+      expect(await database.sessions.find(hashToken(token))).toBeUndefined();
+
+      const signedIn = await ben.signIn('ben', true, temporaryPassword);
+      expect(signedIn.statusCode).toBe(status === 'active' ? 200 : 401);
+    },
+  );
+
+  test('is refused for a provider account that is waiting for approval', async () => {
+    const { server, admin, database } = await startWithAdmin();
+    const { id, token } = await addProviderUser(database, { username: 'ben', status: 'pending' });
+    const before = await database.users.find(id);
+    const response = await admin.post(`${users}/${id}/reset-password`, { temporaryPassword });
+    expect(answer(response)).toEqual([404, notFoundBody]);
+    expect(await database.users.find(id)).toEqual(before);
+    expect(await database.identities.listForUser(id)).toHaveLength(1);
+    const ben = createClient(server);
+    ben.useToken(token);
+    expect((await ben.getMe()).json()).toMatchObject({ signInMethods: ['provider'] });
   });
 
   test('is refused for your own account, even with another admin', async () => {
@@ -393,15 +418,19 @@ describe('the last active admin', () => {
 
 describe('deleting', () => {
   test('removes the user, their identities and sessions, and nobody else', async () => {
-    const { admin, anna, database, id, adminId } = await startWithAdmin();
-    await link(database, id);
-    await link(database, adminId);
+    const { server, admin, anna, database } = await startWithAdmin();
+    const { id, token } = await addProviderUser(database, { username: 'ben' });
+    const { id: otherId } = await addProviderUser(database, { username: 'cat' });
+    const ben = createClient(server);
+    ben.useToken(token);
+    expect((await ben.getMe()).statusCode).toBe(200);
     expect(answer(await admin.delete(`${users}/${id}`))).toEqual([204, null]);
     expect(await database.users.find(id)).toBeUndefined();
     expect(await database.identities.listForUser(id)).toEqual([]);
-    expect(await database.identities.listForUser(adminId)).toHaveLength(1);
-    expect((await anna.getMe()).statusCode).toBe(401);
-    expect((await admin.get(users)).json<{ items: AdminUser[] }>().items).toHaveLength(1);
+    expect(await database.identities.listForUser(otherId)).toHaveLength(1);
+    expect((await ben.getMe()).statusCode).toBe(401);
+    expect((await anna.getMe()).statusCode).toBe(200);
+    expect((await admin.get(users)).json<{ items: AdminUser[] }>().items).toHaveLength(3);
   });
 
   test('at the moment they sign in leaves them signed out, with the usual answer', async () => {

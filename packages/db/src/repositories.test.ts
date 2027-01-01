@@ -1,6 +1,13 @@
 import type { Account, CurrentUser } from '@cleffolio/contracts';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, test } from 'vitest';
-import type { Database, NewUser, User, UserListQuery } from './repositories.ts';
+import type {
+  Database,
+  NewIdentity,
+  NewUser,
+  User,
+  UserChanges,
+  UserListQuery,
+} from './repositories.ts';
 import { testDatabases, type TestDatabase } from './testing/databases.ts';
 
 const missingId = '00000000-0000-4000-8000-000000000000';
@@ -20,7 +27,7 @@ test('the values a column allows are the ones in the contracts', () => {
   expectTypeOf<User['theme']>().toEqualTypeOf<CurrentUser['theme']>();
 });
 
-describe.each(testDatabases)('$name', ({ skip, create }) => {
+describe.each(testDatabases)('$name', ({ name, skip, create }) => {
   describe.skipIf(skip)('repositories', () => {
     let testDatabase: TestDatabase;
     let db: Database;
@@ -34,8 +41,8 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       await testDatabase.remove();
     });
 
-    async function createUser(values?: Partial<NewUser>): Promise<User> {
-      const result = await db.users.create(newUser(values));
+    async function createUser(values?: Partial<NewUser>, identity?: NewIdentity): Promise<User> {
+      const result = await db.users.create(newUser(values), identity);
       if (!result.ok) throw new Error(result.error);
       return result.user;
     }
@@ -165,21 +172,18 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
     });
 
     test('an identity is unique for its issuer', async () => {
-      const anna = await createUser();
-      const ben = await createUser({ username: 'ben' });
-      const values = { userId: anna.id, issuer: 'https://id.example', subject: '1' };
-      const created = await db.identities.create(values);
+      const identity = { issuer: 'https://id.example', subject: '1' };
+      const elsewhere = { ...identity, issuer: 'https://other.example' };
+      const anna = await createUser({}, identity);
 
-      expect(created).toMatchObject({ ok: true, identity: values });
-      expect(await db.identities.find('https://id.example', '1')).toMatchObject(values);
-      expect(await db.identities.find('https://other.example', '1')).toBeUndefined();
-      expect(await db.identities.create({ ...values, userId: ben.id })).toEqual({
-        ok: false,
-        error: 'identity_taken',
+      expect(await db.identities.find(identity.issuer, '1')).toMatchObject({
+        ...identity,
+        userId: anna.id,
       });
-      expect(
-        await db.identities.create({ ...values, issuer: 'https://other.example' }),
-      ).toMatchObject({ ok: true });
+      expect(await db.identities.find(elsewhere.issuer, '1')).toBeUndefined();
+      const ben = newUser({ username: 'ben' });
+      expect(await db.users.create(ben, identity)).toEqual({ ok: false, error: 'identity_taken' });
+      expect(await db.users.create(ben, elsewhere)).toMatchObject({ ok: true });
     });
 
     test('a session is found until it expires or is deleted', async () => {
@@ -204,10 +208,10 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
     });
 
     test("deleting a user deletes their identities and sessions, and nobody else's", async () => {
-      const anna = await createUser();
-      const ben = await createUser({ username: 'ben' });
+      const issuer = 'https://id.example';
+      const anna = await createUser({}, { issuer, subject: 'anna' });
+      const ben = await createUser({ username: 'ben' }, { issuer, subject: 'ben' });
       for (const { id: userId, username } of [anna, ben]) {
-        await db.identities.create({ userId, issuer: 'https://id.example', subject: username });
         await db.sessions.create({
           tokenHash: username,
           userId,
@@ -248,14 +252,14 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       });
 
       await testDatabase.query("UPDATE users SET password_changed_at = 'long ago'");
-      const replaced = await db.users.update(user.id, { passwordHash: 'own' });
+      const replaced = await db.users.setPassword(user.id, { passwordHash: 'own' });
       expect(replaced).toMatchObject({
         user: { mustChangePassword: false, temporaryPasswordExpiresAt: null },
       });
       // `undefined` means not given, as it does for every other field.
       await db.users.update(user.id, temporary);
       expect(
-        await db.users.update(user.id, {
+        await db.users.setPassword(user.id, {
           passwordHash: 'own',
           mustChangePassword: undefined,
           temporaryPasswordExpiresAt: undefined,
@@ -263,9 +267,9 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       ).toMatchObject({ user: { mustChangePassword: false, temporaryPasswordExpiresAt: null } });
       expect(replaced.ok && replaced.user.passwordChangedAt).toMatch(/^2\d{3}-.*Z$/);
 
-      expect(await db.users.update(user.id, { passwordHash: 'reset', ...temporary })).toMatchObject(
-        { user: { passwordHash: 'reset', ...temporary } },
-      );
+      expect(
+        await db.users.setPassword(user.id, { passwordHash: 'reset', ...temporary }),
+      ).toMatchObject({ user: { passwordHash: 'reset', ...temporary } });
     });
 
     test('a password is replaced only while it is still the one that was checked', async () => {
@@ -289,7 +293,7 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
         await other.close();
       }
 
-      await db.users.update(id, { passwordHash: 'reset', ...temporary });
+      await db.users.setPassword(id, { passwordHash: 'reset', ...temporary });
       expect(await db.users.replacePassword(id, 'old', 'three')).toBeUndefined();
       expect(await db.users.find(id)).toMatchObject({ passwordHash: 'reset', ...temporary });
       expect(await db.users.find(ben.id)).toEqual(ben);
@@ -459,10 +463,11 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
 
     test('users are listed a page at a time, with their identities', async () => {
       const anna = await createUser({ username: 'c', displayName: 'anna' });
-      const ben = await createUser({ username: 'b', displayName: 'Ben', status: 'pending' });
+      const ben = await createUser(
+        { username: 'b', displayName: 'Ben', status: 'pending' },
+        { issuer: 'i', subject: '1' },
+      );
       await createUser({ username: 'a', displayName: 'cat' });
-      const linked = await db.identities.create({ userId: ben.id, issuer: 'i', subject: '1' });
-      if (!linked.ok) throw new Error(linked.error);
       const byName = { limit: 2, offset: 0, sort: 'displayName', order: 'asc' } as const;
       const list = async (query: Partial<UserListQuery>) => {
         const { items, total } = await db.users.list({ ...byName, limit: 50, ...query });
@@ -472,7 +477,7 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       expect(await db.users.list(byName)).toEqual({
         items: [
           { ...anna, identities: [] },
-          { ...ben, identities: [linked.identity] },
+          { ...ben, identities: await db.identities.listForUser(ben.id) },
         ],
         total: 3,
       });
@@ -494,18 +499,117 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
       }
     });
 
-    test('an identity can be found by its user and removed', async () => {
-      const anna = await createUser();
-      const ben = await createUser({ username: 'ben' });
-      for (const { id: userId } of [anna, ben]) {
-        await db.identities.create({ userId, issuer: 'https://id.example', subject: userId });
-      }
-      const [identity] = await db.identities.listForUser(anna.id);
-      expect(identity).toMatchObject({ userId: anna.id, subject: anna.id });
+    describe('giving someone a password', () => {
+      const identityOf = (subject: string) => ({ issuer: 'https://id.example', subject });
+      const changes = {
+        passwordHash: 'temporary',
+        mustChangePassword: true,
+        temporaryPasswordExpiresAt: later,
+      };
+      const addSession = (userId: string, tokenHash: string) =>
+        db.sessions.create({ tokenHash, userId, staysSignedIn: true, expiresAt: later });
 
-      await db.identities.delete(identity?.id ?? '');
-      expect(await db.identities.listForUser(anna.id)).toEqual([]);
-      expect(await db.identities.listForUser(ben.id)).toHaveLength(1);
+      test('replaces their provider identity and ends their sessions, and nobody else’s', async () => {
+        const anna = await createUser({ email: 'anna@example.com' }, identityOf('anna'));
+        const ben = await createUser({ username: 'ben' }, identityOf('ben'));
+        await addSession(anna.id, 'a1');
+        await addSession(anna.id, 'a2');
+        await addSession(ben.id, 'b');
+
+        const result = await db.users.setPassword(anna.id, changes);
+        expect(result).toEqual({
+          ok: true,
+          user: { ...anna, ...changes, passwordChangedAt: expect.any(String) as string },
+        });
+        expect(result.ok && result.user).toEqual(await db.users.find(anna.id));
+        expect(await db.identities.listForUser(anna.id)).toEqual([]);
+        expect(await db.identities.find('https://id.example', 'anna')).toBeUndefined();
+        expect([await db.sessions.find('a1'), await db.sessions.find('a2')]).toEqual([
+          undefined,
+          undefined,
+        ]);
+
+        expect(await db.users.find(ben.id)).toEqual(ben);
+        expect(await db.identities.listForUser(ben.id)).toHaveLength(1);
+        expect(await db.sessions.find('b')).toBeDefined();
+      });
+
+      test.each(['identities', 'sessions'])(
+        'changes nothing at all if removing their %s fails',
+        async (table) => {
+          const anna = await createUser({}, identityOf('anna'));
+          await addSession(anna.id, 'a');
+          // Refuses to let go of the rows.
+          await testDatabase.query(
+            `CREATE TABLE holder (held text REFERENCES ${table}(${table === 'sessions' ? 'token_hash' : 'id'}))`,
+          );
+          await testDatabase.query(
+            `INSERT INTO holder SELECT ${table === 'sessions' ? 'token_hash' : 'id'} FROM ${table}`,
+          );
+
+          await expect(db.users.setPassword(anna.id, changes)).rejects.toThrow(/foreign key/i);
+          expect(await db.users.find(anna.id)).toEqual(anna);
+          expect(await db.identities.listForUser(anna.id)).toHaveLength(1);
+          expect(await db.sessions.find('a')).toBeDefined();
+        },
+      );
+
+      // SQLite has one writer at a time, so nothing can start in the middle.
+      test.runIf(name === 'postgres')(
+        'holds up a session that starts in the middle, so that it can be noticed',
+        async () => {
+          const anna = await createUser({}, identityOf('anna'));
+          await testDatabase.query(`
+            CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS
+              $$ BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
+            CREATE TRIGGER wait AFTER DELETE ON sessions FOR EACH STATEMENT EXECUTE FUNCTION wait()`);
+          const switching = db.users.setPassword(anna.id, changes);
+          await expect
+            .poll(() =>
+              testDatabase.query(
+                `SELECT pid FROM pg_stat_activity
+                 WHERE datname = current_database() AND wait_event = 'PgSleep'`,
+              ),
+            )
+            .toHaveLength(1);
+
+          // Its sessions are gone by now, so whoever starts this one has to see the new password.
+          await addSession(anna.id, 'a');
+          expect((await db.users.find(anna.id))?.passwordHash).toBe(changes.passwordHash);
+          expect(await switching).toMatchObject({ ok: true });
+        },
+      );
+
+      test('is refused while a provider account waits for approval', async () => {
+        const anna = await createUser({ status: 'pending' }, identityOf('anna'));
+        await addSession(anna.id, 'a');
+        for (const values of [changes, { ...changes, status: 'active' } as const]) {
+          expect(await db.users.setPassword(anna.id, values)).toEqual({
+            ok: false,
+            error: 'wrong_status',
+          });
+        }
+        expect(await db.users.find(anna.id)).toEqual(anna);
+        expect(await db.identities.listForUser(anna.id)).toHaveLength(1);
+        expect(await db.sessions.find('a')).toBeDefined();
+        expect(await db.users.setPassword(missingId, changes)).toEqual({
+          ok: false,
+          error: 'not_found',
+        });
+      });
+
+      test('is the only way to one for a provider account', async () => {
+        const values = newUser({ passwordHash: 'hash' });
+        const never = /never both/;
+        await expect(db.users.createFirst(values, identityOf('1'))).rejects.toThrow(never);
+        await expect(db.users.create(values, identityOf('1'))).rejects.toThrow(never);
+        expect(await db.users.any()).toBe(false);
+
+        const anna = await createUser({}, identityOf('anna'));
+        expect(await db.users.replacePassword(anna.id, '', 'hash')).toBeUndefined();
+        expect((await db.users.find(anna.id))?.passwordHash).toBeNull();
+        expectTypeOf<{ passwordHash: string }>().not.toExtend<UserChanges>();
+      });
     });
 
     test('only a session that stays signed in can be extended', async () => {

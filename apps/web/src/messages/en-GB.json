@@ -209,7 +209,8 @@
   "resetPassword": {
     "dialogTitle": "Reset the password of {{displayName}}",
     "explanationText": "This signs them out everywhere. Their old password stops working straight away.",
-    "providerOnlyText": "{{displayName}} only signs in with {{providerName}} so far. This gives them a local password as well, and signs them out everywhere. However they sign in next, they must replace it with their own password before they can carry on, so they need the temporary one from you.",
+    "replacesProviderText": "{{displayName}} signs in through a provider. A password replaces that: the provider will no longer open their account, and you can’t switch it back. This also signs them out everywhere.",
+    "passOnUsernameText": "They will need their username, {{username}}, and the temporary password from you.",
     "temporaryPasswordHint": "They choose their own when they next sign in",
     "submitButton": "Reset password",
     "submitButtonWhileBusy": "Resetting password…"
