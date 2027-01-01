@@ -210,7 +210,18 @@ describe('who gets an account', () => {
   });
 
   test('the same person twice at the same moment gets one account', async () => {
-    const { server, provider, countUsers } = await startWithAdmin();
+    const { server, database, provider, countUsers } = await startWithAdmin();
+    // Neither goes on until both have looked for the account, so both have to try to create it.
+    const find = database.identities.find.bind(database.identities);
+    const { promise: bothLooked, resolve } = Promise.withResolvers<undefined>();
+    const found: unknown[] = [];
+    vi.spyOn(database.identities, 'find').mockImplementation(async (issuer, subject) => {
+      const identity = await find(issuer, subject);
+      found.push(identity);
+      if (found.length === 2) resolve(undefined);
+      await bothLooked;
+      return identity;
+    });
     const finish = async () => {
       const client = createClient(server);
       const left = await client.get('/api/v1/auth/provider?keepSignedIn=true');
@@ -219,6 +230,7 @@ describe('who gets an account', () => {
     };
     const both = [await finish(), await finish()];
     const responses = await Promise.all(both.map((run) => run()));
+    expect(found.slice(0, 2)).toEqual([undefined, undefined]);
     expect(responses.map(({ headers }) => headers.location)).toEqual([`${appUrl}/`, `${appUrl}/`]);
     expect(await countUsers()).toBe(2);
   });
