@@ -139,7 +139,7 @@ test.each<[string, object]>([
   ['POST /api/v1/admin/users/:userId/decline', { ...admin, 409: 'not_pending' }],
   ['POST /api/v1/admin/users/:userId/disable', { ...admin, 409: 'not_active last_admin' }],
   ['POST /api/v1/admin/users/:userId/enable', { ...admin, 409: 'not_disabled' }],
-  ['POST /api/v1/admin/users/:userId/reset-password', admin],
+  ['POST /api/v1/admin/users/:userId/reset-password', { ...admin, 409: 'own_account' }],
   ['DELETE /api/v1/admin/users/:userId', { ...admin, 409: 'own_account last_admin' }],
 ])('%s lists every error it can send', (name, errors) => {
   const route = routes.find(({ method, url }) => `${method} ${url}` === name);
