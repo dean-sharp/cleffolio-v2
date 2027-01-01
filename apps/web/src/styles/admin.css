@@ -1,0 +1,137 @@
+/* The phone's layout is the starting point, as in shell.css. */
+.users {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.users > h2 {
+  margin-bottom: 0;
+}
+
+/* Only what people or the server's settings name. Elsewhere it would let a long name squeeze the other
+   columns until their words are split. */
+.user-table .may-be-long,
+.pending-user {
+  overflow-wrap: anywhere;
+}
+
+.user-manage .button {
+  overflow-wrap: normal;
+}
+
+.user-table th {
+  font-weight: 400;
+  text-align: start;
+}
+
+.user-table tbody th > span {
+  display: block;
+}
+
+.user-disabled {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.pending-users {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.pending-user {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--banner);
+}
+
+.pending-user-text {
+  display: grid;
+  gap: 4px;
+}
+
+.pending-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pending-user-actions .button {
+  flex: 1;
+  min-width: fit-content;
+}
+
+/* The banner is darker than the page, so the usual line hardly shows on it. */
+.pending-user .button-secondary {
+  border-color: var(--text-secondary);
+}
+
+@media (width < 600px) {
+  .user-table,
+  .user-table tbody {
+    display: block;
+  }
+
+  /* Still read out. */
+  .user-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .user-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .user-table tbody :is(th, td) {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .user-table .user-manage {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+@media (width >= 600px) {
+  .user-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .user-table :is(th, td) {
+    padding: 8px 16px 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Room for whole words, because either of these can squeeze the other. */
+  .user-table .may-be-long {
+    min-width: 9rem;
+  }
+
+  .user-table thead th {
+    color: var(--text-secondary);
+  }
+
+  .user-table .user-manage {
+    padding-right: 0;
+    text-align: end;
+  }
+
+  .pending-user {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}

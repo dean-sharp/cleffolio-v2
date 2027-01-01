@@ -63,15 +63,6 @@ export function SettingsPage() {
   );
 }
 
-export function AdminPage() {
-  const { t } = useTranslation();
-  return (
-    <Page title={t('admin.pageTitle')} inMore>
-      <EmptyState title={t('admin.emptyTitle')}>{t('admin.emptyText')}</EmptyState>
-    </Page>
-  );
-}
-
 export function NotFoundPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
