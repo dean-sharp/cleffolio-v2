@@ -224,6 +224,81 @@ for (const { name: layout, use } of layouts) {
   });
 }
 
+/** The words in the table that are split over two lines. */
+const splitWordsOf = (page: Page) =>
+  page.getByRole('table').evaluate((table) => {
+    const split = new Set<string>();
+    const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const { currentNode: node } = walker;
+      for (const { 0: word, index } of (node.textContent ?? '').matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        if (new Set([...range.getClientRects()].map(({ top }) => top)).size > 1) split.add(word);
+      }
+    }
+    return [...split];
+  });
+
+for (const width of [320, 448, 600, 800, 1280]) {
+  test(`long names don’t split the words beside them at ${String(width)} px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 });
+    const unbroken = 'W'.repeat(50);
+    for (const { displayName, providerName, maySplit } of [
+      {
+        displayName: 'Maximilian Alexander Bartholomew Featherstonehaugh',
+        providerName: 'Google',
+        maySplit: [],
+      },
+      { displayName: unbroken, providerName: 'Google', maySplit: [unbroken] },
+      { displayName: 'Anna', providerName: unbroken, maySplit: [unbroken] },
+      { displayName: unbroken, providerName: unbroken, maySplit: [unbroken] },
+    ]) {
+      const admin = {
+        id: '00000000-0000-4000-8000-000000000001',
+        username: 'alex',
+        displayName: 'Alex',
+        email: null,
+        role: 'admin',
+        status: 'active',
+        signInMethods: ['password', 'provider'],
+        createdAt: '2026-12-29T12:00:00.000Z',
+      };
+      const person = {
+        ...admin,
+        id: '00000000-0000-4000-8000-000000000002',
+        username: 'someone',
+        displayName,
+        role: 'user',
+        status: 'disabled',
+      };
+      const answers = {
+        me: { ...admin, theme: 'device', mustChangePassword: false, passwordChangedAt: null },
+        'auth/options': {
+          needsSetup: false,
+          requiresHttps: false,
+          provider: { name: providerName },
+        },
+        'admin/users?*': { items: [admin, person], total: 2 },
+      };
+      await page.unrouteAll();
+      for (const [path, json] of Object.entries(answers)) {
+        await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json }));
+      }
+      await page.goto('/admin');
+      await expect(rowOf(page, 'someone')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await capture(page, testInfo, `long-names-${displayName}-${providerName}-${String(width)}`);
+      const split = await splitWordsOf(page);
+      expect(split.filter((word) => !maySplit.includes(word))).toEqual([]);
+      expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
 test('a pending user is approved, and another is declined after a warning', async ({ page }) => {
   const [welcome, unwelcome] = [
     await addProviderPerson('pending'),

@@ -34,7 +34,7 @@ export function UserTable({
       <tbody>
         {users.map((user) => (
           <tr key={user.id}>
-            <th scope="row">
+            <th scope="row" className="may-be-long">
               <span className="list-row-title">{user.displayName}</span>
               <span className="detail">{user.username}</span>
               {user.status === 'disabled' && (
@@ -42,7 +42,7 @@ export function UserTable({
               )}
             </th>
             <td>{user.role === 'admin' ? t('userRole.admin') : t('userRole.user')}</td>
-            <td>{describeSignIn(user)}</td>
+            <td className="may-be-long">{describeSignIn(user)}</td>
             <td className="user-manage">
               <Button
                 aria-label={t('users.manageButtonLabel', { displayName: user.displayName })}

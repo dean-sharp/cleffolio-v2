@@ -9,9 +9,15 @@
   margin-bottom: 0;
 }
 
-.user-table,
+/* Only what people or the server's settings name. Elsewhere it would let a long name squeeze the other
+   columns until their words are split. */
+.user-table .may-be-long,
 .pending-user {
   overflow-wrap: anywhere;
+}
+
+.user-manage .button {
+  overflow-wrap: normal;
 }
 
 .user-table th {
@@ -108,6 +114,11 @@
   .user-table :is(th, td) {
     padding: 8px 16px 8px 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  /* Room for whole words, because either of these can squeeze the other. */
+  .user-table .may-be-long {
+    min-width: 9rem;
   }
 
   .user-table thead th {
