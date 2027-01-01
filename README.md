@@ -28,6 +28,7 @@ The first start builds the image, which takes a few minutes. Then the app is at 
 
 - **Settings** are in `.env`, including how to use PostgreSQL instead of SQLite. For Traefik, follow the comments in `docker-compose.yml` as well. Run `docker compose up -d` after a change.
 - **HTTPS:** the example lets people sign in over plain HTTP, so that it works straight away. Once the app is behind HTTPS, such as with Traefik, remove `ALLOW_HTTP` from `docker-compose.yml`.
+- **Signing in with Google, Authentik or another OpenID Connect provider** is optional. The settings that start with `OIDC_`, and `APP_URL`, are explained in `.env`. If nobody has an account yet, the first person to sign in becomes the admin, whichever way they do it.
 - **Your data** is in a Docker volume, `cleffolio_data`, and stays when the container is removed or replaced. `docker compose down --volumes` deletes it.
 - **To update**, run `git pull`, then `docker compose up -d --build`.
 - **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, Node.js in `/usr/local/share/doc/node`, and the Bravura font in `/usr/local/share/fonts/bravura`.
@@ -50,7 +51,7 @@ pnpm check
 | `pnpm generate` | Updates `packages/api-client` after a change to the API's routes. `pnpm check` fails if you forget |
 | `pnpm seed` | Adds sample users to the database that the API uses: an admin and two others. They all get the password in `SEED_PASSWORD`, or a new one that it prints. It refuses if the database has any other users |
 | `pnpm build`, then `pnpm start` | Runs the app as it is installed: the API at http://127.0.0.1:3000, serving the built web app |
-| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. They use databases of their own, not `data/`. Outside the dev container, needs `pnpm exec playwright install chromium` once |
+| `pnpm test:e2e` | End-to-end tests. Stop `pnpm dev` and the score demo first. They use databases of their own, not `data/`. Outside the dev container, needs `openssl`, and `pnpm exec playwright install chromium` once |
 | `pnpm test:docker` | Builds the Docker image and tests it with the example files. Needs Docker and port 3000 |
 
 The API's documentation is at `/api/docs`. Its settings are environment variables, listed in [.env.example](.env.example). `pnpm dev` always uses port 3000, and stops if another program has it.

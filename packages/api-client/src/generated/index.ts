@@ -637,6 +637,136 @@ export type SignOut500 = {
   message: string;
 };
 
+export type StartProviderSignInParams = {
+  /** As in `signIn`. */
+  keepSignedIn: StartProviderSignInKeepSignedIn;
+  /** The page of the app to show afterwards, such as `/practice?month=2026-12`. Anything else leads to the first page. */
+  returnTo?: string;
+};
+
+export type StartProviderSignInKeepSignedIn = typeof StartProviderSignInKeepSignedIn[keyof typeof StartProviderSignInKeepSignedIn];
+
+
+export const StartProviderSignInKeepSignedIn = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type StartProviderSignIn400Code = typeof StartProviderSignIn400Code[keyof typeof StartProviderSignIn400Code];
+
+
+export const StartProviderSignIn400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type StartProviderSignIn400IssuesItemIn = typeof StartProviderSignIn400IssuesItemIn[keyof typeof StartProviderSignIn400IssuesItemIn];
+
+
+export const StartProviderSignIn400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type StartProviderSignIn400IssuesItem = {
+  in: StartProviderSignIn400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type StartProviderSignIn400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: StartProviderSignIn400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: StartProviderSignIn400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type StartProviderSignIn404Code = typeof StartProviderSignIn404Code[keyof typeof StartProviderSignIn404Code];
+
+
+export const StartProviderSignIn404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type StartProviderSignIn404Message = typeof StartProviderSignIn404Message[keyof typeof StartProviderSignIn404Message];
+
+
+export const StartProviderSignIn404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type StartProviderSignIn404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: StartProviderSignIn404Code;
+  message: StartProviderSignIn404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type StartProviderSignIn500Code = typeof StartProviderSignIn500Code[keyof typeof StartProviderSignIn500Code];
+
+
+export const StartProviderSignIn500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type StartProviderSignIn500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: StartProviderSignIn500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type FinishProviderSignIn404Code = typeof FinishProviderSignIn404Code[keyof typeof FinishProviderSignIn404Code];
+
+
+export const FinishProviderSignIn404Code = {
+  not_found: 'not_found',
+} as const;
+
+export type FinishProviderSignIn404Message = typeof FinishProviderSignIn404Message[keyof typeof FinishProviderSignIn404Message];
+
+
+export const FinishProviderSignIn404Message = {
+  Not_found: 'Not found',
+} as const;
+
+export type FinishProviderSignIn404 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: FinishProviderSignIn404Code;
+  message: FinishProviderSignIn404Message;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type FinishProviderSignIn500Code = typeof FinishProviderSignIn500Code[keyof typeof FinishProviderSignIn500Code];
+
+
+export const FinishProviderSignIn500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type FinishProviderSignIn500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: FinishProviderSignIn500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
 export type GetCurrentUser200Role = typeof GetCurrentUser200Role[keyof typeof GetCurrentUser200Role];
 
 
@@ -1407,6 +1537,126 @@ export const signOut = async ( options?: RequestInit): Promise<signOutResponse> 
 
   const data: signOutResponse['data'] = body ? JSON.parse(body) : undefined
   return { data, status: res.status, headers: res.headers } as signOutResponse
+}
+
+
+
+export type startProviderSignInResponse302 = {
+  data: void
+  status: 302
+}
+
+export type startProviderSignInResponse400 = {
+  data: StartProviderSignIn400
+  status: 400
+}
+
+export type startProviderSignInResponse404 = {
+  data: StartProviderSignIn404
+  status: 404
+}
+
+export type startProviderSignInResponse500 = {
+  data: StartProviderSignIn500
+  status: 500
+}
+
+;
+export type startProviderSignInResponseError = (startProviderSignInResponse302 | startProviderSignInResponse400 | startProviderSignInResponse404 | startProviderSignInResponse500) & {
+  headers: Headers;
+};
+
+export type startProviderSignInResponse = (startProviderSignInResponseError)
+
+export const getStartProviderSignInUrl = (params: StartProviderSignInParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/provider?${stringifiedParams}` : `/api/v1/auth/provider`
+}
+
+/**
+ * For a link, not for `fetch`. A 404 means that no provider is set up.
+ * @summary Go to the sign-in provider
+ */
+export const startProviderSignIn = async (params: StartProviderSignInParams, options?: RequestInit): Promise<startProviderSignInResponse> => {
+
+  const res = await fetch(getStartProviderSignInUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: startProviderSignInResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as startProviderSignInResponse
+}
+
+
+
+export type finishProviderSignInResponse302 = {
+  data: void
+  status: 302
+}
+
+export type finishProviderSignInResponse404 = {
+  data: FinishProviderSignIn404
+  status: 404
+}
+
+export type finishProviderSignInResponse500 = {
+  data: FinishProviderSignIn500
+  status: 500
+}
+
+;
+export type finishProviderSignInResponseError = (finishProviderSignInResponse302 | finishProviderSignInResponse404 | finishProviderSignInResponse500) & {
+  headers: Headers;
+};
+
+export type finishProviderSignInResponse = (finishProviderSignInResponseError)
+
+export const getFinishProviderSignInUrl = () => {
+
+
+
+
+  return `/api/v1/auth/provider/callback`
+}
+
+/**
+ * Only the provider sends people here. They go on to the page they asked for. If they could not be signed in, its query has `signInProblem`: `provider_cancelled`, `provider_unreachable`, `provider_failed`, `provider_expired`, `email_in_use`, `account_disabled`.
+ * @summary Come back from the sign-in provider
+ */
+export const finishProviderSignIn = async ( options?: RequestInit): Promise<finishProviderSignInResponse> => {
+
+  const res = await fetch(getFinishProviderSignInUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: finishProviderSignInResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as finishProviderSignInResponse
 }
 
 

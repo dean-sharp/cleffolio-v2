@@ -1,5 +1,7 @@
 import type { SignInOptions } from '@cleffolio/contracts';
+import { getStartProviderSignInUrl } from '@cleffolio/api-client';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useLocation } from 'react-router';
 import { LoadingState } from '../components/states.tsx';
 import { Notice } from '../components/Notice.tsx';
 
@@ -84,14 +86,18 @@ export function ProviderSignIn({
   provider: SignInOptions['provider'];
   keepSignedIn: boolean;
 }) {
+  const { pathname, search, hash } = useLocation();
   if (!provider) return null;
   return (
     <>
       <p className="entry-or">or</p>
-      {/* A link, because the browser itself has to go to the provider. Issue A4 adds the route. */}
+      {/* A link, because the browser itself has to go to the provider. */}
       <a
         className="button button-secondary"
-        href={`/api/v1/auth/provider?keepSignedIn=${String(keepSignedIn)}`}
+        href={getStartProviderSignInUrl({
+          keepSignedIn: keepSignedIn ? 'true' : 'false',
+          returnTo: `${pathname}${search}${hash}`,
+        })}
       >
         Continue with {provider.name}
       </a>

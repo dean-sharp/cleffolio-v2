@@ -20,7 +20,14 @@ export async function addAuthRoutes(
     sessions,
     limits,
     allowHttp,
-  }: { database: Database; sessions: Sessions; limits: SignInLimits; allowHttp: boolean },
+    providerName,
+  }: {
+    database: Database;
+    sessions: Sessions;
+    limits: SignInLimits;
+    allowHttp: boolean;
+    providerName: string | undefined;
+  },
 ): Promise<void> {
   const server = app.withTypeProvider<ZodTypeProvider>();
   /** Checked when there is no real one, so that the answer takes as long and gives nothing away. */
@@ -31,7 +38,7 @@ export async function addAuthRoutes(
     handler: async () => ({
       needsSetup: !(await database.users.any()),
       requiresHttps: !allowHttp,
-      provider: null,
+      provider: providerName === undefined ? null : { name: providerName },
     }),
   });
 

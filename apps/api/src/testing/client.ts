@@ -3,6 +3,7 @@ import type { Database, NewUser, User } from '@cleffolio/db';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { hashPassword } from '../passwords.ts';
 import type { ServerOptions } from '../server.ts';
+import { startedCookie } from '../provider-sign-in.ts';
 import { sessionCookie } from '../sessions.ts';
 import { createTestServer, sameOrigin } from './server.ts';
 
@@ -24,6 +25,8 @@ export function createClient(
   { address = '127.0.0.1', headers = {} }: ClientOptions = {},
 ) {
   let token: string | undefined;
+  /** The provider cookie, while someone is at the provider. */
+  let startedValue: string | undefined;
   const send = async (method: 'GET' | 'POST', url: string, payload?: object) => {
     const response = await server.inject({
       method,
@@ -31,10 +34,15 @@ export function createClient(
       remoteAddress: address,
       headers: { ...sameOrigin, ...headers },
       ...(payload && { payload }),
-      ...(token !== undefined && { cookies: { [sessionCookie]: token } }),
+      cookies: {
+        ...(token !== undefined && { [sessionCookie]: token }),
+        ...(startedValue !== undefined && { [startedCookie]: startedValue }),
+      },
     });
     const cookie = cookieOf(response);
     if (cookie) token = cookie.value || undefined;
+    const startedNow = response.cookies.find(({ name }) => name === startedCookie);
+    if (startedNow) startedValue = startedNow.value || undefined;
     return response;
   };
   return {
@@ -47,6 +55,10 @@ export function createClient(
     changePassword: (currentPassword: string | undefined, newPassword: string) =>
       send('POST', '/api/v1/me/password', { currentPassword, newPassword }),
     token: () => token ?? '',
+    startedValue: () => startedValue,
+    useStartedValue: (value: string | undefined) => {
+      startedValue = value;
+    },
     useToken: (value: string) => {
       token = value;
     },

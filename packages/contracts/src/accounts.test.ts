@@ -86,6 +86,8 @@ test.each<[string, object]>([
       ...fault,
     },
   ],
+  ['GET /api/v1/auth/provider', { 400: 'invalid_request', 404: 'not_found', ...fault }],
+  ['GET /api/v1/auth/provider/callback', { 404: 'not_found', ...fault }],
   ['POST /api/v1/auth/sign-out', { ...change, 403: 'csrf_failed', ...fault }],
   ['GET /api/v1/me', { ...signedIn, ...fault }],
   ['PATCH /api/v1/me', { ...change, ...ready, ...fault }],
@@ -142,7 +144,7 @@ test.each<[string, object]>([
 ])('%s lists every error it can send', (name, errors) => {
   const route = routes.find(({ method, url }) => `${method} ${url}` === name);
   expect(route && errorsOf(route)).toEqual(errors);
-  expect(routes).toHaveLength(18);
+  expect(routes).toHaveLength(20);
 });
 
 test('no response has a place for a password, a hash or a token', () => {

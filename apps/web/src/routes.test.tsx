@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, test, vi } from 'vitest';
-import { SessionContext, type Session } from './account/session.ts';
+import {
+  findProviderProblem,
+  SessionContext,
+  withoutProviderProblem,
+  type Session,
+} from './account/session.ts';
 import { appRoutes, routes } from './routes.tsx';
 
 const session: Session = {
@@ -75,4 +80,19 @@ test('a menu item is selected inside its page, but not at an address that only s
   const practice = /<a aria-current="true"[^>]*href="\/practice"/;
   expect(show('/practice/2026')).toMatch(practice);
   expect(show('/practice-old')).not.toMatch(practice);
+});
+
+test.each([
+  ['?signInProblem=email_in_use', 'email_in_use', ''],
+  [
+    '?month=2026-12&q=a%20b+c&signInProblem=account_disabled',
+    'account_disabled',
+    '?month=2026-12&q=a%20b+c',
+  ],
+  ['?signInProblem=made_up&month=2026-12', undefined, '?month=2026-12'],
+  ['?month=2026-12', undefined, '?month=2026-12'],
+  ['', undefined, ''],
+])('the sign-in problem in “%s” is %s, and the rest is left alone', (search, problem, rest) => {
+  expect(findProviderProblem(search)).toBe(problem);
+  expect(withoutProviderProblem(search)).toBe(rest);
 });

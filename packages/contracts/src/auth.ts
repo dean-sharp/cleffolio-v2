@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { changeErrors, csrfFailed, errorResponse, internalError } from './errors.ts';
+import {
+  changeErrors,
+  csrfFailed,
+  errorResponse,
+  internalError,
+  invalidRequest,
+  notFound,
+} from './errors.ts';
 import { field, optionalField } from './fields.ts';
 import { existingPassword, password } from './password.ts';
 import { currentUser } from './users.ts';
@@ -80,6 +87,65 @@ export const signIn = {
       ]),
       403: csrfFailed,
       429: errorResponse('too_many_attempts'),
+    },
+  },
+} as const;
+
+/** Why signing in through the provider didn't work. */
+export const providerSignInProblem = z.enum([
+  'provider_cancelled',
+  'provider_unreachable',
+  'provider_failed',
+  /** It took too long, or the browser lost the cookie that remembers what it started. */
+  'provider_expired',
+  /** Another account uses the address. They sign in to that one and link the provider in settings. */
+  'email_in_use',
+  'account_disabled',
+]);
+export type ProviderSignInProblem = z.infer<typeof providerSignInProblem>;
+
+/** Where the web app finds the problem, in the query of the page that the person is sent back to. */
+export const providerProblemParameter = 'signInProblem';
+
+/** The browser itself goes to this address and the next, so they answer with where to go. */
+export const startProviderSignIn = {
+  method: 'GET',
+  url: '/api/v1/auth/provider',
+  schema: {
+    operationId: 'startProviderSignIn',
+    summary: 'Go to the sign-in provider',
+    description: 'For a link, not for `fetch`. A 404 means that no provider is set up.',
+    tags: ['auth'],
+    querystring: z.object({
+      keepSignedIn: z.enum(['true', 'false']).describe('As in `signIn`.'),
+      returnTo: z
+        .string()
+        .optional()
+        .describe(
+          'The page of the app to show afterwards, such as `/practice?month=2026-12`. Anything else leads to the first page.',
+        ),
+    }),
+    response: {
+      302: z.null().describe('To the provider, or back to the app if that is not possible.'),
+      400: invalidRequest,
+      404: notFound,
+      500: internalError,
+    },
+  },
+} as const;
+
+export const finishProviderSignIn = {
+  method: 'GET',
+  url: '/api/v1/auth/provider/callback',
+  schema: {
+    operationId: 'finishProviderSignIn',
+    summary: 'Come back from the sign-in provider',
+    description: `Only the provider sends people here. They go on to the page they asked for. If they could not be signed in, its query has \`${providerProblemParameter}\`: ${providerSignInProblem.options.map((problem) => `\`${problem}\``).join(', ')}.`,
+    tags: ['auth'],
+    response: {
+      302: z.null().describe('To the app.'),
+      404: notFound,
+      500: internalError,
     },
   },
 } as const;

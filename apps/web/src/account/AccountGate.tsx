@@ -8,11 +8,13 @@ import { ChooseOwnPasswordPage } from './ChooseOwnPasswordPage.tsx';
 import { EntryPage, LoadingPage } from './EntryPage.tsx';
 import { describeProblem, problemOf } from './problems.tsx';
 import {
+  findProviderProblem,
   findSession,
   SessionContext,
   type Session,
   type SessionState,
   type SignInReason,
+  withoutProviderProblem,
 } from './session.ts';
 import { SetUpPage } from './SetUpPage.tsx';
 import { SignInPage } from './SignInPage.tsx';
@@ -24,8 +26,10 @@ import { WaitingPage } from './WaitingPage.tsx';
  */
 export function AccountGate() {
   const [state, setState] = useState<SessionState>({ step: 'loading' });
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
+  /** Kept, because the effect below takes it out of the address. */
+  const [providerProblem] = useState(() => findProviderProblem(search));
   /** Counts what may change the state, so that a slow answer can't undo something newer. */
   const latest = useRef(0);
 
@@ -45,8 +49,14 @@ export function AccountGate() {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void refresh(providerProblem);
+  }, [refresh, providerProblem]);
+
+  // Otherwise the message would come back with a bookmark, or when the page is loaded again.
+  useEffect(() => {
+    const rest = withoutProviderProblem(search);
+    if (rest !== search) void navigate({ pathname, search: rest, hash }, { replace: true });
+  }, [navigate, pathname, search, hash]);
 
   // A session can end while the app is open. There is no timer, because asking counts as using the
   // session, and would keep it from ever ending.
@@ -123,7 +133,7 @@ export function AccountGate() {
   if (state.step === 'signed-out') {
     const { options, reason } = state;
     return options.needsSetup ? (
-      <SetUpPage options={options} onDone={refresh} />
+      <SetUpPage options={options} reason={reason} onDone={refresh} />
     ) : (
       <SignInPage options={options} reason={reason} onDone={refresh} />
     );
