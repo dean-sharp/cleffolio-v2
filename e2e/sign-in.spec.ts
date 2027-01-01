@@ -395,6 +395,8 @@ test('signing in works by keyboard alone', async ({ page }) => {
   const person = await addPerson();
   await page.goto('/');
   await expect(titleOf(page)).toHaveText('Sign in');
+  // The page takes focus just after it appears, which would move someone already typing.
+  await expect(page.getByRole('main')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.type(person.username);
   await page.keyboard.press('Tab');

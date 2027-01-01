@@ -33,6 +33,29 @@ The first start builds the image, which takes a few minutes. Then the app is at 
 - **To update**, run `git pull`, then `docker compose up -d --build`.
 - **Licences** of everything in the image are in it: npm packages in `/app/THIRD-PARTY-LICENCES.txt`, Debian packages in `/usr/share/doc`, Node.js in `/usr/local/share/doc/node`, and the Bravura font in `/usr/local/share/fonts/bravura`.
 
+### If no admin can sign in
+Someone with access to the server can get back in with a script inside the container, while the app is running. `docker ps` shows the container's name, which is `cleffolio-app-1` unless you changed it. Put the person's username in place of `anna`.
+
+To give an admin a new password:
+
+```
+docker exec -it cleffolio-app-1 node apps/api/src/recover-admin.ts reset-password anna
+```
+
+It asks for the password twice and doesn't show it. The password needs at least 12 characters, with a capital letter, a small letter, a number and a symbol. It is temporary: it works for 7 days, and has to be changed after signing in.
+
+To make another user an admin:
+
+```
+docker exec -it cleffolio-app-1 node apps/api/src/recover-admin.ts promote anna
+```
+
+They keep their password, or sign in through their provider as before. If they can't, run `reset-password` for them as well.
+
+Both also make the account active, if it was disabled or waiting for approval, and sign that person out everywhere.
+
+If signing in is blocked after too many failed attempts, wait 15 minutes or run `docker compose restart app`. A restart clears the limits.
+
 ## Development
 The quickest way to start is the dev container, which has everything installed. [Setting up for development](docs/development.md) explains it, and what to install without it.
 

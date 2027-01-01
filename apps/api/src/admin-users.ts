@@ -15,10 +15,8 @@ import type { Database, User } from '@cleffolio/db';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { signInMethodsOf } from './me.ts';
-import { hashPassword } from './passwords.ts';
 import { signedInUser, type Sessions } from './sessions.ts';
-
-const temporaryPasswordLifetime = 7 * 24 * 60 * 60_000;
+import { temporaryPassword } from './temporary-passwords.ts';
 
 const lastAdminBody = {
   code: 'last_admin',
@@ -28,12 +26,6 @@ const notPendingBody = {
   code: 'not_pending',
   message: 'This user is not waiting for approval',
 } as const;
-
-const temporaryPassword = async (password: string) => ({
-  passwordHash: await hashPassword(password),
-  mustChangePassword: true,
-  temporaryPasswordExpiresAt: new Date(Date.now() + temporaryPasswordLifetime).toISOString(),
-});
 
 export function addAdminUserRoutes(
   app: FastifyInstance,
