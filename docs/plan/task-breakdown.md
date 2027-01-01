@@ -1,9 +1,9 @@
 # Task Breakdown
 
 Status: Agreed 2026-12-29
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
-Covers v1 of the web app: 7 milestones and 51 issues. Mobile comes later.
+Covers v1 of the web app: 7 milestones and 52 issues. Mobile comes later.
 
 - **Foundations** and **Accounts** issues are written out in full and can be created as they are.
 - **Later milestones** list each issue's outcome, dependencies and key checks. Write them out in the `CONTRIBUTING.md` template when the milestone before is nearly finished, so they reflect what was actually built.
@@ -12,7 +12,7 @@ Covers v1 of the web app: 7 milestones and 51 issues. Mobile comes later.
 | | Milestone | At the end you can | Issues |
 |---|---|---|---|
 | M0 | Foundations | Run an empty Cleffolio in Docker, and see a cursor follow the Moonlight Sonata | 10 |
-| M1 | Accounts | Set up, sign in, and manage users | 9 |
+| M1 | Accounts | Set up, sign in, and manage users | 10 |
 | M2 | Library | Upload, browse, search and edit music | 11 |
 | M3 | Viewer | Read, play and print everything | 6 |
 | M4 | Practice | Log, time and review practice, including from books | 6 |
@@ -185,7 +185,7 @@ M3, M4 and M5 can overlap once M2's data model and piece screens are in.
 
 # M1: Accounts
 
-Order: A1, A2, A9, then A3 to A8, one at a time.
+Order: A1, A2, A9, A3, A4, A10, then A5 to A8. A5 can run alongside A10.
 
 ## A1 ◆: Account contracts and database changes
 **Outcome:** every later account issue builds on agreed request and response shapes, one password rule and the columns it needs.
@@ -284,6 +284,27 @@ Order: A1, A2, A9, then A3 to A8, one at a time.
 **Depends on:** A3
 **Touches:** `api`, `contracts`, `api-client`, `web`
 
+## A10: Put the app's wording in one place
+**Outcome:** everything the app says on screen comes from one file of messages, so it can be translated later without changing the screens.
+**Specs:** `05-architecture.md` 11; `06-ui-design.md`, Wording; `CLAUDE.md`, Screens
+**Acceptance criteria**
+- [ ] All wording the web app shows is in one UK English messages file, grouped by screen. This includes labels, hints, errors, button states, page titles and text read only by screen readers
+- [ ] Nobody using the app sees a difference: the end-to-end tests that were there before pass without changing the text they look for
+- [ ] Using a message that doesn't exist, or leaving out a value it needs, fails `pnpm check`
+- [ ] `pnpm check` fails when wording is typed straight into a screen, either as text or as a label, title, hint or placeholder. A test proves the rule catches each
+- [ ] The app never shows wording from the API, `contracts` or `score-viewer`. Each gives a code or named reason that the web app has its own message for, including every field rule and password requirement
+- [ ] API error codes and the meaning of each response stay the same. Messages for developers stay in English
+- [ ] Sentences with a name, number or link in them are one message with a gap for it, never joined from pieces
+- [ ] One shared helper each formats dates, numbers and plurals for the app's language, not the browser's. Tests cover 0, 1 and 2 for plurals
+- [ ] A made-up test language with longer, accented text can be turned on in development and tests, and isn't in the built app. A test opens each screen with it and finds no English wording left, apart from the name Cleffolio and what users typed
+- [ ] With that language on, nothing is cut off or overlaps in any of the three layouts
+- [ ] The page's `lang` matches the language in use
+- [ ] `docs/development.md` explains how to add a message and how to turn on the test language
+
+**Out of scope:** translations, choosing a language, right-to-left layouts, instrument and difficulty names, emails (S3), log messages, API documentation
+**Depends on:** A4
+**Touches:** `web`, `contracts`, `score-viewer`, `e2e`, `eslint.config.js`, `tools/eslint`, `docs/development.md`
+
 ## A5: Admin user management API
 **Outcome:** an admin can add, approve, disable, reset, change the role of and delete users.
 **Specs:** `02-web-functional.md` 6 and 7
@@ -316,7 +337,7 @@ Order: A1, A2, A9, then A3 to A8, one at a time.
 - [ ] All three layouts work in light and dark, by keyboard; an end-to-end test adds, disables and deletes a user
 
 **Out of scope:** the piece, storage and sharing columns (L11), other admin tabs
-**Depends on:** A3, A5
+**Depends on:** A5, A10
 **Touches:** `web`
 
 ## A7: Account settings
@@ -337,7 +358,7 @@ Order: A1, A2, A9, then A3 to A8, one at a time.
 - [ ] All three layouts work in light and dark, by keyboard
 
 **Out of scope:** email confirmation links (S3), library view and sort (L6), tags and saved searches, practice settings, deleting your own account
-**Depends on:** A4
+**Depends on:** A10
 **Touches:** `api`, `contracts`, `api-client`, `web`
 
 ## A8: Admin recovery script
@@ -397,7 +418,7 @@ Order: A1, A2, A9, then A3 to A8, one at a time.
 |---|---|---|---|---|
 | S1 ◆ | API | Shares and the household flag | L3 | Every route that returns a piece or file respects shares; revoking works at once |
 | S2 | Web | Share dialog, household library, shared markers, new-share notice | S1, L6, L8 | Recipients can't edit or re-share |
-| S3 | API, Web | Optional email notices and email confirmation | S2, A7 | App works fully with no mail server; emails fail quietly and are retried |
+| S3 | API, Web | Optional email notices and email confirmation | S2, A7 | App works fully with no mail server; emails fail quietly and are retried; their wording is in a messages file |
 
 # M6: Release
 | ID | Area | Outcome | Depends on | Must be checked |

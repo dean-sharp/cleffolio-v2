@@ -105,6 +105,7 @@ Short-form decisions. Major ones get a full ADR when the repo is created.
 | D-099 | 2026-12-31 | Users have a display name, separate from the username, which is what other people see | |
 | D-100 | 2026-12-31 | `ALLOW_HTTP` is off by default, but on in the basic example Docker setup so it works before HTTPS is set up | |
 | D-101 | 2026-12-31 | Linking or unlinking a sign-in provider needs the current password | |
+| D-102 | 2027-01-01 | The app's wording is kept in message files from the start, so it can be translated. UK English only in v1 | Uses i18next. Translations, a language setting and right-to-left layouts are on the future list |
 
 ## Pending
 Nothing at the moment.

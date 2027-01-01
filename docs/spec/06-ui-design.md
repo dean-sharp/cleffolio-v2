@@ -1,7 +1,7 @@
 # UI Design
 
 Status: Agreed 2026-12-29
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 The mockups are the images in `docs/design/`.
 
@@ -101,3 +101,8 @@ Type: Newsreader for titles and large figures, Inter for everything else. Both a
 
 ## For the viewer work
 At narrow widths Verovio let a long tempo marking run off the right edge of the page instead of wrapping it ("Adagio sostenuto Si deve suonare tutto questo pezzo…"). The narrow player mockups leave out the second part of that marking. The viewer needs a fix, and a test with this piece at phone width.
+
+## Wording
+- Wording comes from the messages file, never typed into a screen (see `05-architecture.md` 11).
+- Leave room for it to grow: other languages are often a third longer than English. Text wraps rather than being cut off, and buttons and menus don't have a fixed width that only fits the English.
+- Don't put words in images or icons.

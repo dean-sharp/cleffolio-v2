@@ -62,6 +62,8 @@ Don't get a check to pass by weakening it: no skipped tests, lowered thresholds,
 - Build and check all three layouts, in light and dark. Scores stay black on white.
 - Include empty, loading and error states, even though the mockups don't show them.
 - Everything works by keyboard, controls have labels, and touch targets are at least 44 px.
+- Wording goes in the messages file, never straight into a screen. That includes errors, labels and text for screen readers. Don't show wording from the API or a package: use its code. Don't build a sentence from pieces.
+- Format dates, numbers and plurals with the shared helpers.
 - UK English: "practice" is the noun, "practise" is the verb.
 
 ## Dependencies and content
