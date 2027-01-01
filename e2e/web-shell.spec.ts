@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
 import {
   backgrounds,
   capture,
   expectBundledFonts,
+  expectLogo,
   layouts,
   overflowOf,
 } from './support/layouts.ts';
@@ -27,6 +30,22 @@ for (const { name, menu, use } of layouts) {
         await expect(menuOf(page).getByRole('link')).toHaveText(LINKS[menu]);
         await expect(menuOf(page).locator('[aria-current=page]')).toHaveText(LINKS[menu][0] ?? '');
         await expectBundledFonts(page);
+        if (menu === 'side') {
+          await expectLogo(page, colorScheme, 34);
+          const edges = await menuOf(page).evaluate((element) => {
+            const text = document.createRange();
+            text.selectNodeContents(element.querySelector('a') ?? element);
+            const logo = element.querySelector('.logo')?.getBoundingClientRect();
+            const inside = element.getBoundingClientRect().right;
+            return {
+              logo: logo?.left,
+              text: text.getBoundingClientRect().left,
+              spare: inside - (logo?.right ?? Infinity),
+            };
+          });
+          expect(edges.logo).toBeCloseTo(edges.text, 0);
+          expect(edges.spare).toBeGreaterThanOrEqual(16);
+        }
         await capture(page, testInfo, `library-${name}-${colorScheme}`);
 
         // The side menu has everything that is in More, so only the bottom menu leads there.
@@ -209,6 +228,53 @@ for (const width of [320, 448]) {
     }
   });
 }
+
+test('the gallery shows both sizes of the logo, as drawn in docs/design/logo', async ({ page }) => {
+  const drawing = (file: string) =>
+    readFileSync(path.join(import.meta.dirname, '../docs/design/logo', file), 'utf8');
+  const valuesOf = (svg: string, attribute: string) =>
+    [...svg.matchAll(new RegExp(` ${attribute}="([^"]+)"`, 'g'))].map(([, value]) => value);
+  // The lockup is the large icon, moved into place, followed by the three parts of the name.
+  const lockup = drawing('lockup-light.svg');
+  const name = valuesOf(lockup, 'd').slice(4);
+  const [iconPlace, , , namePlace] = valuesOf(lockup, 'transform');
+  expect(name).toHaveLength(3);
+
+  await page.goto('/gallery/');
+  const logos = page.getByRole('img', { name: 'Cleffolio' });
+  await expect(logos).toHaveCount(2);
+  for (const [index, file] of ['icon-small.svg', 'icon.svg'].entries()) {
+    const logo = await logos.nth(index).evaluate((element) => element.outerHTML);
+    const icon = drawing(file);
+    expect(valuesOf(logo, 'd')).toEqual([...valuesOf(icon, 'd'), ...name]);
+    expect(valuesOf(logo, 'transform')).toEqual([
+      iconPlace,
+      ...valuesOf(icon, 'transform'),
+      namePlace,
+    ]);
+    expect(new Set(valuesOf(logo, 'stroke-width'))).toEqual(
+      new Set(valuesOf(icon, 'stroke-width')),
+    );
+  }
+});
+
+test('with double-size text, the logo shrinks to fit without a gap above or below it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/gallery/');
+  // What a browser's own text size setting does to every size in rem.
+  await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+  const logos = page.getByRole('img', { name: 'Cleffolio' });
+  await expect(logos).toHaveCount(2);
+  for (const logo of await logos.all()) {
+    const box = await logo.boundingBox();
+    const icon = await logo.locator('rect').boundingBox();
+    // The width of the window without the gallery's padding.
+    expect(box?.width).toBeCloseTo(288, 0);
+    expect(box?.height).toBeCloseTo(icon?.height ?? 0, 0);
+  }
+});
 
 test('More stays selected if a tablet is turned to landscape there', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1280 });

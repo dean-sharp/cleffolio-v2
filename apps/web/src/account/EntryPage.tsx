@@ -2,6 +2,7 @@ import type { SignInOptions } from '@cleffolio/contracts';
 import { getStartProviderSignInUrl } from '@cleffolio/api-client';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { Logo } from '../components/Logo.tsx';
 import { LoadingState } from '../components/states.tsx';
 import { Notice } from '../components/Notice.tsx';
 
@@ -30,7 +31,7 @@ export function EntryPage({
   return (
     <main ref={main} className="entry" tabIndex={-1} aria-labelledby={titleId}>
       <div className="entry-content">
-        <p className="entry-name">Cleffolio</p>
+        <Logo size="large" />
         <div className="entry-heading">
           <h1 id={titleId}>{title}</h1>
           <p>{intro}</p>

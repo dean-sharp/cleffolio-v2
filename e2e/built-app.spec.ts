@@ -13,6 +13,20 @@ test('the API serves the web app, and a link still works after a refresh', async
   await expect(page.getByRole('heading', { level: 1, name: 'Practice' })).toBeVisible();
 });
 
+test('the icons that the page links to are in the built app', async ({ page }) => {
+  await page.goto('/');
+  const links = await page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+    .evaluateAll((elements) => elements.map((element) => element.getAttribute('href') ?? ''));
+  expect(links).toHaveLength(4);
+  for (const url of ['/favicon.ico', ...links]) {
+    const response = await page.request.get(url);
+    expect(response.headers()['content-type'], url).toMatch(
+      /^(image\/|application\/manifest\+json)/,
+    );
+  }
+});
+
 test('the API’s documentation opens, and asks other sites for nothing', async ({ page }) => {
   const elsewhere: string[] = [];
   page.on('request', (request) => {

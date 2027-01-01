@@ -27,10 +27,6 @@
   gap: 18px;
 }
 
-.entry-name {
-  font: 500 2.5rem/1.2 var(--font-title);
-}
-
 .entry-heading {
   display: grid;
   gap: 8px;
