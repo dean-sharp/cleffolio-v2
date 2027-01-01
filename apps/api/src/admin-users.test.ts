@@ -241,6 +241,14 @@ describe('disabling', () => {
     expect((await anna.getMe()).statusCode).toBe(200);
   });
 
+  test('removes their sessions itself, without waiting to be undone', async () => {
+    const { admin, anna, database, id } = await startWithAdmin();
+    expect((await admin.post(`${users}/${id}/disable`)).statusCode).toBe(200);
+    // Not through the enable route, which clears sessions too.
+    await database.users.update(id, { status: 'active' });
+    expect((await anna.getMe()).statusCode).toBe(401);
+  });
+
   test('leaves no session for someone signing in at that moment', async () => {
     const { server, admin, id } = await startWithAdmin();
     const elsewhere = createClient(server);
