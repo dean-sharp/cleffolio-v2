@@ -10,13 +10,11 @@ import { useExplain, type UserProblem, UserProblemNotice } from './user-problems
 
 export function ResetPasswordDialog({
   user,
-  providerName,
   onReset,
   onGone,
   onClose,
 }: {
   user: AdminUser;
-  providerName: string;
   onReset: () => void;
   /** The user turned out not to exist any more, which the page has to show. */
   onGone: () => Promise<void>;
@@ -71,7 +69,7 @@ export function ResetPasswordDialog({
       {problem && <UserProblemNotice problem={problem} />}
       {user.signInMethods.includes('provider') ? (
         <>
-          <p>{t('resetPassword.replacesProviderText', { displayName, providerName })}</p>
+          <p>{t('resetPassword.replacesProviderText', { displayName })}</p>
           <p>{t('resetPassword.passOnUsernameText', { username })}</p>
         </>
       ) : (

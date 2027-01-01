@@ -27,7 +27,7 @@ test('the values a column allows are the ones in the contracts', () => {
   expectTypeOf<User['theme']>().toEqualTypeOf<CurrentUser['theme']>();
 });
 
-describe.each(testDatabases)('$name', ({ skip, create }) => {
+describe.each(testDatabases)('$name', ({ name, skip, create }) => {
   describe.skipIf(skip)('repositories', () => {
     let testDatabase: TestDatabase;
     let db: Database;
@@ -551,6 +551,32 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
           expect(await db.users.find(anna.id)).toEqual(anna);
           expect(await db.identities.listForUser(anna.id)).toHaveLength(1);
           expect(await db.sessions.find('a')).toBeDefined();
+        },
+      );
+
+      // SQLite has one writer at a time, so nothing can start in the middle.
+      test.runIf(name === 'postgres')(
+        'holds up a session that starts in the middle, so that it can be noticed',
+        async () => {
+          const anna = await createUser({}, identityOf('anna'));
+          await testDatabase.query(`
+            CREATE FUNCTION wait() RETURNS trigger LANGUAGE plpgsql AS
+              $$ BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
+            CREATE TRIGGER wait AFTER DELETE ON sessions FOR EACH STATEMENT EXECUTE FUNCTION wait()`);
+          const switching = db.users.setPassword(anna.id, changes);
+          await expect
+            .poll(() =>
+              testDatabase.query(
+                `SELECT pid FROM pg_stat_activity
+                 WHERE datname = current_database() AND wait_event = 'PgSleep'`,
+              ),
+            )
+            .toHaveLength(1);
+
+          // Its sessions are gone by now, so whoever starts this one has to see the new password.
+          await addSession(anna.id, 'a');
+          expect((await db.users.find(anna.id))?.passwordHash).toBe(changes.passwordHash);
+          expect(await switching).toMatchObject({ ok: true });
         },
       );
 

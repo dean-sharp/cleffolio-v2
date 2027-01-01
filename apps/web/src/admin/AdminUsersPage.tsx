@@ -213,7 +213,6 @@ function AdminUsersPage() {
         return (
           <ResetPasswordDialog
             user={user}
-            providerName={providerName}
             onReset={() => {
               close();
               setSuccess({

@@ -21,7 +21,8 @@ const usage = `Gets someone back into an admin account. Use one of:
   recover-admin.ts reset-password <username>   Gives an admin a temporary password, which it asks for.
                                                It replaces signing in through a provider
   recover-admin.ts promote <username>          Makes a user an admin
-Both also make the account active and sign that person out everywhere.`;
+Both also sign that person out everywhere, and make the account active if it was disabled. If it is
+waiting for approval and uses a provider, only promote does, so run that first.`;
 
 // Without the name, in case someone typed a password there.
 const noSuchUser = refuse('There is no user with that username. Nothing has been changed.');

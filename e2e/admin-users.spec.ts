@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
 import { backgrounds, capture, layouts, overflowOf } from './support/layouts.ts';
 import { addPerson, newPassword, signIn, withDatabase } from './support/people.ts';
+import { providerName } from './support/provider.ts';
 
 test.use({ baseURL: builtAppUrl, storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: 'parallel' });
@@ -217,7 +218,7 @@ for (const { name: layout, use } of layouts) {
           await manage(page, 'Anna');
           await page.getByRole('button', { name: 'Reset password' }).click();
           await expect(dialogOf(page)).toContainText(
-            'Anna signs in with Google. A password replaces that',
+            'Anna signs in through a provider. A password replaces that',
           );
           await check('reset-a-password');
         });
@@ -344,7 +345,9 @@ test('resetting a password warns that it replaces the provider, and works', asyn
 
   await manage(page, provided.username);
   await page.getByRole('button', { name: 'Reset password' }).click();
-  await expect(dialogOf(page)).toContainText('A password replaces that');
+  await expect(dialogOf(page)).toContainText('the provider will no longer open their account');
+  // The one that is set up now may not be the one they use.
+  await expect(dialogOf(page)).not.toContainText(providerName);
   await expect(dialogOf(page)).toContainText(`their username, ${provided.username},`);
   const password = newPassword();
   await page.getByRole('textbox', { name: 'Temporary password' }).fill(password);
