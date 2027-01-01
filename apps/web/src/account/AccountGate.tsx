@@ -43,10 +43,12 @@ export function AccountGate() {
       // A lost connection is no reason to take away the page someone is using.
       if (next.step === 'failed' && wasSignedIn) return current;
       if (next.step === 'signed-in') {
-        const refusedSignIn = wasSignedIn
-          ? current.refusedSignIn
-          : providerSignInProblem.safeParse(reason).data;
-        return { ...next, refusedSignIn };
+        if (!wasSignedIn) {
+          return { ...next, refusedSignIn: providerSignInProblem.safeParse(reason).data };
+        }
+        // Someone else may have signed in since, such as in another tab. It isn't about them.
+        const isSamePerson = current.user.id === next.user.id;
+        return { ...next, refusedSignIn: isSamePerson ? current.refusedSignIn : undefined };
       }
       if (next.step === 'failed') return next;
       return { ...next, reason: wasSignedIn ? 'session_ended' : reason };

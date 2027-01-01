@@ -140,17 +140,67 @@ test('someone who is refused while this browser is signed in is told, and who th
   await expect(page).toHaveURL('/practice?month=2026-12');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Signing in was cancelled');
-  await expect(alert).toContainText('You’re still signed in as Anna Berg');
+  await expect(alert).toContainText('You’re still signed in as Anna Berg. To try again, sign out');
   await alert.getByRole('button', { name: /^Dismiss/ }).click();
   await expect(alert).toHaveCount(0);
 
   // It isn't for the next person.
   await page.goto('/settings?signInProblem=account_disabled');
   await expect(alert).toContainText('Your account is turned off');
+  await expect(alert).toContainText('Ask your admin to turn it on again');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signIn(page, person.username, person.password);
   await expect(titleOf(page)).toHaveText('My library');
   await expect(alert).toHaveCount(0);
+});
+
+test('someone already signed in to the account with their address is told to link the provider', async ({
+  page,
+  context,
+}) => {
+  const provided = newPerson(allowedDomain);
+  const person = await addPerson({ email: provided.email, displayName: 'Anna Berg' });
+  await page.goto('/');
+  await expect(titleOf(page)).toHaveText('Sign in');
+  const otherTab = await context.newPage();
+  await otherTab.goto('/');
+  await signIn(otherTab, person.username, person.password);
+  await expect(titleOf(otherTab)).toHaveText('My library');
+
+  await signInThroughProvider(page, provided);
+  await expect(titleOf(page)).toHaveText('My library');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Your email address already has an account');
+  await expect(alert).toContainText(
+    'You’re still signed in as Anna Berg. If that is the account with your email address, link the provider in settings.',
+  );
+});
+
+test('the message goes when someone else signs in from another tab', async ({ page, context }) => {
+  const anna = await addPerson({ displayName: 'Anna Berg' });
+  const ben = await addPerson({ displayName: 'Ben Other' });
+  await page.goto('/');
+  await signIn(page, anna.username, anna.password);
+  await expect(titleOf(page)).toHaveText('My library');
+  await page.goto('/?signInProblem=provider_cancelled');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Anna Berg');
+  const lookAgain = async () => {
+    const answered = page.waitForResponse('**/api/v1/me');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await answered;
+  };
+  await lookAgain();
+  await expect(alert).toContainText('Anna Berg');
+
+  const otherTab = await context.newPage();
+  await otherTab.goto('/settings');
+  await otherTab.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(otherTab, ben.username, ben.password);
+  await expect(titleOf(otherTab)).toHaveText('My library');
+  await lookAgain();
+  await expect(alert).toHaveCount(0);
+  await expect(titleOf(page)).toHaveText('My library');
 });
 
 test('someone waiting, or with a temporary password, is told as well', async ({ page }) => {
