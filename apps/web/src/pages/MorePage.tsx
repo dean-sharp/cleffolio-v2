@@ -1,23 +1,29 @@
+import { useTranslation } from 'react-i18next';
 import { ListRow } from '../components/ListRow.tsx';
 import { Page } from '../shell/Page.tsx';
 
 export function MorePage() {
+  const { t } = useTranslation();
   return (
-    <Page title="More">
+    <Page title={t('more.pageTitle')}>
       <section className="page-section">
-        <h2>Saved searches</h2>
+        <h2>{t('more.savedSearchesHeading')}</h2>
         <ul className="list">
-          <ListRow title="None yet" detail="Searches you save will appear here" />
+          <ListRow title={t('more.noSavedSearchesTitle')} detail={t('more.noSavedSearchesText')} />
         </ul>
         <ul className="list">
-          <ListRow title="Books" detail="Printed books and lesson sheets" to="/books" />
+          <ListRow title={t('more.booksLink')} detail={t('more.booksLinkDetail')} to="/books" />
         </ul>
       </section>
       <section className="page-section">
-        <h2>You</h2>
+        <h2>{t('more.youHeading')}</h2>
         <ul className="list">
-          <ListRow title="Settings" detail="Display, practice, tags and account" to="/settings" />
-          <ListRow title="Admin" detail="Users, lists and backups" to="/admin" />
+          <ListRow
+            title={t('more.settingsLink')}
+            detail={t('more.settingsLinkDetail')}
+            to="/settings"
+          />
+          <ListRow title={t('more.adminLink')} detail={t('more.adminLinkDetail')} to="/admin" />
         </ul>
       </section>
     </Page>

@@ -110,8 +110,10 @@ Thumbnails, scheduled backups and cleanup run inside the same process with a sma
 
 ## 11. Wording and languages
 The app is in UK English in v1, but is built so that other languages can be added without changing the screens.
-- All wording shown on screen is in a messages file in `apps/web`, one for each language. UK English is the main one, and the fallback for anything a translation lacks.
-- The library is i18next with react-i18next, which the React Native app can also use. Message names are checked by TypeScript.
+- All wording shown on screen is in a messages file, one for each language: `apps/web/src/messages/en-GB.json` for UK English, and for example `fr.json` beside it for French. UK English is the main one, and the fallback for anything a translation lacks.
+- The files are in the i18next JSON v4 format, with no code in them, so translation software such as Weblate can read and write them directly. The format has no place for notes to translators, so the name of each message says where and how it is used, such as `signIn.passwordLabel`.
+- `pnpm check` fails if a file isn't valid, or if a language has a message or value that UK English doesn't.
+- The library is i18next with react-i18next, which the React Native app can also use. Message names are checked by TypeScript, and the values that a message needs by lint.
 - The API, `contracts` and `score-viewer` report what happened as a code or named reason. The web app chooses the words. Their own messages are for developers and stay in English.
 - Dates, numbers and plurals are formatted for the app's language with the browser's built-in `Intl`.
 - Emails are written by the server, so their wording is in a messages file in `apps/api`.

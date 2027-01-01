@@ -1,6 +1,7 @@
 import type { SignInOptions } from '@cleffolio/contracts';
 import { signIn } from '@cleffolio/api-client';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ask } from '../api.ts';
 import { Button } from '../components/Button.tsx';
 import { Checkbox } from '../components/Checkbox.tsx';
@@ -11,15 +12,17 @@ import { type Problem, ProblemNotice, problemOf } from './problems.tsx';
 import type { SignInReason } from './session.ts';
 
 export function ReasonNotice({ reason }: { reason: SignInReason }) {
+  const { t } = useTranslation();
   switch (reason) {
     case 'session_ended':
-      return <Notice title="You have been signed out">Sign in again to carry on.</Notice>;
     case 'already_set_up':
-      return <Notice title="Cleffolio is already set up">Sign in with your account.</Notice>;
     case 'cookie_refused':
       return (
-        <Notice tone="attention" title="Your browser didn’t keep you signed in">
-          Open Cleffolio at its https:// address, and allow cookies for it. Then sign in again.
+        <Notice
+          tone={reason === 'cookie_refused' ? 'attention' : 'info'}
+          title={t(`signInReasonNotices.${reason}.title`)}
+        >
+          {t(`signInReasonNotices.${reason}.text`)}
         </Notice>
       );
     default:
@@ -37,6 +40,7 @@ export function SignInPage({
   /** Looks up who is signed in now. The reason is for when that turns out to be nobody. */
   onDone: (reason: SignInReason) => Promise<unknown>;
 }) {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [keepSignedIn, setKeepSignedIn] = useState(true);
@@ -51,12 +55,12 @@ export function SignInPage({
     setProblem(undefined);
     // Sending these would count as a failed attempt.
     if (username.trim() === '') {
-      setErrors({ username: 'Enter your username' });
+      setErrors({ username: t('signIn.usernameMissingError') });
       usernameInput.current?.focus();
       return;
     }
     if (password === '') {
-      setErrors({ password: 'Enter your password' });
+      setErrors({ password: t('signIn.passwordMissingError') });
       passwordInput.current?.focus();
       return;
     }
@@ -77,7 +81,7 @@ export function SignInPage({
   };
 
   return (
-    <EntryPage title="Sign in" intro="Use the account your admin set up for you.">
+    <EntryPage title={t('signIn.pageTitle')} intro={t('signIn.introText')}>
       {isHttpsMissing(options) ? (
         <HttpsNeeded />
       ) : (
@@ -97,7 +101,7 @@ export function SignInPage({
           >
             <Field
               ref={usernameInput}
-              label="Username"
+              label={t('signIn.usernameLabel')}
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
@@ -110,7 +114,7 @@ export function SignInPage({
             />
             <Field
               ref={passwordInput}
-              label="Password"
+              label={t('signIn.passwordLabel')}
               type="password"
               autoComplete="current-password"
               error={errors.password}
@@ -120,18 +124,18 @@ export function SignInPage({
               }}
             />
             <Checkbox
-              label="Keep me signed in"
+              label={t('signIn.keepSignedInLabel')}
               checked={keepSignedIn}
               onChange={(event) => {
                 setKeepSignedIn(event.target.checked);
               }}
             />
             <Button type="submit" variant="primary">
-              {isBusy ? 'Signing in…' : 'Sign in'}
+              {isBusy ? t('signIn.submitButtonWhileBusy') : t('signIn.submitButton')}
             </Button>
           </form>
           <ProviderSignIn provider={options.provider} keepSignedIn={keepSignedIn} />
-          <p className="entry-help">Forgotten your password? Ask your admin to reset it.</p>
+          <p className="entry-help">{t('signIn.forgottenPasswordText')}</p>
         </>
       )}
     </EntryPage>

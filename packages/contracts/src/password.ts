@@ -6,27 +6,31 @@ export const passwordLimits = { min: 12, max: 128 } as const;
 const lengthOf = (text: string) => Array.from(text).length;
 
 /**
- * The rule in "Passwords" in `docs/spec/02-web-functional.md`, one requirement at a time. The labels
- * are for a form's list. `maxLength` is met by nearly every password, so a form need only show it when
+ * The rule in "Passwords" in `docs/spec/02-web-functional.md`, one requirement at a time. An app
+ * has its own wording for each `id`. The messages here are for developers. `maxLength` is met by nearly every password, so a form need only show it when
  * it isn't.
  */
 export const passwordRequirements = [
   {
     id: 'minLength',
-    label: `At least ${String(passwordLimits.min)} characters`,
+    message: `At least ${String(passwordLimits.min)} characters`,
     isMet: (text: string) => lengthOf(text) >= passwordLimits.min,
   },
   {
     id: 'maxLength',
-    label: `${String(passwordLimits.max)} characters or fewer`,
+    message: `${String(passwordLimits.max)} characters or fewer`,
     isMet: (text: string) => lengthOf(text) <= passwordLimits.max,
   },
-  { id: 'capitalLetter', label: 'A capital letter', isMet: (text: string) => /\p{Lu}/u.test(text) },
-  { id: 'smallLetter', label: 'A small letter', isMet: (text: string) => /\p{Ll}/u.test(text) },
-  { id: 'number', label: 'A number', isMet: (text: string) => /\p{N}/u.test(text) },
+  {
+    id: 'capitalLetter',
+    message: 'A capital letter',
+    isMet: (text: string) => /\p{Lu}/u.test(text),
+  },
+  { id: 'smallLetter', message: 'A small letter', isMet: (text: string) => /\p{Ll}/u.test(text) },
+  { id: 'number', message: 'A number', isMet: (text: string) => /\p{N}/u.test(text) },
   {
     id: 'symbol',
-    label: 'A symbol, such as ! or ?',
+    message: 'A symbol, such as ! or ?',
     // Anything else that can be typed, including a space. An accent stored as a character of its own
     // belongs to its letter, and control and invisible characters are nothing a person would count.
     isMet: (text: string) => /[^\p{L}\p{M}\p{N}\p{Cc}\p{Cf}\p{Cs}]/u.test(text),
@@ -49,8 +53,14 @@ export function checkPassword(text: string): Record<PasswordRequirement, boolean
 export const password = z
   .string()
   .superRefine((text, context) => {
-    for (const { label, isMet } of passwordRequirements) {
-      if (!isMet(text)) context.addIssue({ code: 'custom', message: `Needed: ${label}` });
+    for (const { id, message, isMet } of passwordRequirements) {
+      if (!isMet(text)) {
+        context.addIssue({
+          code: 'custom',
+          message: `Needed: ${message}`,
+          params: { requirement: id },
+        });
+      }
     }
   })
   .meta({

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './Button.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -19,11 +20,12 @@ export function EmptyState({ title, children, action }: EmptyStateProps) {
   );
 }
 
-export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="state" role="status">
       <span className="spinner" />
-      <p>{label}</p>
+      <p>{label ?? t('common.loadingStatus')}</p>
     </div>
   );
 }
@@ -35,12 +37,13 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({ title, children, onRetry }: ErrorStateProps) {
+  const { t } = useTranslation();
   return (
     <div className="state state-error" role="alert">
       <Icon name="attention" />
       <h2>{title}</h2>
       {children && <p>{children}</p>}
-      {onRetry && <Button onClick={onRetry}>Try again</Button>}
+      {onRetry && <Button onClick={onRetry}>{t('common.tryAgainButton')}</Button>}
     </div>
   );
 }

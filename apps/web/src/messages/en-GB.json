@@ -1,0 +1,272 @@
+{
+  "logo": {
+    "screenReaderLabel": "Cleffolio"
+  },
+  "browserTab": {
+    "title": "{{pageTitle}} · Cleffolio"
+  },
+  "common": {
+    "dismissNoticeButtonLabel": "Dismiss: {{noticeTitle}}",
+    "loadingStatus": "Loading…",
+    "signOutButton": "Sign out",
+    "tryAgainButton": "Try again"
+  },
+  "shell": {
+    "skipToContentLink": "Skip to content",
+    "backToMoreLinkLabel": "Back to More"
+  },
+  "menu": {
+    "screenReaderLabel": "Main"
+  },
+  "sideMenu": {
+    "myLibraryLink": "My library",
+    "householdLink": "Household",
+    "practiceLink": "Practice",
+    "booksLink": "Books",
+    "moreLink": "More",
+    "savedSearchesHeading": "Saved searches",
+    "noSavedSearchesText": "None yet",
+    "adminLink": "Admin",
+    "settingsLink": "Settings"
+  },
+  "bottomMenu": {
+    "libraryLink": "Library",
+    "householdLink": "Household",
+    "practiceLink": "Practice",
+    "moreLink": "More"
+  },
+  "library": {
+    "pageTitle": "My library",
+    "emptyTitle": "No music yet",
+    "emptyText": "Your sheet music and tabs will appear here."
+  },
+  "household": {
+    "pageTitle": "Household library",
+    "emptyTitle": "Nothing here yet",
+    "emptyText": "Music shared with everyone in the household will appear here."
+  },
+  "practice": {
+    "pageTitle": "Practice",
+    "emptyTitle": "No practice yet",
+    "emptyText": "Your practice history will appear here."
+  },
+  "books": {
+    "pageTitle": "Books",
+    "emptyTitle": "No books yet",
+    "emptyText": "Your printed books and lesson sheets will appear here."
+  },
+  "more": {
+    "pageTitle": "More",
+    "savedSearchesHeading": "Saved searches",
+    "noSavedSearchesTitle": "None yet",
+    "noSavedSearchesText": "Searches you save will appear here",
+    "booksLink": "Books",
+    "booksLinkDetail": "Printed books and lesson sheets",
+    "youHeading": "You",
+    "settingsLink": "Settings",
+    "settingsLinkDetail": "Display, practice, tags and account",
+    "adminLink": "Admin",
+    "adminLinkDetail": "Users, lists and backups"
+  },
+  "settings": {
+    "pageTitle": "Settings",
+    "emptyTitle": "No settings yet",
+    "emptyText": "There is nothing to change at the moment."
+  },
+  "admin": {
+    "pageTitle": "Admin",
+    "emptyTitle": "Nothing to manage yet",
+    "emptyText": "Users and backups will appear here."
+  },
+  "notFound": {
+    "pageTitle": "Page not found",
+    "explanationTitle": "There is nothing at this address",
+    "explanationText": "The link may be wrong, or the page may have been removed.",
+    "goToLibraryButton": "Go to my library"
+  },
+  "brokenPage": {
+    "pageTitle": "Something went wrong",
+    "errorTitle": "This page couldn’t be shown",
+    "errorText": "Try again. If it keeps happening, go to another page from the menu."
+  },
+  "loading": {
+    "pageTitle": "Loading"
+  },
+  "entry": {
+    "orDivider": "or",
+    "continueWithProviderButton": "Continue with {{providerName}}",
+    "httpsNeededTitle": "A secure connection is needed",
+    "httpsNeededProblemText": "This address starts with http://, so others on the network could read your password. Open Cleffolio at its https:// address instead.",
+    "httpsNeededSolutionText": "If it doesn’t have one, whoever looks after Cleffolio can set up HTTPS or, on a network they trust, turn on ALLOW_HTTP."
+  },
+  "signIn": {
+    "pageTitle": "Sign in",
+    "introText": "Use the account your admin set up for you.",
+    "usernameLabel": "Username",
+    "usernameMissingError": "Enter your username",
+    "passwordLabel": "Password",
+    "passwordMissingError": "Enter your password",
+    "keepSignedInLabel": "Keep me signed in",
+    "submitButton": "Sign in",
+    "submitButtonWhileBusy": "Signing in…",
+    "forgottenPasswordText": "Forgotten your password? Ask your admin to reset it."
+  },
+  "signInReasonNotices": {
+    "session_ended": {
+      "title": "You have been signed out",
+      "text": "Sign in again to carry on."
+    },
+    "already_set_up": {
+      "title": "Cleffolio is already set up",
+      "text": "Sign in with your account."
+    },
+    "cookie_refused": {
+      "title": "Your browser didn’t keep you signed in",
+      "text": "Open Cleffolio at its https:// address, and allow cookies for it. Then sign in again."
+    }
+  },
+  "setUp": {
+    "pageTitle": "Set up your library",
+    "introText": "Create the first account. It will be the admin, who adds everyone else.",
+    "usernameLabel": "Username",
+    "emailLabel": "Email",
+    "emailPlaceholder": "Optional",
+    "passwordLabel": "Password",
+    "repeatPasswordLabel": "Repeat password",
+    "submitButton": "Create admin account",
+    "submitButtonWhileBusy": "Creating account…"
+  },
+  "waiting": {
+    "pageTitle": "Nearly there",
+    "introText": "You signed in as {{emailOrUsername}}.",
+    "explanationText": "An admin needs to approve your account before you can use the library. Let them know you’re waiting, then check again.",
+    "stillWaitingTitle": "Not approved yet",
+    "stillWaitingText": "Your account is still waiting for an admin.",
+    "checkAgainButton": "Check again",
+    "checkAgainButtonWhileBusy": "Checking…",
+    "useDifferentAccountButton": "Use a different account"
+  },
+  "chooseOwnPassword": {
+    "pageTitle": "Choose your own password",
+    "introText": "You signed in as {{username}} with a temporary password. Replace it to carry on.",
+    "temporaryPasswordLabel": "Temporary password",
+    "temporaryPasswordMissingError": "Enter your temporary password",
+    "temporaryPasswordWrongError": "This isn’t your temporary password",
+    "newPasswordLabel": "New password",
+    "newPasswordUnchangedError": "Choose one that is different from the temporary password",
+    "repeatNewPasswordLabel": "Repeat new password",
+    "submitButton": "Change password",
+    "submitButtonWhileBusy": "Changing password…"
+  },
+  "newPassword": {
+    "requirementList": {
+      "minLength_one": "At least {{count, number}} character",
+      "minLength_other": "At least {{count, number}} characters",
+      "maxLength_one": "{{count, number}} character or fewer",
+      "maxLength_other": "{{count, number}} characters or fewer",
+      "capitalLetter": "A capital letter",
+      "smallLetter": "A small letter",
+      "number": "A number",
+      "symbol": "A symbol, such as ! or ?"
+    },
+    "requirementMetStatus": "Done",
+    "requirementNotMetStatus": "Needed",
+    "repeatedDifferentlyError": "The two passwords are different"
+  },
+  "problemNotices": {
+    "unreachable": {
+      "title": "Cleffolio can’t be reached",
+      "text": "Check that this device is on the right network and that the server is running, then try again."
+    },
+    "wrong_credentials": {
+      "title": "The username or password is wrong",
+      "text": "Check both and try again."
+    },
+    "too_many_attempts": {
+      "title": "Too many failed attempts",
+      "text": "Wait 15 minutes, then try again."
+    },
+    "temporary_password_expired": {
+      "title": "Your temporary password has expired",
+      "text": "Ask your admin for a new one."
+    },
+    "provider_cancelled": {
+      "title": "Signing in was cancelled",
+      "text": "The sign-in provider didn’t let you in, or you stopped. Try again when you’re ready."
+    },
+    "provider_unreachable": {
+      "title": "The sign-in provider can’t be reached",
+      "text": "Try again in a few minutes. If it keeps happening, tell whoever looks after Cleffolio."
+    },
+    "provider_failed": {
+      "title": "Signing in through the provider didn’t work",
+      "text": "Try again. If it keeps happening, tell whoever looks after Cleffolio."
+    },
+    "provider_expired": {
+      "title": "Signing in wasn’t finished",
+      "text": "It took too long, or your browser didn’t keep the cookie it needs. Try again from here."
+    },
+    "email_in_use": {
+      "title": "Your email address already has an account",
+      "text": "Sign in to that account with its username and password, then link the provider in settings."
+    },
+    "account_disabled": {
+      "title": "Your account is turned off",
+      "text": "Ask your admin to turn it on again."
+    },
+    "other": {
+      "title": "Something went wrong",
+      "text": "Try again. If it keeps happening, tell whoever looks after Cleffolio."
+    }
+  },
+  "stillSignedInNotices": {
+    "provider_cancelled": {
+      "text": "You’re still signed in as {{displayName}}. To try again, sign out first."
+    },
+    "provider_unreachable": {
+      "text": "You’re still signed in as {{displayName}}. To try again, wait a few minutes and sign out first. If it keeps happening, tell whoever looks after Cleffolio."
+    },
+    "provider_failed": {
+      "text": "You’re still signed in as {{displayName}}. To try again, sign out first. If it keeps happening, tell whoever looks after Cleffolio."
+    },
+    "provider_expired": {
+      "text": "You’re still signed in as {{displayName}}. To try again, sign out first."
+    },
+    "email_in_use": {
+      "text": "You’re still signed in as {{displayName}}. If that is the account with your email address, link the provider in settings. If not, sign out, sign in to the one that is, and link it there."
+    },
+    "account_disabled": {
+      "text": "You’re still signed in as {{displayName}}. The account you chose at the provider is the one that is off. Ask your admin to turn it on again."
+    }
+  },
+  "fieldErrors": {
+    "empty": "Must not be empty",
+    "too_short_one": "Must be at least {{count, number}} character",
+    "too_short_other": "Must be at least {{count, number}} characters",
+    "too_long_one": "Must be {{count, number}} character or fewer",
+    "too_long_other": "Must be {{count, number}} characters or fewer",
+    "has_line_breaks": "Must not contain line breaks or control characters",
+    "has_control_characters": "Must not contain control characters other than line breaks and tabs",
+    "not_username_characters": "Must contain only letters a to z, numbers, \".\", \"_\" and \"-\"",
+    "not_an_email_address": "Must be a valid email address",
+    "not_whole_seconds": "Must be a whole number of seconds",
+    "practice_too_short_one": "Must be at least {{count, number}} minute",
+    "practice_too_short_other": "Must be at least {{count, number}} minutes",
+    "practice_too_long_one": "Must be {{count, number}} hour or less",
+    "practice_too_long_other": "Must be {{count, number}} hours or less",
+    "not_a_whole_rating": "Must be a whole number",
+    "rating_too_low_one": "Must be at least {{count, number}}",
+    "rating_too_low_other": "Must be at least {{count, number}}",
+    "rating_too_high_one": "Must be {{count, number}} or less",
+    "rating_too_high_other": "Must be {{count, number}} or less"
+  },
+  "scoreErrors": {
+    "unreadable": "This file could not be read as a score.",
+    "engine_unavailable": "Part of the score viewer could not be loaded. Check your connection and try again.",
+    "cannot_draw": "This score could not be drawn.",
+    "bars_disagree": "The bars that are drawn and the bars that are played do not match.",
+    "notes_disagree": "This score can be read but not played, because its written notes and their timing do not match.",
+    "cannot_play": "This score could not be prepared for playing.",
+    "sounds_unavailable": "The instrument sounds could not be loaded."
+  }
+}

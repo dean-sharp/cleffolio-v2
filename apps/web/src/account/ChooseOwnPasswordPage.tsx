@@ -1,5 +1,6 @@
 import { changePassword } from '@cleffolio/api-client';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ask, codeOf } from '../api.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
@@ -11,6 +12,7 @@ import { useSession } from './session.ts';
 
 /** For someone who signed in with a temporary password. The only other way on is to sign out. */
 export function ChooseOwnPasswordPage() {
+  const { t } = useTranslation();
   const { user, refresh, updateUser, signOut } = useSession();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState(noPassword);
@@ -24,7 +26,7 @@ export function ChooseOwnPasswordPage() {
     if (isBusy) return;
     setProblem(undefined);
     if (currentPassword === '') {
-      setErrors({ current: 'Enter your temporary password' });
+      setErrors({ current: t('chooseOwnPassword.temporaryPasswordMissingError') });
       currentInput.current?.focus();
       return;
     }
@@ -39,11 +41,11 @@ export function ChooseOwnPasswordPage() {
     }
     switch (codeOf(response)) {
       case 'wrong_password':
-        setErrors({ current: 'This isn’t your temporary password' });
+        setErrors({ current: t('chooseOwnPassword.temporaryPasswordWrongError') });
         currentInput.current?.focus();
         break;
       case 'password_unchanged':
-        setErrors({ new: 'Choose one that is different from the temporary password' });
+        setErrors({ new: t('chooseOwnPassword.newPasswordUnchangedError') });
         newInput.current?.focus();
         break;
       case 'unauthenticated':
@@ -57,8 +59,8 @@ export function ChooseOwnPasswordPage() {
 
   return (
     <EntryPage
-      title="Choose your own password"
-      intro={`You signed in as ${user.username} with a temporary password. Replace it to carry on.`}
+      title={t('chooseOwnPassword.pageTitle')}
+      intro={t('chooseOwnPassword.introText', { username: user.username })}
     >
       <RefusedSignInNotice />
       {problem && <ProblemNotice problem={problem} />}
@@ -74,7 +76,7 @@ export function ChooseOwnPasswordPage() {
         <input type="text" autoComplete="username" value={user.username} readOnly hidden />
         <Field
           ref={currentInput}
-          label="Temporary password"
+          label={t('chooseOwnPassword.temporaryPasswordLabel')}
           type="password"
           autoComplete="current-password"
           error={errors.current}
@@ -85,21 +87,23 @@ export function ChooseOwnPasswordPage() {
         />
         <NewPasswordFields
           ref={newInput}
-          label="New password"
-          repeatLabel="Repeat new password"
+          label={t('chooseOwnPassword.newPasswordLabel')}
+          repeatLabel={t('chooseOwnPassword.repeatNewPasswordLabel')}
           error={errors.new}
           value={password}
           onChange={setPassword}
         />
         <Button type="submit" variant="primary" disabled={!isReady(password)}>
-          {isBusy ? 'Changing password…' : 'Change password'}
+          {isBusy
+            ? t('chooseOwnPassword.submitButtonWhileBusy')
+            : t('chooseOwnPassword.submitButton')}
         </Button>
         <Button
           onClick={() => {
             void signOut().then(setProblem);
           }}
         >
-          Sign out
+          {t('common.signOutButton')}
         </Button>
       </form>
     </EntryPage>

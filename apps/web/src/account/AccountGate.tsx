@@ -1,12 +1,13 @@
 import { providerSignInProblem, type CurrentUser } from '@cleffolio/contracts';
 import { signOut as sendSignOut } from '@cleffolio/api-client';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ask } from '../api.ts';
 import { Button } from '../components/Button.tsx';
 import { ChooseOwnPasswordPage } from './ChooseOwnPasswordPage.tsx';
 import { EntryPage, LoadingPage } from './EntryPage.tsx';
-import { describeProblem, problemOf } from './problems.tsx';
+import { problemOf } from './problems.tsx';
 import {
   findProviderProblem,
   findSession,
@@ -25,6 +26,7 @@ import { WaitingPage } from './WaitingPage.tsx';
  * address stays the same, so afterwards they are on the page they asked for.
  */
 export function AccountGate() {
+  const { t } = useTranslation();
   const [state, setState] = useState<SessionState>({ step: 'loading' });
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -131,9 +133,12 @@ export function AccountGate() {
 
   if (state.step === 'loading') return <LoadingPage />;
   if (state.step === 'failed') {
-    const { title, text } = describeProblem(state.problem);
+    const { problem } = state;
     return (
-      <EntryPage title={title} intro={text}>
+      <EntryPage
+        title={t(`problemNotices.${problem}.title`)}
+        intro={t(`problemNotices.${problem}.text`)}
+      >
         <Button
           variant="primary"
           onClick={() => {
@@ -141,7 +146,7 @@ export function AccountGate() {
             void refresh();
           }}
         >
-          Try again
+          {t('common.tryAgainButton')}
         </Button>
       </EntryPage>
     );

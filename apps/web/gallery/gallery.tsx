@@ -10,6 +10,7 @@ import { Logo } from '../src/components/Logo.tsx';
 import { Notice } from '../src/components/Notice.tsx';
 import { SegmentedControl } from '../src/components/SegmentedControl.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../src/components/states.tsx';
+import '../src/messages/index.ts';
 import '../src/styles/index.css';
 import './gallery.css';
 

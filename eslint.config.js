@@ -3,6 +3,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 import { importBoundaries } from './tools/eslint/import-boundaries.ts';
+import { messageValues } from './tools/eslint/message-values.ts';
+import { typedWording } from './tools/eslint/typed-wording.ts';
 
 export default defineConfig(
   globalIgnores([
@@ -20,7 +22,15 @@ export default defineConfig(
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
-    plugins: { cleffolio: { rules: { 'import-boundaries': importBoundaries } } },
+    plugins: {
+      cleffolio: {
+        rules: {
+          'import-boundaries': importBoundaries,
+          'message-values': messageValues,
+          'typed-wording': typedWording,
+        },
+      },
+    },
     rules: { 'cleffolio/import-boundaries': 'error' },
   },
   {
@@ -55,5 +65,23 @@ export default defineConfig(
   {
     files: ['apps/web/**'],
     extends: [reactHooks.configs.flat.recommended],
+  },
+  {
+    // Not the gallery, which has made-up content and isn't in the built app.
+    files: ['apps/web/src/**'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'cleffolio/message-values': 'error',
+      'cleffolio/typed-wording': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(MemberExpression[property.name="message"], ObjectPattern > Property[key.name="message"])',
+          message:
+            'The messages of the API and the packages are for developers. Choose the app’s own message by their code or reason.',
+        },
+      ],
+    },
   },
 );

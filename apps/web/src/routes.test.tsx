@@ -7,6 +7,7 @@ import {
   withoutProviderProblem,
   type Session,
 } from './account/session.ts';
+import './messages/index.ts';
 import { appRoutes, routes } from './routes.tsx';
 
 const session: Session = {

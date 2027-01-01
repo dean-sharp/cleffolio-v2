@@ -1,7 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
 
 test.use({ baseURL: builtAppUrl });
+
+const publicFolder = path.join(import.meta.dirname, '../apps/api/public');
 
 test('the API serves the web app, and a link still works after a refresh', async ({ page }) => {
   await page.goto('/');
@@ -37,4 +41,17 @@ test('the API’s documentation opens, and asks other sites for nothing', async 
   await page.goto('/api/docs');
   await expect(page.getByText('/api/health/ready', { exact: true })).toBeVisible();
   expect(elsewhere).toEqual([]);
+});
+
+test('the test language is not in the built app', async ({ page }) => {
+  await page.goto('/?testLanguage=on');
+  await expect(page.getByRole('heading', { name: 'My library' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+  const files = readdirSync(publicFolder, { recursive: true, encoding: 'utf8' }).filter((file) =>
+    file.endsWith('.js'),
+  );
+  const scripts = files.map((file) => readFileSync(path.join(publicFolder, file), 'utf8')).join();
+  // So that this fails if the files aren't the app's.
+  expect(scripts).toContain('Set up your library');
+  expect(scripts).not.toMatch(/testLanguage|en-XA/);
 });

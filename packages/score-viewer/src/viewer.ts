@@ -27,7 +27,9 @@ export interface ScoreAssets {
 }
 
 export interface ScoreLoadError {
+  /** What an app chooses its own message by. */
   code: keyof typeof ERROR_MESSAGES;
+  /** For developers, in English. Not for an app to show. */
   message: string;
 }
 

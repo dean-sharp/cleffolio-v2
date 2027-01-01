@@ -52,3 +52,28 @@ The data stays when the container is rebuilt. It is in a Docker volume whose nam
 4. Optional: to run the database tests on PostgreSQL as well, see [packages/db](../packages/db/README.md#testing-on-postgresql).
 
 Run `pnpm check` to see that it all works.
+
+## Wording
+Everything the web app says is in `apps/web/src/messages/en-GB.json`, grouped by screen. That includes errors, labels and text for screen readers. Lint refuses wording that is typed into a screen.
+
+### Adding a message
+1. Add it to the group of its screen in `en-GB.json`. Its name says where and how it is used, because that is all a translator sees: `signIn.passwordLabel`, `waiting.checkAgainButton`. Names have only letters and `_`.
+2. Use it by that name:
+   ```tsx
+   const { t } = useTranslation();
+   return <Field label={t('signIn.passwordLabel')} />;
+   ```
+
+- **A name or other value** goes in a gap: `"introText": "You signed in as {{username}} with a temporary password."`, then `t('chooseOwnPassword.introText', { username })`. Never join a sentence from pieces, because other languages put them in another order.
+- **A number** is written `{{count, number}}`, which formats it for the language.
+- **Plurals** have one message for each form, and take a `count`. English has `_one` and `_other`. Use the name without the ending: `t('fieldErrors.too_short', { count })`.
+- **Dates and numbers outside a message** use `formatDate` and `formatNumber` in `apps/web/src/messages/formats.ts`.
+- **Errors from the API, `contracts` and `score-viewer`** come with a code or reason. Add a message for it under `problemNotices`, `fieldErrors` or `scoreErrors`. Their own messages are for developers, so lint refuses to read `.message` in the web app.
+- **A link inside a sentence** needs `<Trans>` from `react-i18next`. Nothing uses it yet, and lint refuses it until `tools/eslint/message-values.ts` can check its values.
+
+`pnpm check` fails if a name doesn't exist, a value is left out, or a messages file isn't valid. Another language is a file beside `en-GB.json`, such as `fr.json`. It may lack messages, which then show in English, but can't have any that English doesn't. The app only loads `en-GB.json` so far.
+
+### The test language
+A made-up language with longer words and an accent on every letter shows what isn't a message yet, and what doesn't fit. While `pnpm dev` is running, open http://localhost:5173/?testLanguage=on. It stays on in that tab until you open `?testLanguage=off`. It is made from `en-GB.json`, so there is nothing to update, and it isn't in the built app.
+
+`e2e/test-language.spec.ts` opens every screen with it in all three layouts. Add each new screen there, with its errors and other states.

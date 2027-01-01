@@ -57,6 +57,6 @@ test.each([
   expect(checkPassword(text)).toEqual({ ...all, ...unmet });
   // The schema and the list a form shows can't disagree.
   expect(messages(text)).toEqual(
-    passwordRequirements.filter(({ id }) => id in unmet).map(({ label }) => `Needed: ${label}`),
+    passwordRequirements.filter(({ id }) => id in unmet).map(({ message }) => `Needed: ${message}`),
   );
 });
