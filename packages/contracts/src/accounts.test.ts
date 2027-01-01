@@ -96,7 +96,7 @@ test.each<[string, object]>([
     {
       ...change,
       ...ready,
-      409: 'wrong_password sign_in_again email_taken',
+      409: 'wrong_password provider_account email_taken',
       429: 'too_many_attempts',
       ...fault,
     },
@@ -108,17 +108,7 @@ test.each<[string, object]>([
       ...signedIn,
       // Not `password_change_required`, because this is how to change it.
       403: 'csrf_failed account_pending',
-      409: 'wrong_password sign_in_again password_unchanged temporary_password_expired',
-      429: 'too_many_attempts',
-      ...fault,
-    },
-  ],
-  [
-    'POST /api/v1/me/provider/unlink',
-    {
-      ...change,
-      ...ready,
-      409: 'wrong_password provider_not_linked last_sign_in_method',
+      409: 'wrong_password provider_account password_unchanged temporary_password_expired',
       429: 'too_many_attempts',
       ...fault,
     },
@@ -144,7 +134,7 @@ test.each<[string, object]>([
 ])('%s lists every error it can send', (name, errors) => {
   const route = routes.find(({ method, url }) => `${method} ${url}` === name);
   expect(route && errorsOf(route)).toEqual(errors);
-  expect(routes).toHaveLength(20);
+  expect(routes).toHaveLength(19);
 });
 
 test('no response has a place for a password, a hash or a token', () => {
@@ -285,8 +275,15 @@ describe('requests', () => {
   });
 
   test('an email is removed by sending it empty, not by leaving it out', () => {
-    expect(changeEmail.parse({ email: '' })).toEqual({ email: null });
-    expect(changeEmail.parse({ email: null })).toEqual({ email: null });
+    const currentPassword = 'x';
+    expect(changeEmail.parse({ email: '', currentPassword })).toEqual({
+      email: null,
+      currentPassword,
+    });
+    expect(changeEmail.parse({ email: null, currentPassword })).toEqual({
+      email: null,
+      currentPassword,
+    });
     expect(changeEmail.parse({ email: 'anna@example.com', currentPassword: 'x' })).toEqual({
       email: 'anna@example.com',
       currentPassword: 'x',

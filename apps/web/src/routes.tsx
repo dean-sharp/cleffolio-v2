@@ -9,8 +9,8 @@ import {
   LibraryPage,
   NotFoundPage,
   PracticePage,
-  SettingsPage,
 } from './pages/placeholders.tsx';
+import { SettingsPage } from './settings/SettingsPage.tsx';
 import { Shell } from './shell/Shell.tsx';
 
 /** The app itself, for someone who is signed in. */

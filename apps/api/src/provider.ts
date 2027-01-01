@@ -90,11 +90,11 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
       return { address: address.href, state, nonce, codeVerifier };
     },
 
-    /**
-     * Who came back, from the query they came back with. Throws if anything about it is wrong. The
-     * rest of what the provider knows takes another request, so it is only asked for when needed.
-     */
-    async finish(query: string, { state, nonce, codeVerifier }: Challenge) {
+    /** Who came back, from the query they came back with. Throws if anything about it is wrong. */
+    async finish(
+      query: string,
+      { state, nonce, codeVerifier }: Challenge,
+    ): Promise<ProviderPerson> {
       const configuration = await discover();
       const address = new URL(callback);
       address.search = query;
@@ -107,23 +107,17 @@ export function createProvider({ issuer, clientId, clientSecret, appUrl }: Provi
       const claims = tokens.claims();
       if (!claims) throw new Error('The provider sent no ID token');
 
+      // Many providers leave these out of the ID token, as the standard allows.
+      const more: Claims = configuration.serverMetadata().userinfo_endpoint
+        ? await fetchUserInfo(configuration, tokens.access_token, claims.sub)
+        : {};
       return {
         issuer: claims.iss,
         subject: claims.sub,
-        async describe(): Promise<ProviderPerson> {
-          // Many providers leave these out of the ID token, as the standard allows.
-          const more: Claims = configuration.serverMetadata().userinfo_endpoint
-            ? await fetchUserInfo(configuration, tokens.access_token, claims.sub)
-            : {};
-          return {
-            issuer: claims.iss,
-            subject: claims.sub,
-            // The address and whether it is verified have to come from the same place.
-            verifiedEmail: verifiedEmailOf(claims) ?? verifiedEmailOf(more),
-            username: textOf(claims.preferred_username) ?? textOf(more.preferred_username),
-            name: textOf(claims.name) ?? textOf(more.name),
-          };
-        },
+        // The address and whether it is verified have to come from the same place.
+        verifiedEmail: verifiedEmailOf(claims) ?? verifiedEmailOf(more),
+        username: textOf(claims.preferred_username) ?? textOf(more.preferred_username),
+        name: textOf(claims.name) ?? textOf(more.name),
       };
     },
   };

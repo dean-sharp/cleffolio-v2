@@ -86,6 +86,7 @@ test('Swagger UI is at /api/docs, and loads nothing from other sites', async () 
     '/api/v1/auth/provider',
     '/api/v1/auth/provider/callback',
     '/api/v1/me',
+    '/api/v1/me/email',
     '/api/v1/me/password',
     '/api/v1/admin/users',
     '/api/v1/admin/users/{userId}',

@@ -100,6 +100,13 @@
   margin-top: 20px;
 }
 
+/* A notice about signing out comes below the button, where it is seen without scrolling back. */
+.more-end {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
 @media (width >= 600px) {
   .shell-main {
     padding: 24px 32px;

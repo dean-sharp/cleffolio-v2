@@ -1,6 +1,14 @@
 import { providerSignInProblem, type CurrentUser } from '@cleffolio/contracts';
 import { signOut as sendSignOut } from '@cleffolio/api-client';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { ask } from '../api.ts';
@@ -101,9 +109,20 @@ export function AccountGate() {
     hasSeenOtherScreen.current = !isInApp;
   }, [state.step, isInApp]);
 
+  // The screens for nobody in particular match the device.
+  const theme = state.step === 'signed-in' ? state.user.theme : 'device';
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   const updateUser = useCallback((user: CurrentUser) => {
     latest.current += 1;
-    setState({ step: 'signed-in', user });
+    // Not after signing out, which a slow answer would undo.
+    setState((current) =>
+      current.step === 'signed-in' && current.user.id === user.id
+        ? { step: 'signed-in', user }
+        : current,
+    );
   }, []);
 
   const dismissRefusedSignIn = useCallback(() => {

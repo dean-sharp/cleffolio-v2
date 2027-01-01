@@ -98,7 +98,7 @@ export const providerSignInProblem = z.enum([
   'provider_failed',
   /** It took too long, or the browser lost the cookie that remembers what it started. */
   'provider_expired',
-  /** Another account uses the address. They sign in to that one and link the provider in settings. */
+  /** Another account uses the address. They sign in to that one with its password. */
   'email_in_use',
   'account_disabled',
 ]);

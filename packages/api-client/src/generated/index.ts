@@ -861,9 +861,426 @@ export type GetCurrentUser500 = {
   message: string;
 };
 
+export type UpdateCurrentUserBodyTheme = typeof UpdateCurrentUserBodyTheme[keyof typeof UpdateCurrentUserBodyTheme];
+
+
+export const UpdateCurrentUserBodyTheme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type UpdateCurrentUserBody = {
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName?: string;
+  theme?: UpdateCurrentUserBodyTheme;
+};
+
+export type UpdateCurrentUser200Role = typeof UpdateCurrentUser200Role[keyof typeof UpdateCurrentUser200Role];
+
+
+export const UpdateCurrentUser200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type UpdateCurrentUser200Status = typeof UpdateCurrentUser200Status[keyof typeof UpdateCurrentUser200Status];
+
+
+export const UpdateCurrentUser200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type UpdateCurrentUser200SignInMethodsItem = typeof UpdateCurrentUser200SignInMethodsItem[keyof typeof UpdateCurrentUser200SignInMethodsItem];
+
+
+export const UpdateCurrentUser200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type UpdateCurrentUser200Theme = typeof UpdateCurrentUser200Theme[keyof typeof UpdateCurrentUser200Theme];
+
+
+export const UpdateCurrentUser200Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type UpdateCurrentUser200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: UpdateCurrentUser200Role;
+  status: UpdateCurrentUser200Status;
+  /** The ways this user can sign in. */
+  signInMethods: UpdateCurrentUser200SignInMethodsItem[];
+  theme: UpdateCurrentUser200Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type UpdateCurrentUser400Code = typeof UpdateCurrentUser400Code[keyof typeof UpdateCurrentUser400Code];
+
+
+export const UpdateCurrentUser400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type UpdateCurrentUser400IssuesItemIn = typeof UpdateCurrentUser400IssuesItemIn[keyof typeof UpdateCurrentUser400IssuesItemIn];
+
+
+export const UpdateCurrentUser400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type UpdateCurrentUser400IssuesItem = {
+  in: UpdateCurrentUser400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type UpdateCurrentUser400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: UpdateCurrentUser400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: UpdateCurrentUser400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type UpdateCurrentUser401Code = typeof UpdateCurrentUser401Code[keyof typeof UpdateCurrentUser401Code];
+
+
+export const UpdateCurrentUser401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type UpdateCurrentUser401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: UpdateCurrentUser401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type UpdateCurrentUser403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type UpdateCurrentUser413Code = typeof UpdateCurrentUser413Code[keyof typeof UpdateCurrentUser413Code];
+
+
+export const UpdateCurrentUser413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type UpdateCurrentUser413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: UpdateCurrentUser413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type UpdateCurrentUser415Code = typeof UpdateCurrentUser415Code[keyof typeof UpdateCurrentUser415Code];
+
+
+export const UpdateCurrentUser415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type UpdateCurrentUser415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: UpdateCurrentUser415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type UpdateCurrentUser500Code = typeof UpdateCurrentUser500Code[keyof typeof UpdateCurrentUser500Code];
+
+
+export const UpdateCurrentUser500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type UpdateCurrentUser500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: UpdateCurrentUser500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangeEmailBody = {
+  email: string | null;
+  currentPassword: string;
+};
+
+export type ChangeEmail200Role = typeof ChangeEmail200Role[keyof typeof ChangeEmail200Role];
+
+
+export const ChangeEmail200Role = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type ChangeEmail200Status = typeof ChangeEmail200Status[keyof typeof ChangeEmail200Status];
+
+
+export const ChangeEmail200Status = {
+  active: 'active',
+  pending: 'pending',
+  disabled: 'disabled',
+} as const;
+
+export type ChangeEmail200SignInMethodsItem = typeof ChangeEmail200SignInMethodsItem[keyof typeof ChangeEmail200SignInMethodsItem];
+
+
+export const ChangeEmail200SignInMethodsItem = {
+  password: 'password',
+  provider: 'provider',
+} as const;
+
+export type ChangeEmail200Theme = typeof ChangeEmail200Theme[keyof typeof ChangeEmail200Theme];
+
+
+export const ChangeEmail200Theme = {
+  device: 'device',
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type ChangeEmail200 = {
+  /** @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ */
+  id: string;
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @pattern ^[^\p{Cc}\p{Zl}\p{Zp}]*$
+     */
+  displayName: string;
+  email: string | null;
+  role: ChangeEmail200Role;
+  status: ChangeEmail200Status;
+  /** The ways this user can sign in. */
+  signInMethods: ChangeEmail200SignInMethodsItem[];
+  theme: ChangeEmail200Theme;
+  /** They signed in with a temporary password. Until they replace it, they can only do that, get this, and sign out. */
+  mustChangePassword: boolean;
+  /** Null if they have no password, or if it was set before this was recorded. */
+  passwordChangedAt: string | null;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail400Code = typeof ChangeEmail400Code[keyof typeof ChangeEmail400Code];
+
+
+export const ChangeEmail400Code = {
+  invalid_request: 'invalid_request',
+} as const;
+
+export type ChangeEmail400IssuesItemIn = typeof ChangeEmail400IssuesItemIn[keyof typeof ChangeEmail400IssuesItemIn];
+
+
+export const ChangeEmail400IssuesItemIn = {
+  params: 'params',
+  querystring: 'querystring',
+  headers: 'headers',
+  body: 'body',
+} as const;
+
+export type ChangeEmail400IssuesItem = {
+  in: ChangeEmail400IssuesItemIn;
+  /** The value that is wrong, such as `/title` or `/pages/0`. `/` is all of it. */
+  path: string;
+  message: string;
+};
+
+export type ChangeEmail400 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail400Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+  issues: ChangeEmail400IssuesItem[];
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail401Code = typeof ChangeEmail401Code[keyof typeof ChangeEmail401Code];
+
+
+export const ChangeEmail401Code = {
+  unauthenticated: 'unauthenticated',
+} as const;
+
+export type ChangeEmail401 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail401Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangeEmail403 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'csrf_failed';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'account_pending';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'password_change_required';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+export type ChangeEmail409 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'wrong_password';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'provider_account';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+} | {
+  /** Identifies the error. Stays the same between releases. */
+  code: 'email_taken';
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail413Code = typeof ChangeEmail413Code[keyof typeof ChangeEmail413Code];
+
+
+export const ChangeEmail413Code = {
+  body_too_large: 'body_too_large',
+} as const;
+
+export type ChangeEmail413 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail413Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail415Code = typeof ChangeEmail415Code[keyof typeof ChangeEmail415Code];
+
+
+export const ChangeEmail415Code = {
+  unsupported_media_type: 'unsupported_media_type',
+} as const;
+
+export type ChangeEmail415 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail415Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail429Code = typeof ChangeEmail429Code[keyof typeof ChangeEmail429Code];
+
+
+export const ChangeEmail429Code = {
+  too_many_attempts: 'too_many_attempts',
+} as const;
+
+export type ChangeEmail429 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail429Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
+/**
+ * Identifies the error. Stays the same between releases.
+ */
+export type ChangeEmail500Code = typeof ChangeEmail500Code[keyof typeof ChangeEmail500Code];
+
+
+export const ChangeEmail500Code = {
+  internal_error: 'internal_error',
+} as const;
+
+export type ChangeEmail500 = {
+  /** Identifies the error. Stays the same between releases. */
+  code: ChangeEmail500Code;
+  /** Explains the error to a person. The wording may change. */
+  message: string;
+};
+
 export type ChangePasswordBody = {
-  /** Needed if the user has a password. One who has none signs in through the provider again first. */
-  currentPassword?: string;
+  currentPassword: string;
   /**
      * Needs a capital letter, a small letter, a number and a symbol.
      * @minLength 12
@@ -1003,7 +1420,7 @@ export type ChangePassword409 = {
   message: string;
 } | {
   /** Identifies the error. Stays the same between releases. */
-  code: 'sign_in_again';
+  code: 'provider_account';
   /** Explains the error to a person. The wording may change. */
   message: string;
 } | {
@@ -3520,6 +3937,164 @@ export const getCurrentUser = async ( options?: RequestInit): Promise<getCurrent
 
 
 
+export type updateCurrentUserResponse200 = {
+  data: UpdateCurrentUser200
+  status: 200
+}
+
+export type updateCurrentUserResponse400 = {
+  data: UpdateCurrentUser400
+  status: 400
+}
+
+export type updateCurrentUserResponse401 = {
+  data: UpdateCurrentUser401
+  status: 401
+}
+
+export type updateCurrentUserResponse403 = {
+  data: UpdateCurrentUser403
+  status: 403
+}
+
+export type updateCurrentUserResponse413 = {
+  data: UpdateCurrentUser413
+  status: 413
+}
+
+export type updateCurrentUserResponse415 = {
+  data: UpdateCurrentUser415
+  status: 415
+}
+
+export type updateCurrentUserResponse500 = {
+  data: UpdateCurrentUser500
+  status: 500
+}
+
+export type updateCurrentUserResponseSuccess = (updateCurrentUserResponse200) & {
+  headers: Headers;
+};
+export type updateCurrentUserResponseError = (updateCurrentUserResponse400 | updateCurrentUserResponse401 | updateCurrentUserResponse403 | updateCurrentUserResponse413 | updateCurrentUserResponse415 | updateCurrentUserResponse500) & {
+  headers: Headers;
+};
+
+export type updateCurrentUserResponse = (updateCurrentUserResponseSuccess | updateCurrentUserResponseError)
+
+export const getUpdateCurrentUserUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * A field that is left out stays as it is.
+ * @summary Change your display name or theme
+ */
+export const updateCurrentUser = async (updateCurrentUserBody: UpdateCurrentUserBody, options?: RequestInit): Promise<updateCurrentUserResponse> => {
+
+  const res = await fetch(getUpdateCurrentUserUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', updateCurrentUserBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateCurrentUserResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateCurrentUserResponse
+}
+
+
+
+export type changeEmailResponse200 = {
+  data: ChangeEmail200
+  status: 200
+}
+
+export type changeEmailResponse400 = {
+  data: ChangeEmail400
+  status: 400
+}
+
+export type changeEmailResponse401 = {
+  data: ChangeEmail401
+  status: 401
+}
+
+export type changeEmailResponse403 = {
+  data: ChangeEmail403
+  status: 403
+}
+
+export type changeEmailResponse409 = {
+  data: ChangeEmail409
+  status: 409
+}
+
+export type changeEmailResponse413 = {
+  data: ChangeEmail413
+  status: 413
+}
+
+export type changeEmailResponse415 = {
+  data: ChangeEmail415
+  status: 415
+}
+
+export type changeEmailResponse429 = {
+  data: ChangeEmail429
+  status: 429
+}
+
+export type changeEmailResponse500 = {
+  data: ChangeEmail500
+  status: 500
+}
+
+export type changeEmailResponseSuccess = (changeEmailResponse200) & {
+  headers: Headers;
+};
+export type changeEmailResponseError = (changeEmailResponse400 | changeEmailResponse401 | changeEmailResponse403 | changeEmailResponse409 | changeEmailResponse413 | changeEmailResponse415 | changeEmailResponse429 | changeEmailResponse500) & {
+  headers: Headers;
+};
+
+export type changeEmailResponse = (changeEmailResponseSuccess | changeEmailResponseError)
+
+export const getChangeEmailUrl = () => {
+
+
+
+
+  return `/api/v1/me/email`
+}
+
+/**
+ * Only for a user with a password. The email address of the others comes from the sign-in provider.
+ * @summary Change or remove your email address
+ */
+export const changeEmail = async (changeEmailBody: ChangeEmailBody, options?: RequestInit): Promise<changeEmailResponse> => {
+
+  const res = await fetch(getChangeEmailUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', changeEmailBody, options?.headers)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changeEmailResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as changeEmailResponse
+}
+
+
+
 export type changePasswordResponse200 = {
   data: ChangePassword200
   status: 200
@@ -3584,7 +4159,7 @@ export const getChangePasswordUrl = () => {
 
 /**
  * Signs out your other sessions. This is how a temporary password is replaced, so it works for a user who has to do that. `temporary_password_expired` is only sent when the current password was right. An admin then has to set another.
- * @summary Change your password, or set a first one
+ * @summary Change your password
  */
 export const changePassword = async (changePasswordBody: ChangePasswordBody, options?: RequestInit): Promise<changePasswordResponse> => {
 

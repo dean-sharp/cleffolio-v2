@@ -92,7 +92,7 @@ test('someone who cancels is told so once, and can try again', async ({ page }) 
   await expect(titleOf(page)).toHaveText('Practice');
 });
 
-test('someone whose address has an account is told to link it, and can sign in to it', async ({
+test('someone whose address has an account is told to use its password, and can', async ({
   page,
 }) => {
   const provided = newPerson(allowedDomain);
@@ -102,7 +102,7 @@ test('someone whose address has an account is told to link it, and can sign in t
   await expect(titleOf(page)).toHaveText('Sign in');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Your email address already has an account');
-  await expect(alert).toContainText('link the provider in settings');
+  await expect(alert).toContainText('Sign in with that account’s username and password');
   await signIn(page, person.username, person.password);
   await expect(titleOf(page)).toHaveText('Books');
 });
@@ -154,7 +154,7 @@ test('someone who is refused while this browser is signed in is told, and who th
   await expect(alert).toHaveCount(0);
 });
 
-test('someone already signed in to the account with their address is told to link the provider', async ({
+test('someone already signed in to the account with their address is told how to sign in', async ({
   page,
   context,
 }) => {
@@ -172,7 +172,7 @@ test('someone already signed in to the account with their address is told to lin
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Your email address already has an account');
   await expect(alert).toContainText(
-    'You’re still signed in as Anna Berg. If that is the account with your email address, link the provider in settings.',
+    'You’re still signed in as Anna Berg. If that isn’t the account with your email address, sign out, then sign in with that account’s username and password.',
   );
 });
 

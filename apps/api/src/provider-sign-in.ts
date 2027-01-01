@@ -10,7 +10,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { ProviderConfig } from './config.ts';
-import { createProviderUser, findProviderUser } from './provider-accounts.ts';
+import { createProviderUser, findProviderUser, updateProviderEmail } from './provider-accounts.ts';
 import { createProvider, isCancelled, type Provider } from './provider.ts';
 import type { Sessions } from './sessions.ts';
 
@@ -94,11 +94,12 @@ export function addProviderRoutes(
     const person = await provider.finish(query, challenge);
     let user = await findProviderUser(database, person);
     if (!user) {
-      const created = await createProviderUser(database, await person.describe(), config.allowlist);
+      const created = await createProviderUser(database, person, config.allowlist);
       if (!created.ok) return created.error;
       user = created.user;
     }
     if (user.status === 'disabled') return 'account_disabled';
+    await updateProviderEmail(database, user, person);
     const isStarted = await sessions.start(request, reply, user, keepSignedIn);
     return isStarted ? undefined : 'provider_failed';
   }

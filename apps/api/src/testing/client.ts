@@ -58,7 +58,7 @@ export function createClient(
       send('POST', '/api/v1/auth/sign-in', { username, password: text, keepSignedIn }),
     signOut: () => send('POST', '/api/v1/auth/sign-out'),
     getMe: () => send('GET', '/api/v1/me'),
-    changePassword: (currentPassword: string | undefined, newPassword: string) =>
+    changePassword: (currentPassword: string, newPassword: string) =>
       send('POST', '/api/v1/me/password', { currentPassword, newPassword }),
     token: () => token ?? '',
     startedValue: () => startedValue,

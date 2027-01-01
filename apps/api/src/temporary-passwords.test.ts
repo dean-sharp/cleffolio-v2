@@ -143,7 +143,7 @@ describe('changing a password', () => {
     expect([pending.statusCode, pending.json()]).toMatchObject([403, { code: 'account_pending' }]);
 
     await database.users.update(id, { status: 'active', passwordHash: null });
-    const without = await client.changePassword(undefined, newPassword);
-    expect([without.statusCode, without.json()]).toMatchObject([409, { code: 'sign_in_again' }]);
+    const without = await client.changePassword(password, newPassword);
+    expect([without.statusCode, without.json()]).toMatchObject([409, { code: 'provider_account' }]);
   });
 });

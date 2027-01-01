@@ -64,7 +64,6 @@
     "noSavedSearchesText": "Searches you save will appear here",
     "booksLink": "Books",
     "booksLinkDetail": "Printed books and lesson sheets",
-    "youHeading": "You",
     "settingsLink": "Settings",
     "settingsLinkDetail": "Display, practice, tags and account",
     "adminLink": "Admin",
@@ -72,8 +71,60 @@
   },
   "settings": {
     "pageTitle": "Settings",
-    "emptyTitle": "No settings yet",
-    "emptyText": "There is nothing to change at the moment."
+    "displayHeading": "Display",
+    "themeLabel": "Theme",
+    "themeDevice": "Match device",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "accountHeading": "Account",
+    "changeButton": "Change",
+    "nameTitle": "Name",
+    "changeNameButtonLabel": "Change name",
+    "emailTitle": "Email",
+    "noEmailDetail": "None",
+    "changeEmailButtonLabel": "Change email",
+    "passwordTitle": "Password",
+    "passwordSetDetail": "Set",
+    "passwordChangedDetail": "Changed {{date}}",
+    "changePasswordButtonLabel": "Change password",
+    "providerDetail": "You sign in with this. Your email address comes from it too."
+  },
+  "settingsDoneNotices": {
+    "name_changed": "Your name has been changed",
+    "email_changed": "Your email has been changed",
+    "email_removed": "Your email has been removed",
+    "password_changed": "Your password has been changed, and you’ve been signed out everywhere else"
+  },
+  "currentPassword": {
+    "confirmLabel": "Your password",
+    "confirmHint": "So we know it’s you",
+    "wrongError": "This isn’t your current password"
+  },
+  "changeName": {
+    "dialogTitle": "Change name",
+    "nameLabel": "Name",
+    "nameHint": "This is what other people see. You still sign in with your username.",
+    "submitButton": "Change name",
+    "submitButtonWhileBusy": "Changing name…"
+  },
+  "changeEmail": {
+    "dialogTitle": "Change email",
+    "introText": "Your email is now {{email}}. Changing it doesn’t change how you sign in.",
+    "introWithoutEmailText": "You don’t have an email address here yet. Adding one doesn’t change how you sign in.",
+    "emailLabel": "New email",
+    "emailHint": "Leave it empty to remove your email",
+    "emailTakenError": "Another account already uses this email. Choose a different one.",
+    "submitButton": "Change email",
+    "submitButtonWhileBusy": "Changing email…"
+  },
+  "changePassword": {
+    "dialogTitle": "Change password",
+    "currentPasswordLabel": "Current password",
+    "newPasswordLabel": "New password",
+    "newPasswordUnchangedError": "Choose one that is different from your current password",
+    "repeatNewPasswordLabel": "Repeat new password",
+    "submitButton": "Change password",
+    "submitButtonWhileBusy": "Changing password…"
   },
   "admin": {
     "pageTitle": "Admin"
@@ -329,11 +380,15 @@
     },
     "email_in_use": {
       "title": "Your email address already has an account",
-      "text": "Sign in to that account with its username and password, then link the provider in settings."
+      "text": "Sign in with that account’s username and password instead."
     },
     "account_disabled": {
       "title": "Your account is turned off",
       "text": "Ask your admin to turn it on again."
+    },
+    "provider_account": {
+      "title": "Your account signs in through a provider",
+      "text": "It has no password here, and its email address comes from the provider, so neither can be changed in Cleffolio."
     },
     "other": {
       "title": "Something went wrong",
@@ -354,7 +409,7 @@
       "text": "You’re still signed in as {{displayName}}. To try again, sign out first."
     },
     "email_in_use": {
-      "text": "You’re still signed in as {{displayName}}. If that is the account with your email address, link the provider in settings. If not, sign out, sign in to the one that is, and link it there."
+      "text": "You’re still signed in as {{displayName}}. If that isn’t the account with your email address, sign out, then sign in with that account’s username and password."
     },
     "account_disabled": {
       "text": "You’re still signed in as {{displayName}}. The account you chose at the provider is the one that is off. Ask your admin to turn it on again."
