@@ -13,7 +13,7 @@ import { addAdminUserRoutes } from './admin-users.ts';
 import { addAuthRoutes } from './auth.ts';
 import type { ProviderConfig } from './config.ts';
 import { refuseOtherSites } from './csrf.ts';
-import { handleError } from './errors.ts';
+import { handleError, handleUnreadableRequest } from './errors.ts';
 import { createLogger, SafeLogController } from './logger.ts';
 import { addMeRoutes } from './me.ts';
 import { addProviderRoutes } from './provider-sign-in.ts';
@@ -53,6 +53,7 @@ export async function buildServer({
       setSecurityHeaders(reply);
       void handleError(error, request, reply);
     },
+    clientErrorHandler: handleUnreadableRequest,
   });
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);

@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { connect, type AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { expect, test } from 'vitest';
 import { createTestServer, createWebFolder, sameOrigin } from './testing/server.ts';
 
@@ -42,6 +45,53 @@ test.each([
     'content-security-policy': appPolicy,
   });
   expect(headers).not.toHaveProperty('strict-transport-security');
+});
+
+test.each([
+  {
+    name: 'that isn’t valid HTTP',
+    request: 'nonsense\r\n\r\n',
+    status: '400 Bad Request',
+    message: 'Client Error',
+  },
+  {
+    name: 'with headers that are too large',
+    request: `GET / HTTP/1.1\r\nHost: a\r\nX-Large: ${'x'.repeat(20_000)}\r\n\r\n`,
+    status: '431 Request Header Fields Too Large',
+    message: 'Exceeded maximum allowed HTTP header size',
+  },
+  {
+    name: 'that never finishes',
+    request: 'GET / HTTP/1.1\r\n',
+    status: '408 Request Timeout',
+    message: 'Client Timeout',
+    // Node.js takes at least half a minute to notice, so the test says it instead.
+    code: 'ERR_HTTP_REQUEST_TIMEOUT',
+  },
+])('a request $name has the security headers', async ({ request, status, message, code }) => {
+  const { server } = await createTestServer();
+  if (code) {
+    server.server.once('connection', (socket) => {
+      server.server.emit('clientError', Object.assign(new Error('Late'), { code }), socket);
+    });
+  }
+  await server.listen({ host: '127.0.0.1', port: 0 });
+  const socket = connect((server.server.address() as AddressInfo).port, '127.0.0.1');
+  await once(socket, 'connect');
+  socket.write(request);
+  const [head = '', body = ''] = (await text(socket)).split('\r\n\r\n');
+
+  const [statusLine, ...lines] = head.split('\r\n');
+  expect(statusLine).toBe(`HTTP/1.1 ${status}`);
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      `content-length: ${String(body.length)}`,
+      'x-content-type-options: nosniff',
+      'referrer-policy: same-origin',
+      `content-security-policy: ${appPolicy}`,
+    ]),
+  );
+  expect(JSON.parse(body)).toMatchObject({ message, statusCode: Number(status.slice(0, 3)) });
 });
 
 test.each(['/api/docs', '/api/docs/static/swagger-ui.css', '/api/docs/json'])(

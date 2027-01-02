@@ -1,6 +1,9 @@
+import { STATUS_CODES } from 'node:http';
+import type { Socket } from 'node:net';
 import type { ErrorResponse, InvalidRequest } from '@cleffolio/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import { securityHeaders } from './security-headers.ts';
 
 function sendInvalidRequest(reply: FastifyReply, issues: InvalidRequest['issues']) {
   const body: InvalidRequest = {
@@ -56,4 +59,33 @@ export function handleError(error: unknown, request: FastifyRequest, reply: Fast
   request.log.error({ err: error }, 'Request failed');
   const body: ErrorResponse = { code: 'internal_error', message: 'Something went wrong' };
   return reply.code(500).send(body);
+}
+
+/**
+ * Answers a request that Node.js can't read, so there is no request or reply to work with. The same
+ * answers as Fastify's own handler, which can't be given the security headers.
+ */
+export function handleUnreadableRequest(error: NodeJS.ErrnoException, socket: Socket): void {
+  // The connection is already gone.
+  if (error.code === 'ECONNRESET' || socket.destroyed) return;
+  const [statusCode, message] =
+    error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
+      ? [408, 'Client Timeout']
+      : error.code === 'HPE_HEADER_OVERFLOW'
+        ? [431, 'Exceeded maximum allowed HTTP header size']
+        : [400, 'Client Error'];
+  const status = STATUS_CODES[statusCode];
+  const body = JSON.stringify({ error: status, message, statusCode });
+  const headers = {
+    'content-length': Buffer.byteLength(body),
+    'content-type': 'application/json',
+    ...securityHeaders,
+  };
+  const lines = Object.entries(headers).map(([name, value]) => `${name}: ${String(value)}`);
+  if (socket.writable) {
+    socket.write(
+      [`HTTP/1.1 ${String(statusCode)} ${String(status)}`, ...lines, '', body].join('\r\n'),
+    );
+  }
+  socket.destroy(error);
 }

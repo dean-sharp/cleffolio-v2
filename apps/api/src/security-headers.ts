@@ -24,13 +24,12 @@ export const docsPolicy = {
   'img-src': "'self' data:",
 };
 
-const headers = {
+export const securityHeaders = {
   'content-security-policy': Object.entries(appPolicy)
     .map((directive) => directive.join(' '))
     .join('; '),
   'x-content-type-options': 'nosniff',
-  // Not `no-referrer`, which makes browsers send `Origin: null` with the app's own changes. Over
-  // plain HTTP, `refuseOtherSites` needs the real one.
+  // Other sites are told nothing, while the app's own requests still say which page they came from.
   'referrer-policy': 'same-origin',
 };
 
@@ -39,5 +38,5 @@ const headers = {
  * `Strict-Transport-Security` is left to the proxy, which is what knows about HTTPS.
  */
 export function setSecurityHeaders(reply: FastifyReply): void {
-  reply.headers(headers);
+  reply.headers(securityHeaders);
 }
