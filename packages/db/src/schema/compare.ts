@@ -7,14 +7,18 @@ import {
 } from 'drizzle-orm/sqlite-core';
 
 /**
- * Column types that hold the same values in both databases. Before adding one, check its range: a
- * PostgreSQL `integer` is smaller than SQLite's.
+ * Column types that hold the same values in both databases. Before adding one, check its range. A
+ * PostgreSQL `integer` is smaller than SQLite's, so use `bigint` there for every whole number.
  */
 const sameType: Record<string, string> = {
   PgText: 'text',
   SQLiteText: 'text',
   PgBoolean: 'boolean',
   SQLiteBoolean: 'boolean',
+  PgBigInt53: 'whole number',
+  SQLiteInteger: 'whole number',
+  // Sorted by character code, as SQLite sorts all text.
+  'text COLLATE "C"': 'text',
 };
 
 type TableConfig = ReturnType<typeof getPostgresTable> | ReturnType<typeof getSqliteTable>;
@@ -24,8 +28,10 @@ const columnNames = (columns: readonly unknown[], toText: ToText) =>
   columns.map((column) => (is(column, SQL) ? toText(column) : (column as Column).name));
 
 function describeColumn(column: Column, toText: ToText) {
-  const type = sameType[column.columnType];
-  if (!type) throw new Error(`Add ${column.columnType} to sameType in compare.ts`);
+  // Every type made with `customType` has the same name here, so go by its SQL.
+  const ownType = column.columnType === 'PgCustomColumn' ? column.getSQLType() : column.columnType;
+  const type = sameType[ownType];
+  if (!type) throw new Error(`Add ${ownType} to sameType in compare.ts`);
   const value: unknown = column.default;
   return {
     type,

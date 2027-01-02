@@ -15,6 +15,13 @@
       "when": 1798721745815,
       "tag": "0001_account_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798852170979,
+      "tag": "0002_library",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,8 @@ import BetterSqlite3 from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { DatabaseStartupError, toSafeError } from './errors.ts';
-import { createRepositories, type Database, type Queries, type Tables } from './repositories.ts';
+import type { Queries, Tables } from './queries.ts';
+import { createRepositories, type Database } from './repositories.ts';
 import * as schema from './schema/sqlite.ts';
 
 export interface SqliteConfig {

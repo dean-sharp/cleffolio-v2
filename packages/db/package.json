@@ -6,7 +6,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "generate": "pnpm run generate:sqlite && pnpm run generate:postgres",
+    "generate": "pnpm run --sequential \"/^generate:/\"",
     "generate:sqlite": "drizzle-kit generate --dialect sqlite --schema src/schema/sqlite.ts --out migrations/sqlite",
     "generate:postgres": "drizzle-kit generate --dialect postgresql --schema src/schema/postgres.ts --out migrations/postgres",
     "check:types": "tsc"

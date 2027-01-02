@@ -4,6 +4,19 @@ import { openSqlite, type SqliteConfig } from './sqlite.ts';
 
 export { DatabaseError, DatabaseStartupError } from './errors.ts';
 export type {
+  DifficultyLevel,
+  Edition,
+  File,
+  Instrument,
+  NewEdition,
+  NewPiece,
+  NewUpload,
+  Piece,
+  PieceDetails,
+  PieceListQuery,
+  Upload,
+} from './library.ts';
+export type {
   Database,
   Identity,
   NewIdentity,

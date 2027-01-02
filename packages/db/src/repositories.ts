@@ -1,38 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm';
+import { createLibraryRepositories } from './library.ts';
 import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  getTableColumns,
-  gt,
-  inArray,
-  isNotNull,
-  lte,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { DatabaseError, toSafeError } from './errors.ts';
-import type * as postgresSchema from './schema/postgres.ts';
-
-/**
- * The part of Drizzle that behaves the same on both databases. `transaction` isn't in it: the SQLite
- * one can't wait for anything asynchronous.
- */
-export type Queries = Pick<NodePgDatabase, 'select' | 'insert' | 'update' | 'delete'>;
-export type Tables = typeof postgresSchema;
-
-/**
- * Runs statements in order, all or none of them, with no other change to the users until they have
- * finished. Each has to end in `returning`, and the result has the rows of each. They are all given at
- * once, because SQLite's transactions can't wait for code between them.
- */
-export type WithUsersLocked = <const T extends readonly PromiseLike<unknown[]>[]>(
-  statements: (db: Queries) => T,
-) => Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }>;
+  now,
+  orFailure,
+  rowIf,
+  run,
+  type Failure,
+  type Queries,
+  type Tables,
+  type WithUsersLocked,
+} from './queries.ts';
 
 /** Includes the password hash, so never send it as it is. */
 export type User = Tables['users']['$inferSelect'];
@@ -61,31 +39,7 @@ export type Identity = Tables['identities']['$inferSelect'];
 export type NewIdentity = Pick<Identity, 'issuer' | 'subject'>;
 export type Session = Tables['sessions']['$inferSelect'];
 
-type Failure<Code extends string> = { ok: false; error: Code };
 export type UserTaken = Failure<'username_taken' | 'email_taken'>;
-
-/** Runs a query. Every query goes through here, so that no error carries its values. */
-async function run<T>(query: PromiseLike<T>): Promise<T> {
-  try {
-    return await query;
-  } catch (error) {
-    throw toSafeError(error);
-  }
-}
-
-/** Turns a broken constraint that the caller can act on into a result. */
-async function orFailure<T, Code extends string>(
-  result: Promise<T>,
-  codes: Record<string, Code>,
-): Promise<T | Failure<Code>> {
-  try {
-    return await result;
-  } catch (error) {
-    const code = error instanceof DatabaseError && error.constraint && codes[error.constraint];
-    if (!code) throw error;
-    return { ok: false, error: code };
-  }
-}
 
 const userTaken = {
   users_username_unique: 'username_taken',
@@ -111,8 +65,6 @@ function inLowerCase<T extends Partial<NewUser>>(values: T): T {
   };
 }
 
-const now = () => new Date().toISOString();
-
 /**
  * A new password is permanent unless the caller says otherwise, so that replacing a temporary one
  * can't leave its expiry behind.
@@ -127,11 +79,9 @@ function withPasswordDates<T extends Partial<NewUser>>(values: T, at = now()) {
   };
 }
 
-export function createRepositories(
-  db: Queries,
-  { users, identities, sessions, settings }: Tables,
-  withUsersLocked: WithUsersLocked,
-) {
+export function createRepositories(db: Queries, tables: Tables, withUsersLocked: WithUsersLocked) {
+  const { users, identities, sessions, settings } = tables;
+
   async function findUser(id: string): Promise<User | undefined> {
     const [user] = await run(db.select().from(users).where(eq(users.id, id)));
     return user;
@@ -231,18 +181,11 @@ export function createRepositories(
         identity?: NewIdentity,
       ): Promise<{ ok: true; user: User } | Failure<'has_users'>> {
         const newUser = toRow({ ...values, role: 'admin', status: 'active' }, identity);
-        const row: Record<string, unknown> = newUser;
-        // `insert … select` takes a value for every column, in the table's order.
-        const columns = Object.entries(getTableColumns(users)).map(([name, column]) => {
-          return sql`${sql.param(row[name] ?? column.default ?? null, column)}`;
-        });
         const [[user]] = await run(
           withUsersLocked((locked) => [
             locked
               .insert(users)
-              .select(
-                sql`select ${sql.join(columns, sql`, `)} where not exists (select 1 from ${users})`,
-              )
+              .select(rowIf(users, newUser, sql`not exists (select 1 from ${users})`))
               .returning(),
             ...(identity ? [insertIdentity(locked, newUser.id, identity)] : []),
           ]),
@@ -424,8 +367,9 @@ export function createRepositories(
       },
 
       /**
-       * Also deletes the user's identities and sessions. With `onlyIf`, deletes the user only while
-       * they have that status. Never deletes the last active admin.
+       * Also deletes the user's identities, sessions, pieces and waiting uploads, but not the files
+       * on the disk. With `onlyIf`, deletes the user only while they have that status. Never deletes
+       * the last active admin.
        */
       async delete(
         id: string,
@@ -533,6 +477,8 @@ export function createRepositories(
         );
       },
     },
+
+    ...createLibraryRepositories(db, tables, withUsersLocked),
   };
 }
 
