@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { fieldLimits } from '@cleffolio/contracts';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { NewEdition, NewPiece, PieceListQuery } from './library.ts';
 import type { Database } from './repositories.ts';
@@ -602,6 +603,17 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
           expect(await titles({ search }), search).toEqual(['100%_\\']);
         }
         expect(await titles({ search: ' ' })).toHaveLength(2);
+      });
+
+      test.each([
+        // The most words that can be typed, each in the names of many instruments.
+        ['one-letter words', 'a '.repeat(fieldLimits.search.max / 2)],
+        // One character that folds into four words, which makes the most words of all.
+        ['characters that stand for a phrase', '\ufdfa'.repeat(fieldLimits.search.max)],
+      ])('the longest search works, made of %s', async (_, search) => {
+        await createPiece(anna, { title: 'A \ufdfa\ufdfa' });
+        await createPiece(anna, { title: 'Ode' });
+        expect(await titles({ search })).toEqual(['A \ufdfa\ufdfa']);
       });
     });
   });
