@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Problem, problemOf } from '../account/problems.tsx';
 import { useSession } from '../account/session.ts';
 import { codeOf } from '../api.ts';
 import { Notice } from '../components/Notice.tsx';
+import { ScrolledTo } from '../components/ScrolledTo.tsx';
 import enGB from '../messages/en-GB.json';
 
 /** Why something on the users screens didn't work. */
@@ -20,15 +21,6 @@ export const describeUserProblem = (t: TFunction, problem: UserProblem) =>
         text: t(`userProblemNotices.${problem}.text`),
       }
     : { title: t(`problemNotices.${problem}.title`), text: t(`problemNotices.${problem}.text`) };
-
-/** Scrolls to a notice when it appears, because what was pressed can be a long way below it. */
-export function ScrolledTo({ children }: { children: ReactNode }) {
-  const place = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    place.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
-  return <div ref={place}>{children}</div>;
-}
 
 export function UserProblemNotice({
   problem,
