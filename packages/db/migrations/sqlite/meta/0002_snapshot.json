@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7e1ff9de-08db-4273-8dfc-3a9a8c6233bf",
+  "id": "7876ce2b-2f0c-4ac0-b380-f082a8d22ef0",
   "prevId": "741cc048-6164-45eb-95b2-540843943941",
   "tables": {
     "difficulty_levels": {
@@ -561,6 +561,13 @@
           "name": "pieces_owner_id_index",
           "columns": [
             "owner_id"
+          ],
+          "isUnique": false
+        },
+        "pieces_primary_edition_id_index": {
+          "name": "pieces_primary_edition_id_index",
+          "columns": [
+            "primary_edition_id"
           ],
           "isUnique": false
         }

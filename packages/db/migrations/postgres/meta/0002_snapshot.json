@@ -1,5 +1,5 @@
 {
-  "id": "da08f224-86c3-4781-bbad-9c3700e4a3a9",
+  "id": "84737748-7ed4-4897-a5ba-64b910227d74",
   "prevId": "0f56f636-ee80-4cd0-9eac-195d38dec2aa",
   "version": "7",
   "dialect": "postgresql",
@@ -546,6 +546,21 @@
           "columns": [
             {
               "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pieces_primary_edition_id_index": {
+          "name": "pieces_primary_edition_id_index",
+          "columns": [
+            {
+              "expression": "primary_edition_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

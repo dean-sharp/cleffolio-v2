@@ -132,7 +132,11 @@ export const pieces = pgTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
-  (table) => [index('pieces_owner_id_index').on(table.ownerId)],
+  (table) => [
+    index('pieces_owner_id_index').on(table.ownerId),
+    // Deleting an edition looks for the pieces that refer to it.
+    index('pieces_primary_edition_id_index').on(table.primaryEditionId),
+  ],
 );
 
 /** A version of a piece in one format. */

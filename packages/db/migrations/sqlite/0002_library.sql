@@ -75,6 +75,7 @@ CREATE TABLE `pieces` (
 );
 --> statement-breakpoint
 CREATE INDEX `pieces_owner_id_index` ON `pieces` (`owner_id`);--> statement-breakpoint
+CREATE INDEX `pieces_primary_edition_id_index` ON `pieces` (`primary_edition_id`);--> statement-breakpoint
 CREATE TABLE `uploads` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,

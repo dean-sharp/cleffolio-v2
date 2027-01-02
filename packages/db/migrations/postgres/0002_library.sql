@@ -87,6 +87,7 @@ ALTER TABLE "uploads" ADD CONSTRAINT "uploads_user_id_users_id_fk" FOREIGN KEY (
 CREATE INDEX "editions_piece_id_index" ON "editions" USING btree ("piece_id");--> statement-breakpoint
 CREATE INDEX "files_edition_id_index" ON "files" USING btree ("edition_id");--> statement-breakpoint
 CREATE INDEX "pieces_owner_id_index" ON "pieces" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "pieces_primary_edition_id_index" ON "pieces" USING btree ("primary_edition_id");--> statement-breakpoint
 CREATE INDEX "uploads_user_id_index" ON "uploads" USING btree ("user_id");--> statement-breakpoint
 -- Written by hand. Here, and not when the app starts, so that one an admin deletes stays deleted.
 INSERT INTO "instruments" ("id", "name", "name_key") VALUES
