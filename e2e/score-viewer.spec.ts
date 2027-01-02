@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   type FakeSpeakers,
   type Lead,
@@ -11,6 +11,7 @@ import {
   recordSound,
   startMeasuring,
 } from './support/score-timing.ts';
+import { expect, test } from './support/test.ts';
 
 const DEMO = 'http://localhost:5174/';
 /** The target in the issue. Don't raise it. */

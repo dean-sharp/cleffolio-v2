@@ -1,5 +1,6 @@
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { capture, layouts, overflowOf } from './support/layouts.ts';
+import { expect, test } from './support/test.ts';
 
 // On the development server, because the built app doesn't have the test language.
 test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 10_000 });

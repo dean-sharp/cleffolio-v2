@@ -17,6 +17,7 @@ import { handleError } from './errors.ts';
 import { createLogger, SafeLogController } from './logger.ts';
 import { addMeRoutes } from './me.ts';
 import { addProviderRoutes } from './provider-sign-in.ts';
+import { docsPolicy, setSecurityHeaders } from './security-headers.ts';
 import { createSessions } from './sessions.ts';
 import { createSignInLimits } from './sign-in-limits.ts';
 import { addSystemRoutes } from './system.ts';
@@ -47,8 +48,9 @@ export async function buildServer({
     loggerInstance,
     logController: new SafeLogController(),
     trustProxy: trustedProxies.length > 0 && trustedProxies,
-    // For a URL that can't be read, which never reaches the error handler.
+    // For a URL that can't be read, which never reaches the hooks or the error handler.
     frameworkErrors: (error, request, reply) => {
+      setSecurityHeaders(reply);
       void handleError(error, request, reply);
     },
   });
@@ -57,6 +59,11 @@ export async function buildServer({
   // Without this, Fastify's own error body doesn't match the route's schema, and a 400 becomes a 500.
   server.setErrorHandler(handleError);
 
+  // First, so that a request refused by a later hook gets them too.
+  server.addHook('onRequest', (_request, reply, done) => {
+    setSecurityHeaders(reply);
+    done();
+  });
   server.addHook('onRequest', refuseOtherSites);
   await server.register(cookie);
   server.decorateRequest('user', null);
@@ -68,7 +75,7 @@ export async function buildServer({
     openapi: { openapi: '3.1.0', info: { title: 'Cleffolio', version: '1' } },
     transform: jsonSchemaTransform,
   });
-  await server.register(swaggerUi, { routePrefix: '/api/docs' });
+  await server.register(swaggerUi, { routePrefix: '/api/docs', staticCSP: docsPolicy });
 
   addSystemRoutes(server, { database, dataFolder });
   await addAuthRoutes(server, {

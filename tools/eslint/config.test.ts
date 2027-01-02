@@ -50,6 +50,23 @@ export const used = [log];
   expect(await lint('console.log(title)')).toEqual(['no-console']);
 });
 
+test(
+  'the end-to-end tests use the `test` that checks the policy',
+  { timeout: 30_000 },
+  async () => {
+    const eslint = new ESLint({ cwd: repoRoot });
+    const filePath = path.join(repoRoot, 'e2e/built-app.spec.ts');
+    const lint = async (from: string) => {
+      const code = `import { expect, test } from '${from}';\ntest('x', () => { expect(1).toBe(1); });\n`;
+      const [result] = await eslint.lintText(code, { filePath });
+      return result?.messages.map((message) => message.ruleId);
+    };
+
+    expect(await lint('./support/test.ts')).toEqual([]);
+    expect(await lint('@playwright/test')).toEqual(['@typescript-eslint/no-restricted-imports']);
+  },
+);
+
 /** For each line in a screen, the rules of this repository that it breaks. */
 async function rulesBrokenBy(lines: readonly string[]): Promise<Record<string, string[]>> {
   const eslint = new ESLint({ cwd: repoRoot });

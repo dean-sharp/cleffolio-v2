@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
 import {
   backgrounds,
@@ -9,6 +9,7 @@ import {
   overflowOf,
 } from './support/layouts.ts';
 import { addPerson, inDays, newPassword, signIn, withDatabase } from './support/people.ts';
+import { expect, test } from './support/test.ts';
 
 /** Not this computer's own name, so the browser treats it like any other address without HTTPS. */
 const plainHttpHost = 'cleffolio.test';

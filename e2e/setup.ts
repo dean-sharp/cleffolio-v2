@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
 import { newPassword, signedInState } from './support/people.ts';
+import { expect, test } from './support/test.ts';
 
 test('without users, every page leads to setup, which signs the first admin in', async ({
   page,

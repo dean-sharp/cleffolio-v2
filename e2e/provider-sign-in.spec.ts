@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
 import { addPerson, signIn, withDatabase } from './support/people.ts';
 import { allowedDomain, providerName } from './support/provider.ts';
+import { expect, test } from './support/test.ts';
 
 test.use({
   baseURL: builtAppUrl,
