@@ -39,6 +39,7 @@ The shape of every API request and response. Each route is defined once here, wi
 | `field.notes` | Descriptions and notes. The only one that takes line breaks |
 | `field.practiceSeconds` | Practice duration, in whole seconds |
 | `field.rating` | Star ratings |
+| `field.search` | Search text. Wrap it in `optionalQueryText`. Its limit also keeps the database query small enough for SQLite |
 
 ```ts
 // In a request
@@ -49,6 +50,7 @@ const piece = z.object({ title: field.title, composer: field.credit.nullable() }
 
 - Every schema refuses empty text. In a **request**, wrap it in `optionalField` when the field may be left empty: empty text becomes `null`, meaning not set, and a missing field stays `undefined`. An update can then tell "clear this" from "leave it alone".
 - In a **response**, use `.nullable()` instead, and always send the field. `optionalField` only works in requests: a response that uses it fails with a 500.
+- In a **query string**, use `optionalQueryText`. Empty text is the same as none, and there is no `null`, which the client would send as a word.
 - Text counts as empty when nothing in it can be seen: only spaces, line breaks or zero-width characters.
 - The schemas remove spaces at each end, so use the parsed value, not the one that was sent.
 - In a form, check with the same schema. `fieldProblemOf(issue)` says which rule was broken, as a reason and its limit. Show the app's own message for that reason, never the schema's, which is for developers. A new rule needs a reason in `src/fields.ts` and a message in `apps/web/src/messages/en-GB.json`. For a hint or a counter, take the number from `fieldLimits`. Count characters with `[...text].length`, because `text.length` counts some symbols, such as 𝄞, as two.
@@ -79,12 +81,28 @@ A wrong current password is a 409, not a 401, because a 401 tells the app that t
 
 For a response with nothing in it, use `204: z.null()` and `reply.code(204).send(null)`.
 
+### Codes that come with more
+Some errors have what the app needs to explain them, because it has no other way to know:
+- `file_too_large` has `maxBytes`, and `too_many_pages` has `maxPages`. An admin can change both limits.
+- `item_retired` and `item_not_found` have `itemIds`, the instruments or levels that can't be chosen.
+
 ### Not found and not allowed
 They must look identical, or the difference tells the caller that something exists.
 - Send `reply.code(404).send(notFoundBody)` for both. Any other wording fails to compile, and fails to send.
 - There is no "forbidden" error. This includes someone who can see a piece but not change it, and a user calling an admin route: both get the 404. A 403 is only ever about the caller's own account or the request itself, and is checked before anything else.
 - Check access before any check that depends on what is stored, such as a 409.
 - Don't put the reason in a header. Log it, with IDs only.
+
+## Music
+- `music.ts` has the shapes of pieces and editions. The routes are in `uploads.ts`, `pieces.ts`, `editions.ts` and `files.ts`.
+- A saved file keeps the ID it had as an upload. So `arrangePages` takes one list of IDs, in which some are pages it has and some are uploads to add. `added` says which are uploads, because the server can't tell a page that was deleted from an upload that has gone. Check the pages first: `pages_changed` comes before `upload_not_found`. An ID in `added` that is already a page is also `pages_changed`, because it means that the same request was saved before.
+- Send the instruments and levels in their own order, including retired ones. A form for something new leaves those out.
+- The same schema is checked in a form for `timeSignature` and `musicalKey`, but `fieldProblemOf` doesn't know their rules. Each has only one thing to say: that it isn't a time signature, or a key.
+
+### Files
+- `uploadFile` takes a form with one part, `file`. The schema expects what a multipart parser makes of it, an object with a `filename`, and doesn't look at the content.
+- For a route that sends a file, `content` in the response only describes it. Set the real `Content-Type` and send a stream, which isn't checked against a schema.
+- In the generated client, `data` of such a route is always a `Blob`, also for an error, whatever its type says. Go by `status`, or read the JSON in the blob for the code.
 
 ## Adding a route
 1. Add the route to a file here named after its subject, such as `src/pieces.ts`, copying `listExampleNotes`. Give it a unique `operationId`, which names the function in the generated client. List every response it can send.

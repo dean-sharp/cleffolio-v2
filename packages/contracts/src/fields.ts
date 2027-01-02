@@ -18,6 +18,7 @@ export const fieldLimits = {
   notes: { max: 5000 },
   practiceSeconds: { min: 60, max: 24 * 60 * 60 },
   rating: { min: 1, max: 5 },
+  search: { max: 200 },
 } as const;
 
 /**
@@ -203,6 +204,11 @@ export const field = {
       `Must be ${String(fieldLimits.rating.max)} or less`,
     ),
   }),
+  /**
+   * What someone types to search. As long as a title, so that any title can be pasted in. Each word
+   * makes the database query larger, and SQLite refuses one that is too large.
+   */
+  search: singleLine(fieldLimits.search),
 };
 
 /**
@@ -218,6 +224,21 @@ export function optionalField<Schema extends z.ZodType>(schema: Schema) {
       (value: z.input<Schema> | '' | null) =>
         typeof value === 'string' && !isVisible(value) ? null : value,
       schema.nullable(),
+    )
+    .optional();
+}
+
+/**
+ * Text in a query string that may be left empty. Text with nothing visible in it is the same as none.
+ * Unlike `optionalField` it never takes or gives `null`, which the generated client would send as the
+ * word "null".
+ */
+export function optionalQueryText(schema: z.ZodType<string, string>) {
+  return z
+    .preprocess(
+      (value: string | undefined) =>
+        typeof value === 'string' && !isVisible(value) ? undefined : value,
+      schema.optional(),
     )
     .optional();
 }

@@ -1,7 +1,7 @@
 # Domain Model
 
 Status: Agreed (Round 1 closed 2026-11-12; books and retiring list items added 2026-12-29; field limits added 2026-12-30)
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Entities
 
@@ -115,6 +115,7 @@ Every text field has one limit, used by both the API and the forms. They are def
 | Style, activity, section | Up to 100 |
 | Tag, instrument and difficulty level names | 1 to 50 |
 | Saved search name | 1 to 100 |
+| Search text | Up to 200 |
 | Pages, such as "22–25" | Up to 50 |
 | Description and notes | Up to 5,000 |
 | Practice duration | 1 minute to 24 hours |
