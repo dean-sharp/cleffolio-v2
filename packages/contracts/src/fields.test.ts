@@ -25,6 +25,7 @@ const singleLine = {
   listItemName: field.listItemName,
   savedSearchName: field.savedSearchName,
   pages: field.pages,
+  search: field.search,
 };
 const freeText = { ...singleLine, notes: field.notes };
 
@@ -38,6 +39,7 @@ describe.each([
   ['listItemName', 50, '50'],
   ['savedSearchName', 100, '100'],
   ['pages', 50, '50'],
+  ['search', 200, '200'],
   ['notes', 5000, '5,000'],
 ] as const)('%s', (name, max, written) => {
   const schema = freeText[name];
