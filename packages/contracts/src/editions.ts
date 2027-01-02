@@ -154,7 +154,7 @@ export const arrangePages = {
     operationId: 'arrangePages',
     summary: 'Reorder, add and remove the pages of an image edition',
     description:
-      'All in one change. The files of removed pages are deleted for good, so each has to be named in `removed`. If a page is in neither list, such as one added on another device, nothing changes and the answer is `pages_changed`.',
+      'All in one change, or nothing changes. The files of removed pages are deleted for good, so each has to be named in `removed`. `pages_changed` means that the edition no longer has the pages that the request expects, such as when they were changed on another device: it has one that is in neither list, or doesn’t have one that is in `removed`, or in `pages` but not in `added`. Get the piece again. `upload_not_found` is only about `added`, and only sent when the pages are as expected. Upload that file again.',
     tags: ['editions'],
     params,
     body: z
@@ -162,18 +162,25 @@ export const arrangePages = {
         pages: someIds.describe(
           'The pages in their new order: the IDs of files it has, and of uploads to add.',
         ),
+        // Once a page is deleted, nothing says that its ID was ever one. Without this list, it would look
+        // the same as an upload that has gone.
+        added: ids.optional().describe('Which of `pages` are uploads.'),
         removed: ids.optional().describe('The IDs of the files to delete.'),
       })
+      // Sets, because `pages.includes` takes seconds for the longest lists that fit in a request.
+      .refine(
+        ({ pages, added = [] }) => {
+          const listed = new Set(pages);
+          return added.every((page) => listed.has(page));
+        },
+        { path: ['added'], error: 'Must only have IDs that are in `pages`' },
+      )
       .refine(
         ({ pages, removed = [] }) => {
-          // Not `pages.includes`, which takes seconds for the longest lists that fit in a request.
           const kept = new Set(pages);
           return !removed.some((page) => kept.has(page));
         },
-        {
-          path: ['removed'],
-          error: 'Must not have a page that is being kept',
-        },
+        { path: ['removed'], error: 'Must not have a page that is being kept' },
       ),
     response: {
       ...errors,

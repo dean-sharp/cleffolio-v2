@@ -280,13 +280,17 @@ describe('requests', () => {
     expect(update.safeParse({ instrumentIds: [ids[0], ids[0]] }).success).toBe(false);
   });
 
-  test('pages can’t all be removed, be there twice, or be both kept and removed', () => {
+  test('pages can’t all be removed, be there twice, be both kept and removed, or be added but not listed', () => {
     expect(arrange.safeParse({ pages: [ids[1], ids[0]], removed: [ids[2]] }).success).toBe(true);
     expect(arrange.safeParse({ pages: [ids[0]] }).success).toBe(true);
+    const all = { pages: [ids[1], ids[0]], added: [ids[1]], removed: [ids[2]] };
+    expect(arrange.parse(all)).toEqual(all);
     for (const wrong of [
       { pages: [], removed: [ids[0]] },
       { pages: [ids[0], ids[0]] },
       { pages: [ids[0]], removed: [ids[0]] },
+      { pages: [ids[0]], added: [ids[1]] },
+      { pages: [ids[0]], added: [ids[1]], removed: [ids[1]] },
     ]) {
       expect(arrange.safeParse(wrong).success, JSON.stringify(wrong)).toBe(false);
     }
@@ -295,10 +299,15 @@ describe('requests', () => {
   test('the longest lists of pages that fit in a request are checked quickly', () => {
     // 1 MB of IDs, which anyone who is signed in can send. Comparing each with each takes seconds.
     const many = Array.from({ length: 26_000 }, () => crypto.randomUUID());
-    const request = { pages: many.slice(0, 13_000), removed: many.slice(13_000) };
-    const start = performance.now();
-    expect(arrange.safeParse(request).success).toBe(true);
-    expect(performance.now() - start).toBeLessThan(1000);
+    const pages = many.slice(0, 13_000);
+    for (const request of [
+      { pages, removed: many.slice(13_000) },
+      { pages, added: pages.toReversed() },
+    ]) {
+      const start = performance.now();
+      expect(arrange.safeParse(request).success).toBe(true);
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
   });
 });
 

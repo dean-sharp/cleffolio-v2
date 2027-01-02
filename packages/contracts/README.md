@@ -95,7 +95,7 @@ They must look identical, or the difference tells the caller that something exis
 
 ## Music
 - `music.ts` has the shapes of pieces and editions. The routes are in `uploads.ts`, `pieces.ts`, `editions.ts` and `files.ts`.
-- A saved file keeps the ID it had as an upload. So `arrangePages` takes one list of IDs, in which some are pages it has and some are uploads to add.
+- A saved file keeps the ID it had as an upload. So `arrangePages` takes one list of IDs, in which some are pages it has and some are uploads to add. `added` says which are uploads, because the server can't tell a page that was deleted from an upload that has gone. Check the pages first: `pages_changed` comes before `upload_not_found`.
 - Send the instruments and levels in their own order, including retired ones. A form for something new leaves those out.
 - The same schema is checked in a form for `timeSignature` and `musicalKey`, but `fieldProblemOf` doesn't know their rules. Each has only one thing to say: that it isn't a time signature, or a key.
 
