@@ -291,6 +291,15 @@ describe('requests', () => {
       expect(arrange.safeParse(wrong).success, JSON.stringify(wrong)).toBe(false);
     }
   });
+
+  test('the longest lists of pages that fit in a request are checked quickly', () => {
+    // 1 MB of IDs, which anyone who is signed in can send. Comparing each with each takes seconds.
+    const many = Array.from({ length: 26_000 }, () => crypto.randomUUID());
+    const request = { pages: many.slice(0, 13_000), removed: many.slice(13_000) };
+    const start = performance.now();
+    expect(arrange.safeParse(request).success).toBe(true);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe('in a server', () => {

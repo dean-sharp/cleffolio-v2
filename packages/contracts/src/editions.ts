@@ -164,10 +164,17 @@ export const arrangePages = {
         ),
         removed: ids.optional().describe('The IDs of the files to delete.'),
       })
-      .refine(({ pages, removed }) => !removed?.some((page) => pages.includes(page)), {
-        path: ['removed'],
-        error: 'Must not have a page that is being kept',
-      }),
+      .refine(
+        ({ pages, removed = [] }) => {
+          // Not `pages.includes`, which takes seconds for the longest lists that fit in a request.
+          const kept = new Set(pages);
+          return !removed.some((page) => kept.has(page));
+        },
+        {
+          path: ['removed'],
+          error: 'Must not have a page that is being kept',
+        },
+      ),
     response: {
       ...errors,
       200: piece,
