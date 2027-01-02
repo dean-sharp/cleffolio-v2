@@ -27,7 +27,7 @@ docker compose up -d
 The first start builds the image, which takes a few minutes. Then the app is at port 3000 of that computer. Open it straight away and create the first account, which is the admin.
 
 - **Settings** are in `.env`, including how to use PostgreSQL instead of SQLite. For Traefik, follow the comments in `docker-compose.yml` as well. Run `docker compose up -d` after a change.
-- **HTTPS:** the example lets people sign in over plain HTTP, so that it works straight away. Once the app is behind HTTPS, such as with Traefik, remove `ALLOW_HTTP` from `docker-compose.yml`.
+- **HTTPS:** the example lets people sign in over plain HTTP, so that it works straight away. Once the app is behind HTTPS, such as with Traefik, remove `ALLOW_HTTP` from `docker-compose.yml`. The app doesn't send `Strict-Transport-Security`, so set it in the proxy if you want it.
 - **Signing in with Google, Authentik or another OpenID Connect provider** is optional. The settings that start with `OIDC_`, and `APP_URL`, are explained in `.env`. If nobody has an account yet, the first person to sign in becomes the admin, whichever way they do it.
 - **Your data** is in a Docker volume, `cleffolio_data`, and stays when the container is removed or replaced. `docker compose down --volumes` deletes it.
 - **To update**, run `git pull`, then `docker compose up -d --build`.

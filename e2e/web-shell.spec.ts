@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   backgrounds,
   capture,
@@ -9,6 +9,7 @@ import {
   layouts,
   overflowOf,
 } from './support/layouts.ts';
+import { expect, test } from './support/test.ts';
 
 const LINKS = {
   side: ['My library', 'Household', 'Practice', 'Books', 'Admin', 'Settings'],

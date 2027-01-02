@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
 import { builtAppUrl } from './support/built-app.ts';
+import { expect, test } from './support/test.ts';
 
 test.use({ baseURL: builtAppUrl });
 
@@ -39,8 +39,60 @@ test('the API’s documentation opens, and asks other sites for nothing', async 
   });
 
   await page.goto('/api/docs');
-  await expect(page.getByText('/api/health/ready', { exact: true })).toBeVisible();
+  await page.getByText('/api/health/ready', { exact: true }).click();
+  await page.getByRole('button', { name: 'Try it out' }).click();
+  await page.getByRole('button', { name: 'Execute' }).click();
+  await expect(page.getByText('"status": "ready"').first()).toBeVisible();
+  const logo = page.locator('.topbar-wrapper img');
+  await expect(logo).toHaveJSProperty('complete', true);
+  expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   expect(elsewhere).toEqual([]);
+});
+
+test('the browser refuses what the app never needs, and the tests notice', async ({
+  page,
+  policyViolations,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'My library' })).toBeVisible();
+  const attempts = {
+    'an inline script': () => {
+      document.body.append(
+        Object.assign(document.createElement('script'), { textContent: 'document.title = "x"' }),
+      );
+    },
+    'a script from elsewhere': () => {
+      const src = 'https://elsewhere.example/x.js';
+      document.body.append(Object.assign(document.createElement('script'), { src }));
+    },
+    'a connection to elsewhere': () => {
+      fetch('https://elsewhere.example/').catch(() => undefined);
+    },
+    // Through a timer, because Playwright's own code isn't held to the policy.
+    eval: `void setTimeout('document.title = "x"')`,
+  };
+  for (const [name, attempt] of Object.entries(attempts)) {
+    await page.evaluate(attempt);
+    // The page's own report, which comes after any from the browser.
+    await expect
+      .poll(() => policyViolations.join('\n'), name)
+      .toMatch(/^Content Security Policy: (script|connect)-src/m);
+    // Expected here, so it doesn't fail this test.
+    policyViolations.length = 0;
+  }
+  await expect(page).toHaveTitle('My library · Cleffolio');
+});
+
+test('the app can’t be put in a frame', async ({ page, policyViolations }) => {
+  await page.goto('/');
+  // From the app's own page, because the browser has other reasons to refuse a frame from elsewhere.
+  await page.evaluate(() => {
+    document.body.append(Object.assign(document.createElement('iframe'), { src: '/' }));
+  });
+  await expect.poll(() => policyViolations.join('\n')).toContain('frame-ancestors');
+  await expect(page.frameLocator('iframe').getByRole('heading')).toHaveCount(0);
+  // Expected here, so it doesn't fail this test.
+  policyViolations.length = 0;
 });
 
 test('the test language is not in the built app', async ({ page }) => {

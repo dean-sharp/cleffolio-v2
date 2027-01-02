@@ -63,6 +63,21 @@ export default defineConfig(
     rules: { 'no-console': 'off' },
   },
   {
+    files: ['e2e/**'],
+    ignores: ['e2e/support/test.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          name: '@playwright/test',
+          importNames: ['test'],
+          message:
+            'Use `test` from e2e/support/test.ts, which fails on a content security policy violation.',
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/web/**'],
     extends: [reactHooks.configs.flat.recommended],
   },
