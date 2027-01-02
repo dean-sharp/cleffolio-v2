@@ -32,7 +32,7 @@ function latestSnapshot(dialect: Dialect): unknown {
   return JSON.parse(readFileSync(path.join(folder, file ?? ''), 'utf8'));
 }
 
-// If these fail, run `pnpm --filter @cleffolio/db generate`.
+// If these fail, run `pnpm --filter @cleffolio/db generate --name <what-changed>`.
 describe('the committed migrations', () => {
   test('make the SQLite schema', async () => {
     const current: unknown = await generateSQLiteDrizzleJson({ ...sqliteSchema });
@@ -44,6 +44,12 @@ describe('the committed migrations', () => {
     const current: unknown = generateDrizzleJson({ ...postgresSchema });
     const committed = latestSnapshot('postgres');
     expect(await generateMigration(committed, current)).toEqual([]);
+  });
+
+  test('have the same names for both databases', () => {
+    const names = (dialect: Dialect) =>
+      readJournal(migrationsFolder(dialect)).entries.map(({ tag }) => tag);
+    expect(names('sqlite')).toEqual(names('postgres'));
   });
 
   // One that is older than the last one applied would be left out without an error.

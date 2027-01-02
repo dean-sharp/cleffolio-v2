@@ -38,6 +38,7 @@ It refuses if the database has any user who isn't one of these, by username and 
 ## Changing the tables
 1. Change `src/schema/sqlite.ts` and `src/schema/postgres.ts` in the same way. A test fails if they differ.
 2. Run `pnpm --filter @cleffolio/db generate --name <what-changed>`, and read the SQL it writes to `migrations/`. A test fails if you forget.
+   - Always give a name that says what changes, in small letters with underscores, such as `account_settings`. Both databases get a migration with that name. Without one, each gets a different random name, and a test fails.
    - A required column with no default can't be added to a table that has rows, and the SQL has to be changed by hand to fill it in. `0001_account_settings.sql` is an example for each database. Test it on a database from before the migration, with `withFirstMigrations`.
 3. Never edit a migration that has been merged. If `main` gained a migration while you worked, delete yours, update from `main` and generate it again. Migrations are applied by date, so an older one would be left out.
 
