@@ -116,6 +116,23 @@ test('a new name shows straight away, and an empty or long one is refused', asyn
   await expect(titleOf(page)).toHaveText('Sign in');
 });
 
+test('on a short screen, the notice about a change scrolls into view', async ({ page }) => {
+  await page.setViewportSize({ width: 448, height: 360 });
+  await openSettings(page);
+  await button(page, 'Change name').click();
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.fill('Anna Berg');
+  // The notice appears at the top, so start as far from it as the page goes.
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect(titleOf(page)).not.toBeInViewport();
+  await name.press('Enter');
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText('Your name has been changed');
+  await expect(notice).toBeInViewport({ ratio: 1 });
+});
+
 test('an email is changed with the password, unless it is taken', async ({ page }) => {
   const email = `${newSubject()}@example.com`;
   const taken = `${newSubject()}@example.com`;

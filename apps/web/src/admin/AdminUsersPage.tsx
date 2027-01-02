@@ -16,6 +16,7 @@ import { ask } from '../api.ts';
 import { Button } from '../components/Button.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { Notice } from '../components/Notice.tsx';
+import { ScrolledTo } from '../components/ScrolledTo.tsx';
 import { ErrorState, LoadingState } from '../components/states.tsx';
 import { NotFoundPage } from '../pages/placeholders.tsx';
 import { Page } from '../shell/Page.tsx';
@@ -24,7 +25,6 @@ import { ManageUserDialog, type UserAction } from './ManageUserDialog.tsx';
 import { ResetPasswordDialog } from './ResetPasswordDialog.tsx';
 import {
   describeUserProblem,
-  ScrolledTo,
   useExplain,
   type UserProblem,
   UserProblemNotice,
