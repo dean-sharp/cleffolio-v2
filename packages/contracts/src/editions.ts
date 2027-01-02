@@ -154,7 +154,7 @@ export const arrangePages = {
     operationId: 'arrangePages',
     summary: 'Reorder, add and remove the pages of an image edition',
     description:
-      'All in one change, or nothing changes. The files of removed pages are deleted for good, so each has to be named in `removed`. `pages_changed` means that the edition no longer has the pages that the request expects, such as when they were changed on another device: it has one that is in neither list, or doesn’t have one that is in `removed`, or in `pages` but not in `added`. Get the piece again. `upload_not_found` is only about `added`, and only sent when the pages are as expected. Upload that file again.',
+      'All in one change, or nothing changes. The files of removed pages are deleted for good, so each has to be named in `removed`. The pages that the edition has now must be exactly the ones in `removed`, and in `pages` but not in `added`. If not, the answer is `pages_changed`: get the piece again. Either they were changed on another device, or an earlier try was saved and its answer was lost, so that what is in `added` is already there. `upload_not_found` is only about `added`, and only sent when the pages are as expected: upload that file again.',
     tags: ['editions'],
     params,
     body: z
