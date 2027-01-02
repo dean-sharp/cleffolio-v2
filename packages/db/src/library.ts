@@ -351,8 +351,10 @@ export function createLibraryRepositories(
           edition.files.map(({ uploadId }) => uploadId),
         );
         const isUsed = and(eq(uploads.userId, ownerId), inArray(uploads.id, uploadIds));
-        const isSaved = sql`exists (select 1 from ${pieces} where ${pieces.id} = ${fields.id})`;
-        await run(
+        // On every statement, so that without all of the uploads none of them does anything. Asking
+        // whether the piece is there wouldn't do: it could be an older one with the same ID.
+        const hasUploads = sql`(select count(*) from ${uploads} where ${isUsed}) = ${sql.raw(String(uploadIds.length))}`;
+        const [, inserted] = await run(
           withUsersLocked((locked) => [
             // Changes nothing, but until this is finished nobody else can discard the uploads.
             locked
@@ -360,7 +362,6 @@ export function createLibraryRepositories(
               .set({ userId: ownerId })
               .where(isUsed)
               .returning({ id: uploads.id }),
-            // Everything after this one depends on it, so without all of the uploads nothing is saved.
             locked
               .insert(pieces)
               .select(
@@ -373,7 +374,7 @@ export function createLibraryRepositories(
                     createdAt: at,
                     updatedAt: at,
                   },
-                  sql`(select count(*) from ${uploads} where ${isUsed}) = ${sql.raw(String(uploadIds.length))}`,
+                  hasUploads,
                 ),
               )
               .returning({ id: pieces.id }),
@@ -389,7 +390,7 @@ export function createLibraryRepositories(
                       pieceId: fields.id,
                       position: index + 1,
                     },
-                    isSaved,
+                    hasUploads,
                   ),
                 )
                 .returning({ id: editions.id }),
@@ -397,7 +398,7 @@ export function createLibraryRepositories(
                 locked
                   .insert(editionInstruments)
                   .select(
-                    rowIf(editionInstruments, { editionId: edition.id, instrumentId }, isSaved),
+                    rowIf(editionInstruments, { editionId: edition.id, instrumentId }, hasUploads),
                   )
                   .returning({ id: editionInstruments.editionId }),
               ),
@@ -407,22 +408,25 @@ export function createLibraryRepositories(
                   .select(
                     sql`select ${uploads.id}, ${edition.id}, ${sql.raw(String(page + 1))}, ${path},
                         ${uploads.mimeType}, ${uploads.size}, ${uploads.hash}
-                      from ${uploads} where ${uploads.id} = ${uploadId} and ${isSaved}`,
+                      from ${uploads} where ${uploads.id} = ${uploadId} and ${hasUploads}`,
                   )
                   .returning({ id: files.id }),
               ),
             ]),
-            locked.delete(uploads).where(and(isUsed, isSaved)).returning({ id: uploads.id }),
-            // Last, because the two rows refer to each other.
+            // Not with the piece, because the two rows refer to each other.
             locked
               .update(pieces)
               .set({ primaryEditionId: newEditions[0]?.id ?? null })
-              .where(isOwned(ownerId, fields.id))
+              .where(and(isOwned(ownerId, fields.id), hasUploads))
               .returning({ id: pieces.id }),
+            // Last, because the others need them.
+            locked.delete(uploads).where(and(isUsed, hasUploads)).returning({ id: uploads.id }),
           ]),
         );
+        if (inserted.length === 0) return { ok: false, error: 'upload_not_found' };
         const piece = await findPiece(ownerId, fields.id);
-        return piece ? { ok: true, piece } : { ok: false, error: 'upload_not_found' };
+        if (!piece) throw new Error('The piece was deleted as soon as it was saved');
+        return { ok: true, piece };
       },
 
       find: findPiece,

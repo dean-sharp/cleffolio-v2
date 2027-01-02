@@ -316,6 +316,48 @@ describe.each(testDatabases)('$name', ({ skip, create }) => {
         expect(await db.uploads.find(anna, upload.id)).toEqual(upload);
       });
 
+      test("a repeated ID with a missing upload leaves another user's piece alone", async () => {
+        const piece = await createPiece(anna);
+        const waiting = await createUpload(anna);
+        const own = await createUpload(ben);
+
+        for (const uploadIds of [
+          [waiting.id, randomUUID()],
+          [own.id, randomUUID()],
+        ]) {
+          const edition = newEdition(uploadIds, {
+            instrumentIds: [(await instrumentNamed('Piano')).id],
+          });
+          expect(
+            await db.pieces.create(ben, { id: piece.id, title: 'Mine', editions: [edition] }),
+          ).toEqual({ ok: false, error: 'upload_not_found' });
+        }
+        expect(await db.pieces.find(anna, piece.id)).toEqual(piece);
+        expect(await db.uploads.find(anna, waiting.id)).toEqual(waiting);
+        expect(await db.uploads.find(ben, own.id)).toEqual(own);
+      });
+
+      test('saving again under the same ID is refused, and changes nothing', async () => {
+        const upload = await createUpload(anna);
+        const piece = await createPiece(anna, { editions: [newEdition([upload.id])] });
+        const again = (uploadIds: string[]) =>
+          db.pieces.create(anna, {
+            id: piece.id,
+            title: 'Again',
+            editions: [newEdition(uploadIds)],
+          });
+
+        expect(await again([upload.id])).toEqual({ ok: false, error: 'upload_not_found' });
+        expect(await db.pieces.find(anna, piece.id)).toEqual(piece);
+
+        // With nothing missing, the repeated ID is a fault in the caller.
+        const waiting = await createUpload(anna);
+        await expect(again([waiting.id])).rejects.toThrow(/unique/i);
+        await expect(again([])).rejects.toThrow(/unique/i);
+        expect(await db.pieces.find(anna, piece.id)).toEqual(piece);
+        expect(await db.uploads.find(anna, waiting.id)).toEqual(waiting);
+      });
+
       test('of two pieces saved from one upload at the same moment, one is refused', async () => {
         const upload = await createUpload(anna);
         const other = await testDatabase.open();
