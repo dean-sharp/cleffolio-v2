@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import * as sqliteCore from 'drizzle-orm/sqlite-core';
 import { expect, test } from 'vitest';
 import { describeSchema } from './compare.ts';
@@ -7,7 +7,19 @@ import * as postgres from './postgres.ts';
 import * as sqlite from './sqlite.ts';
 
 test('the two schemas are the same', () => {
-  expect(Object.keys(postgres).sort()).toEqual(['identities', 'sessions', 'settings', 'users']);
+  expect(Object.keys(postgres).sort()).toEqual([
+    'difficultyLevels',
+    'editionInstruments',
+    'editions',
+    'files',
+    'identities',
+    'instruments',
+    'pieces',
+    'sessions',
+    'settings',
+    'uploads',
+    'users',
+  ]);
   expect(describeSchema(sqlite)).toEqual(describeSchema(postgres));
 });
 
@@ -38,6 +50,11 @@ test('a difference in an index expression is noticed', () => {
 });
 
 test('a column type nobody has compared is refused', () => {
-  const table = sqliteCore.sqliteTable('t', { a: sqliteCore.integer() });
-  expect(() => describeSchema({ table })).toThrow('Add SQLiteInteger to sameType');
+  const table = sqliteCore.sqliteTable('t', { a: sqliteCore.real() });
+  expect(() => describeSchema({ table })).toThrow('Add SQLiteReal to sameType');
+});
+
+test('a PostgreSQL whole number that is smaller than in SQLite is refused', () => {
+  const table = pgTable('t', { a: integer() });
+  expect(() => describeSchema({ table })).toThrow('Add PgInteger to sameType');
 });

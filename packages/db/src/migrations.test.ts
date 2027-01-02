@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
+import { id } from '@cleffolio/contracts';
 import BetterSqlite3 from 'better-sqlite3';
 import {
   generateDrizzleJson,
@@ -150,6 +151,70 @@ describe.each(testDatabases)('$name', ({ name, skip, create }) => {
       }
     });
 
+    test('a new database and an upgraded one have the same lists, which are added once', async () => {
+      const upgraded = await create();
+      try {
+        await (await upgraded.open(withFirstMigrations(name, 2))).close();
+        for (const database of [testDatabase, upgraded]) {
+          const first = await database.open();
+          const [instruments, levels] = [
+            await first.instruments.list(),
+            await first.difficultyLevels.list(),
+          ];
+          await first.close();
+          expect(instruments.map((instrument) => instrument.name)).toEqual([
+            'Bass guitar',
+            'Bassoon',
+            'Cello',
+            'Clarinet',
+            'Cor anglais',
+            'Double bass',
+            'Drum kit',
+            'Euphonium',
+            'Flute',
+            'French horn',
+            'Guitar',
+            'Harp',
+            'Keyboard',
+            'Oboe',
+            'Organ',
+            'Percussion',
+            'Piano',
+            'Piccolo',
+            'Recorder',
+            'Saxophone',
+            'Timpani',
+            'Trombone',
+            'Trumpet',
+            'Tuba',
+            'Ukulele',
+            'Viola',
+            'Violin',
+            'Voice',
+          ]);
+          expect(levels.map((level) => level.name)).toEqual([
+            'Initial',
+            ...[1, 2, 3, 4, 5, 6, 7, 8].map((grade) => `Grade ${String(grade)}`),
+          ]);
+          for (const item of [...instruments, ...levels]) {
+            expect(id.parse(item.id)).toBe(item.id);
+            expect(item.retiredAt).toBeNull();
+          }
+
+          // One that an admin deleted must not come back.
+          await database.query("DELETE FROM instruments WHERE name = 'Tuba'");
+          const second = await database.open();
+          expect(await second.instruments.list()).toEqual(
+            instruments.filter((instrument) => instrument.name !== 'Tuba'),
+          );
+          expect(await second.difficultyLevels.list()).toEqual(levels);
+          await second.close();
+        }
+      } finally {
+        await upgraded.remove();
+      }
+    });
+
     test('a migration that fails throws a clear error and changes nothing', async () => {
       await (await testDatabase.open()).close();
       const broken = withNextMigration(
@@ -206,9 +271,9 @@ describe('sqlite', () => {
     await (await testDatabase.open(good)).close();
 
     // One, although two migrations were tried.
-    expect(backups()).toEqual(['before-migration-0002.sqlite']);
+    expect(backups()).toEqual(['before-migration-0003.sqlite']);
     const backup = new BetterSqlite3(
-      path.join(testDatabase.backupFolder, 'before-migration-0002.sqlite'),
+      path.join(testDatabase.backupFolder, 'before-migration-0003.sqlite'),
     );
     expect(backup.prepare('SELECT username FROM users').all()).toEqual([{ username: 'anna' }]);
     expect(backup.pragma('integrity_check', { simple: true })).toBe('ok');
